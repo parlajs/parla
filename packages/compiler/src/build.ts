@@ -28,7 +28,7 @@ export async function build(options: BuildOptions = {}): Promise<BuildResult> {
   const config = await loadConfig(options.cwd ?? process.cwd(), options.config);
   const out: Output = { diagnostics: [], files: new Map() };
   const used =
-    options.usage === true && config.usage ? await usedKeys(config.usage, config.root) : undefined;
+    options.usage === true && config.usage ? await usedKeys(config.usage, config) : undefined;
   buildNamespaces(config, { out, used });
   const { written, removed } =
     (options.write ?? true) ? writeOutput(config, out.files) : { written: [], removed: [] };

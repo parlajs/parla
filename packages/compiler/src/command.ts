@@ -223,6 +223,6 @@ export async function runCommand(
   }
 
   const watcher = rebuildOnChange(first.config, { run, error });
-  log(`parla: watching ${watcher.folders} folders`);
+  log(`parla: watching ${count(watcher.folders, 'folder')}`);
   return { code, close: watcher.close };
 }

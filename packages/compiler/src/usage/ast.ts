@@ -8,6 +8,15 @@ export const stringValue = (node: unknown): string | undefined =>
     ? node['value']
     : undefined;
 
+/** What wraps a value and leaves it the same: `x!`, `(x)`, `x?.y`, `x as T`. */
+export const WRAPPERS = new Set([
+  'TSNonNullExpression',
+  'ParenthesizedExpression',
+  'ChainExpression',
+  'TSAsExpression',
+  'TSSatisfiesExpression',
+]);
+
 export interface Segment {
   readonly name: string;
   readonly start: number;
@@ -41,9 +50,11 @@ export function segmentOf({ computed, property }: Node): Segment | undefined {
 export function memberChain(node: Node): Chain | undefined {
   const members: Array<Node> = [];
   let current: unknown = node;
-  while (isNode(current) && current.type === 'MemberExpression') {
-    members.unshift(current);
-    current = current['object'];
+  while (isNode(current) && (current.type === 'MemberExpression' || WRAPPERS.has(current.type))) {
+    if (current.type === 'MemberExpression') {
+      members.unshift(current);
+    }
+    current = current['object'] ?? current['expression'];
   }
   // Solid's accessor: `t().checkout.title()`.
   if (

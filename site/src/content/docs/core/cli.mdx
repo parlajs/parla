@@ -93,9 +93,10 @@ the chunks, while `t`'s types keep them all, so a key you add type-checks before
 `useParlaLoaded`.
 
 A key chosen at run time keeps its whole group, and a namespace read where the scan cannot follow
-keeps every key: a list not written in a call whose result is declared, a `t` or a promise of it passed
-on, `import *`, a re-export, a string naming its module, or a mention in a file, or part of one, it
-cannot parse, such as `.mdx`. A module path built at run time or a glob keeps every namespace whole.
+keeps every key, and warns for none: a list not written in a call whose result a name holds, a `t`, a
+hook's result or a promise of `t` passed on, `import *`, a re-export, or a mention in a file, or part of
+one, it cannot parse, such as `.mdx`. A namespace imported through an alias, or a module path built at
+run time, a glob or a context whose folder may hold `namespaces/`, keeps every namespace whole.
 A package with `exports`, `main` or `module` cannot prune, since other packages may call its keys,
 unless it is `"private": true`.
 
