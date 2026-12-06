@@ -1,5 +1,27 @@
 # @parlajs/core
 
+## 0.2.0
+
+### Minor Changes
+
+- [#196](https://github.com/parlajs/parla/pull/196) [`21f105f`](https://github.com/parlajs/parla/commit/21f105f7d7207509b1e453d598c9262586640cb3) - feat!: `createParla` checks the format of `catalog.js`, and the runtime internals leave the public API
+
+  Run `parla build` after upgrading; a `Catalog` written by hand needs `format: 1`. `createRuntime`, `Loader`, `MessageFactory`, `MessageModule`, `MessageRuntime`, `RuntimeOptions` and `SelectorValue` are no longer exported.
+
+- [#219](https://github.com/parlajs/parla/pull/219) [`a57acbc`](https://github.com/parlajs/parla/commit/a57acbc00b0600a779aabd25427428b21fa1c6b7) - feat: `pending` while a locale switch downloads, and `error` once one fails, on the instance and `useLocale()`
+
+### Patch Changes
+
+- [#178](https://github.com/parlajs/parla/pull/178) [`8f0b6f0`](https://github.com/parlajs/parla/commit/8f0b6f0936f5cd9baca26af8935d6541a21a4699) - feat: `@parlajs/core` ships the docs in `docs/` for coding agents, and `parla init` points `AGENTS.md` at them
+
+- [#205](https://github.com/parlajs/parla/pull/205) [`ed63bc2`](https://github.com/parlajs/parla/commit/ed63bc2a084663b4ab65e94d4006820ff8820d6f) - fix: the packages that run in browsers no longer state a Node range, which a strict-engines install on an older Node refused
+
+- [#197](https://github.com/parlajs/parla/pull/197) [`2f88136`](https://github.com/parlajs/parla/commit/2f881360ac84f7e279845975389076dad663e9bd) - fix: an adapter warns when handed an instance another copy of `@parlajs/core` made, instead of core warning whenever two copies load, as in every Next.js app
+
+- [#209](https://github.com/parlajs/parla/pull/209) [`3a5bca4`](https://github.com/parlajs/parla/commit/3a5bca4887a1e38df5fb4b53985500cfb98c619a) - docs: each package's `homepage` is its page on the docs site, and `parla --help` names `AGENTS.md` under `init`
+
+- [#220](https://github.com/parlajs/parla/pull/220) [`b3f14ca`](https://github.com/parlajs/parla/commit/b3f14cabe429aba4d20f822a0f1daf9abb84d3bb) - perf: a locale switch is faster, and the runtime smaller
+
 ## 0.1.0
 
 ### Minor Changes
