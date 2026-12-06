@@ -57,7 +57,7 @@ const Shop = defineComponent({
     const { locale, locales, switchLocale } = useLocale();
     const { t } = await useParla([shop]);
     const terms = (): unknown =>
-      t.value.shop.terms({ name: '<b>', link: (c) => h('a', { href: '/terms' }, [c]) });
+      t.shop.terms({ name: '<b>', link: (c) => h('a', { href: '/terms' }, [c]) });
     return { t, terms, locale, locales, switchLocale };
   },
   template: `<h1>{{ t.shop.title() }}</h1><p><component :is="terms" /></p>
@@ -76,7 +76,7 @@ const Title = defineComponent({
 const Parent = defineComponent({
   async setup() {
     const { t } = await useParla([shop]);
-    return (): VNode => h(Title, { t: t.value });
+    return (): VNode => h(Title, { t });
   },
 });
 

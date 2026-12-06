@@ -48,10 +48,10 @@ const parla = createParla({ catalog });
 | ------------------------- | -------------------------------------------------------------------- |
 | `createParla(options)`    | Core's, with rich text rendered as vnodes                            |
 | `<ParlaProvider :parla>`  | Provides the instance, the same for life                             |
-| `await useParla(list)`    | `{ t }`, a computed ref, once loaded: for an async `setup`           |
+| `await useParla(list)`    | `{ t }` once loaded, following the locale: for an async `setup`      |
 | `useParlaLoaded(list)`    | `{ t }`, whose value is `undefined` until loaded. Never suspends     |
 | `useLocale()`             | `{ locale, locales, switchLocale }`; the first two are computed refs |
-| `Translations<typeof ns>` | The type of `t`'s value, with `VNodeChild` rich text                 |
+| `Translations<typeof ns>` | The type of `t`, with `VNodeChild` rich text                         |
 
 A failed switch rejects `switchLocale`. They throw outside `<ParlaProvider>`,
 and after an `await` outside `<script setup>`: call them before it.
@@ -132,7 +132,7 @@ import { h } from 'vue';
 import { checkout } from './parla/namespaces/checkout.js';
 
 const { t } = await useParla([checkout]);
-const terms = () => t.value.checkout.terms({ link: (c) => h('a', { href: '/terms' }, [c]) });
+const terms = () => t.checkout.terms({ link: (c) => h('a', { href: '/terms' }, [c]) });
 </script>
 
 <template>

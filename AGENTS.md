@@ -48,6 +48,8 @@ Comparisons with other libraries live in `parla-benchmark`, keeping their depend
 - **Core's API works in every framework**: a change to it passes the specs of all four adapters.
 - **An adapter whose framework may hold an update back passes `load` and `loaded` the locale on
   screen**, from its own state: `parla.locale` is ahead of it meanwhile. React's store cannot be held.
+- **`t` is a plain object that follows the locale** in Solid, Svelte and Vue: a getter per namespace
+  reads the locale on screen, at a signal read per message (~7 ns; ~20 ns in a Vue effect).
 - **The MF2 data model is the one IR**: a format adapter only parses into it.
 - **A config imports its formats** (`formats: { icu }`), and `format` is typed from their keys: the
   compiler depends on none, so an app installs only the syntax it writes.

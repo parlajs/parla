@@ -28,7 +28,7 @@ export const notes: Namespace<'notes', NotesKind> = {
 
 function Note(): Element {
   const { t } = useParla([notes]);
-  return createMemo(() => t().notes.hi({ b: (children) => ['*', children, '*'] })) as never;
+  return createMemo(() => t.notes.hi({ b: (children) => ['*', children, '*'] })) as never;
 }
 
 export const App = (parla: Parla): Element =>

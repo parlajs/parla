@@ -22,13 +22,13 @@ its URL with `.md`.
 
 ## Essentials
 
-| Framework | Install                         | In a component                                         |
-| --------- | ------------------------------- | ------------------------------------------------------ |
-| React     | `@parlajs/react @parlajs/core`  | `const { t } = useParla([ns])`, under `<Suspense>`     |
-| Solid     | `@parlajs/solid @parlajs/core`  | `const { t } = useParla([ns])`, read as `t()`          |
-| Svelte    | `@parlajs/svelte @parlajs/core` | `const m = useParla([ns])`, then `$derived(await m.t)` |
-| Vue       | `@parlajs/vue @parlajs/core`    | `const { t } = await useParla([ns])`, a ref            |
-| None      | `@parlajs/core`                 | `const t = await parla.load([ns])`                     |
+| Framework | Install                         | In a component                                           |
+| --------- | ------------------------------- | -------------------------------------------------------- |
+| React     | `@parlajs/react @parlajs/core`  | `const { t } = useParla([ns])`, under `<Suspense>`       |
+| Solid     | `@parlajs/solid @parlajs/core`  | `const { t } = useParla([ns])`, under `<Loading>`        |
+| Svelte    | `@parlajs/svelte @parlajs/core` | `const { t } = await useParla([ns])`, under a boundary   |
+| Vue       | `@parlajs/vue @parlajs/core`    | `const { t } = await useParla([ns])`, under `<Suspense>` |
+| None      | `@parlajs/core`                 | `const t = await parla.load([ns])`                       |
 
 As dev dependencies, `@parlajs/compiler` and the formats the catalogs use: `@parlajs/format-mf2`,
 `@parlajs/format-icu`. The config lists them:

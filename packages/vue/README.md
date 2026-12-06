@@ -19,7 +19,7 @@ import { checkout } from './parla/namespaces/checkout.js'; // written by `parla 
 
 const { t } = await useParla([checkout]); // waits in <Suspense>; useParlaLoaded needs none
 const { locale, switchLocale } = useLocale();
-const terms = () => t.value.checkout.terms({ link: (c) => h('a', { href: '/terms' }, [c]) });
+const terms = () => t.checkout.terms({ link: (c) => h('a', { href: '/terms' }, [c]) });
 </script>
 
 <template>

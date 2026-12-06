@@ -16,11 +16,11 @@ import { useParla } from '@parlajs/solid';
 import { checkout } from './parla/namespaces/checkout.js'; // written by `parla build`
 
 function Cart() {
-  const { t } = useParla([checkout]); // an accessor: reading it waits in <Loading> until loaded
+  const { t } = useParla([checkout]); // reading `t.checkout` waits in <Loading> until loaded
   return (
     <>
-      <p>{t().checkout.cart.items({ count: 3 })}</p>
-      <p>{t().checkout.terms({ link: (c) => <a href="/terms">{c}</a> })}</p>
+      <p>{t.checkout.cart.items({ count: 3 })}</p>
+      <p>{t.checkout.terms({ link: (c) => <a href="/terms">{c}</a> })}</p>
     </>
   );
 }

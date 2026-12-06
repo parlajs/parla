@@ -50,7 +50,7 @@ export function App(): Array<Element> {
   const { t } = useParla([app]);
   const { locale, locales, switchLocale } = useLocale();
   void switchLocale(locales()[0] ?? locale());
-  return use(t());
+  return use(t);
 }
 `,
   },
@@ -65,7 +65,7 @@ export const provide = (): void => setParla(parla);
 export async function App(): Promise<Array<Rich>> {
   const { locale, locales, switchLocale } = useLocale();
   void switchLocale(locales[0] ?? locale);
-  return use(await useParla([app]).t);
+  return use((await useParla([app])).t);
 }
 export const Lazy = (): string | undefined => useParlaLoaded([app]).t?.app.hi({ name: 'ada' });
 `,
@@ -79,7 +79,7 @@ export const Provider = ParlaProvider;
 export async function App(): Promise<Array<VNodeChild>> {
   const { locale, locales, switchLocale } = useLocale();
   void switchLocale(locales.value[0] ?? locale.value);
-  return use((await useParla([app])).t.value);
+  return use((await useParla([app])).t);
 }
 export const Lazy = (): string | undefined => useParlaLoaded([app]).t.value?.app.hi({ name: 'ada' });
 `,

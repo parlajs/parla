@@ -15,8 +15,7 @@ Svelte bindings for [Parla](https://github.com/parlajs/parla). Re-exports
   import { Rich, useParla } from '@parlajs/svelte';
   import { checkout } from './parla/namespaces/checkout.js'; // written by `parla build`
 
-  const messages = useParla([checkout]); // experimental.async; useParlaLoaded needs none
-  const t = $derived(await messages.t);
+  const { t } = await useParla([checkout]); // experimental.async; useParlaLoaded needs none
 </script>
 
 {#snippet link(children)}<a href="/terms"><Rich value={children} /></a>{/snippet}

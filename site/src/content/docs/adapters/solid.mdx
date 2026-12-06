@@ -51,21 +51,21 @@ render(
 | ------------------------- | ---------------------------------------------------------------- |
 | `createParla(options)`    | Core's, with rich text rendered as Solid elements                |
 | `<ParlaProvider parla>`   | Puts the instance in context, the same for life                  |
-| `useParla(list)`          | `{ t }`, an accessor. Reading it waits until loaded              |
+| `useParla(list)`          | `{ t }`, following the locale. Reading `t.ns` waits until loaded |
 | `useLocale()`             | `{ locale, locales, switchLocale }`; the first two are accessors |
-| `Translations<typeof ns>` | The type of `t()`, with `Element` rich text                      |
+| `Translations<typeof ns>` | The type of `t`, with `Element` rich text                        |
 
 A failed download reaches the nearest `<Errored>`; a failed switch rejects `switchLocale`. The hooks
 throw outside `<ParlaProvider>`.
 
 ## Loading
 
-Reading `t()` waits in the nearest `<Loading>`; loaded namespaces never wait.
+Reading `t.ns` waits in the nearest `<Loading>`; loaded namespaces never wait.
 
 ```tsx
 function Cart(props: { count: number }) {
-  const { t } = useParla([checkout]); // an accessor: reading it waits until loaded
-  return <h1>{t().checkout.cart.items({ count: props.count })}</h1>;
+  const { t } = useParla([checkout]); // reading `t.checkout` waits until loaded
+  return <h1>{t.checkout.cart.items({ count: props.count })}</h1>;
 }
 ```
 
@@ -107,7 +107,7 @@ Each tag's callback returns an `Element`:
 ```tsx
 function Terms() {
   const { t } = useParla([checkout]);
-  return <p>{t().checkout.terms({ link: (c) => <a href="/terms">{c}</a> })}</p>;
+  return <p>{t.checkout.terms({ link: (c) => <a href="/terms">{c}</a> })}</p>;
 }
 ```
 

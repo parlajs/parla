@@ -3,8 +3,7 @@
   import { shop } from './shop.ts';
 
   const locales = useLocale();
-  const messages = useParla([shop]);
-  const t = $derived(await messages.t);
+  const { t } = await useParla([shop]);
 </script>
 
 {#snippet link(children)}<a href="/terms"><Rich value={children} /></a>{/snippet}

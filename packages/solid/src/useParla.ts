@@ -1,7 +1,7 @@
 import type { Namespace } from '@parlajs/core';
 import { createMemo, untrack } from 'solid-js';
-import type { Accessor } from 'solid-js';
 
+import { follow } from './follow.ts';
 import type { Loaded } from './parla.ts';
 import { useSource } from './provider.ts';
 
@@ -11,12 +11,12 @@ async function settled(promise: Promise<unknown>): Promise<boolean> {
 }
 
 /**
- * Messages for the namespaces, keyed by namespace. Reading `t()` waits, in the nearest `<Loading>`,
+ * Messages for the namespaces, keyed by namespace. Reading `t.ns` waits, in the nearest `<Loading>`,
  * until they load for the current locale; loaded ones never wait, and neither does a locale switch.
  */
 export function useParla<const L extends ReadonlyArray<Namespace>>(
   namespaces: L,
-): { readonly t: Accessor<Loaded<L>> } {
+): { readonly t: Loaded<L> } {
   const source = useSource();
   // Before the memos: hydration runs those it adopts with a fake `Promise`, which core would cache.
   untrack(() => {
@@ -29,11 +29,10 @@ export function useParla<const L extends ReadonlyArray<Namespace>>(
     const t = parla.loaded(namespaces, locale());
     return t ? true : settled(parla.load(namespaces, locale()));
   });
-  return {
-    t: createMemo((): Loaded<L> | Promise<Loaded<L>> => {
-      const { parla, locale } = source();
-      ready();
-      return parla.loaded(namespaces, locale()) ?? parla.load(namespaces, locale());
-    }),
-  };
+  const t = createMemo((): Loaded<L> | Promise<Loaded<L>> => {
+    const { parla, locale } = source();
+    ready();
+    return parla.loaded(namespaces, locale()) ?? parla.load(namespaces, locale());
+  });
+  return { t: follow(namespaces, t) };
 }

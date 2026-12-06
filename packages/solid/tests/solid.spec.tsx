@@ -80,8 +80,8 @@ function Shop(): JSX.Element {
   const { locale, locales, switchLocale } = useLocale();
   return (
     <div>
-      <h1>{t().shop.title()}</h1>
-      <p>{t().shop.terms({ name: '<b>', link: (children) => <a href="/terms">{children}</a> })}</p>
+      <h1>{t.shop.title()}</h1>
+      <p>{t.shop.terms({ name: '<b>', link: (children) => <a href="/terms">{children}</a> })}</p>
       <button
         type="button"
         onClick={() => {
@@ -93,7 +93,7 @@ function Shop(): JSX.Element {
   );
 }
 
-// A child demands the namespaces it reads; a parent's wider `t()` satisfies it.
+// A child demands the namespaces it reads; a parent's wider `t` satisfies it.
 function Hello(props: { readonly t: Translations<typeof extra> }): JSX.Element {
   return <span>{props.t.extra.hello()}</span>;
 }
@@ -102,14 +102,14 @@ function Greeting(): JSX.Element {
   const { t } = useParla([shop, extra]);
   return (
     <h1>
-      <Hello t={t()} /> {t().shop.title()}
+      <Hello t={t} /> {t.shop.title()}
     </h1>
   );
 }
 
 function English(): JSX.Element {
   const { t } = useParla([english]);
-  return <span>{t().english.hello()}</span>;
+  return <span>{t.english.hello()}</span>;
 }
 
 const roots: Array<() => void> = [];
@@ -178,7 +178,7 @@ describe('@parlajs/solid', () => {
     expect(error).not.toHaveBeenCalled();
   });
 
-  it('never waits for namespaces loaded ahead, and passes `t()` down typed', async () => {
+  it('never waits for namespaces loaded ahead, and passes `t` down typed', async () => {
     const parla = createParla({ catalog });
     await parla.load([shop, extra]);
     mount(parla, () => <Greeting />);
@@ -188,17 +188,17 @@ describe('@parlajs/solid', () => {
     expect(text('h1')).toBe('Ciao Negozio');
   });
 
-  it('keeps the identity of `t()` across components', async () => {
+  it('reads each namespace from what core loaded', async () => {
     const parla = createParla({ catalog });
     const loaded = await parla.load([shop, extra]);
     const seen: Array<unknown> = [];
     function Probe(): JSX.Element {
       const { t } = useParla([extra, shop]);
-      return <b>{(seen.push(t()), '')}</b>;
+      return <b>{(seen.push(t.extra, t.shop), '')}</b>;
     }
     mount(parla, () => <Probe />);
-    expect(seen).toStrictEqual([loaded]);
-    expect(seen[0]).toBe(loaded);
+    expect(seen[0]).toBe(loaded.extra);
+    expect(seen[1]).toBe(loaded.shop);
   });
 
   it('shows one locale while Solid holds a switch back for data', async () => {
@@ -215,7 +215,7 @@ describe('@parlajs/solid', () => {
     function Probe(): JSX.Element {
       const { t } = useParla([extra]);
       const { locale } = useLocale();
-      return <b>{`${count()} ${t().extra.hello()} ${locale()}`}</b>;
+      return <b>{`${count()} ${t.extra.hello()} ${locale()}`}</b>;
     }
     mount(parla, () => [
       <Loading>
@@ -251,7 +251,7 @@ describe('@parlajs/solid', () => {
     const parla = createParla({ catalog });
     function Flaky(): JSX.Element {
       const { t } = useParla([flaky]);
-      return <span>{t().extra.hello()}</span>;
+      return <span>{t.extra.hello()}</span>;
     }
     roots.push(
       render(
@@ -310,7 +310,7 @@ describe('@parlajs/solid', () => {
     const [shown, setShown] = createSignal(true);
     function Probe(): JSX.Element {
       const { t } = useParla([extra]);
-      return <b>{t().extra.hello()}</b>;
+      return <b>{t.extra.hello()}</b>;
     }
     roots.push(
       render(

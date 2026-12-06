@@ -51,7 +51,7 @@ The root component:
 | ------------------------- | -------------------------------------------------------------------------------- |
 | `createParla(options)`    | Core's, with rich text as `Rich`                                                 |
 | `setParla(parla)`         | Puts the instance in context: call it in the root component                      |
-| `useParla(list)`          | `{ t }`, a promise to `await` in `$derived`. Needs `experimental.async`          |
+| `await useParla(list)`    | `{ t }` once loaded, following the locale. Needs `experimental.async`            |
 | `useParlaLoaded(list)`    | `{ t }`, `undefined` until loaded                                                |
 | `useLocale()`             | `{ locale, locales, switchLocale }`: read them from the object, not destructured |
 | `<Rich value>`            | Renders rich text. Also the name of its type                                     |
@@ -69,8 +69,7 @@ throw without `setParla`.
   import Terms from './Terms.svelte';
 
   const { count }: { count: number } = $props();
-  const messages = useParla([checkout]);
-  const t = $derived(await messages.t); // waits in <svelte:boundary>
+  const { t } = await useParla([checkout]); // waits in <svelte:boundary>
 </script>
 
 <h1>{t.checkout.cart.items({ count })}</h1>
@@ -128,8 +127,7 @@ renders the message:
   import { Rich, useParla } from '@parlajs/svelte';
   import { checkout } from './parla/namespaces/checkout.js';
 
-  const messages = useParla([checkout]);
-  const t = $derived(await messages.t);
+  const { t } = await useParla([checkout]);
 </script>
 
 {#snippet link(children: Rich)}<a href="/terms"><Rich value={children} /></a>{/snippet}

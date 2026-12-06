@@ -1,7 +1,7 @@
 import type { Namespace } from '@parlajs/core';
 import { computed } from 'vue';
-import type { ComputedRef } from 'vue';
 
+import { follow } from './follow.ts';
 import type { Loaded } from './parla.ts';
 import { useInstance } from './provider.ts';
 
@@ -11,10 +11,10 @@ import { useInstance } from './provider.ts';
  */
 export async function useParla<const L extends ReadonlyArray<Namespace>>(
   namespaces: L,
-): Promise<{ readonly t: ComputedRef<Loaded<L>> }> {
+): Promise<{ readonly t: Loaded<L> }> {
   const parla = useInstance();
-  const t = computed(() => parla.value.loaded(namespaces));
+  const t = computed(() => parla.value.loaded(namespaces) as Loaded<L>);
   // A switch meanwhile loads them too, so `t` then has them in the new locale.
   await parla.value.load(namespaces);
-  return { t: t as ComputedRef<Loaded<L>> };
+  return { t: follow(namespaces, () => t.value) };
 }
