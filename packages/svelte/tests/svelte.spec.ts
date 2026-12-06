@@ -6,12 +6,12 @@ import type { Catalog, Parla } from '../src/index.ts';
 
 import Gate from './Gate.svelte';
 import Held from './Held.svelte';
-import Lazy from './Lazy.svelte';
 import { page } from './page.svelte.ts';
 import Parent from './Parent.svelte';
 import Root from './Root.svelte';
 import Shop from './Shop.svelte';
 import { broken, extra, shop } from './shop.ts';
+import Title from './Title.svelte';
 
 const catalog: Catalog = { locales: ['en', 'it'], sourceLocale: 'en' };
 
@@ -91,35 +91,6 @@ describe('@parlajs/svelte', () => {
     });
   });
 
-  it('useParlaLoaded renders without t until it loads, with no boundary pending', async () => {
-    const parla = createParla({ catalog });
-    show({ parla, child: Lazy });
-    expect(text('i')).toBe('loading');
-    expect(text('u')).toBeUndefined();
-    await vi.waitFor(() => {
-      expect(text('h1')).toBe('Shop');
-    });
-    await parla.switchLocale('it');
-    flushSync();
-    expect(text('h1')).toBe('Negozio');
-    expect(text('b')).toBe('en,it');
-  });
-
-  it('useParlaLoaded has t on the first render once loaded ahead', async () => {
-    const parla = createParla({ catalog });
-    await parla.load([shop]);
-    show({ parla, child: Lazy });
-    expect(text('h1')).toBe('Shop');
-  });
-
-  it('useParlaLoaded hands a failed download to the boundary', async () => {
-    vi.spyOn(console, 'error').mockReturnValue();
-    show({ parla: createParla({ catalog }), child: Lazy, namespace: broken });
-    await vi.waitFor(() => {
-      expect(text('em')).toBe('offline');
-    });
-  });
-
   it('ParlaLoad renders pending until its namespaces load, and never at a switch', async () => {
     // A catalog of its own: instances of one catalog share what they loaded.
     const parla = createParla({ catalog: { ...catalog } });
@@ -178,7 +149,7 @@ describe('@parlajs/svelte', () => {
         };
       },
     };
-    show({ parla, child: Lazy });
+    show({ parla, child: Title });
     expect(left).not.toHaveBeenCalled();
     await Promise.all(mounted.splice(0).map(async (app) => unmount(app)));
     await vi.waitFor(() => {
@@ -187,7 +158,7 @@ describe('@parlajs/svelte', () => {
   });
 
   it('explains a missing provider', () => {
-    show({ child: Lazy });
+    show({ child: Title });
     expect(text('em')).toMatch(/setParla/);
   });
 });

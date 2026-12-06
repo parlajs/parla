@@ -342,7 +342,7 @@ describe('types for a package that depends on an adapter only', () => {
       pkg,
       'src/usage.ts',
       `import type { ReactNode } from 'react';
-import { useParla, useParlaLoaded } from '@parlajs/react';
+import { useParla } from '@parlajs/react';
 import type { Parla, Translations } from '@parlajs/react';
 import './parla/catalog.js';
 import { widget } from './parla/namespaces/widget.js';
@@ -364,12 +364,6 @@ export const unloaded: Translations<typeof widget> = await parla.load([]);
 declare const some: Array<typeof widget>;
 // @ts-expect-error an array may be empty
 useParla(some).t.widget.title();
-// @ts-expect-error an array may be empty
-useParlaLoaded(some).t?.widget.title();
-const lazy = useParlaLoaded([widget]).t;
-// @ts-expect-error undefined until it loads
-lazy.widget.title();
-export const later: ReactNode = lazy?.widget.terms({ link: (children) => children });
 `,
     );
     expect(typecheck(pkg)).toBe('');
@@ -470,7 +464,7 @@ describe('types for a package on another adapter', () => {
       pkg,
       'src/usage.ts',
       `import type { ${node} } from '${from}';
-import { createParla, useLocale, useParla, useParlaLoaded } from '@parlajs/${name}';
+import { createParla, useLocale, useParla } from '@parlajs/${name}';
 import type { Translations } from '@parlajs/${name}';
 import { catalog } from './parla/catalog.js';
 import { widget } from './parla/namespaces/widget.js';
@@ -483,9 +477,6 @@ export const wrong: string = t.widget.terms({ link: (children) => children });
 t.other.title();
 // @ts-expect-error always a list, even for one namespace
 useParla(widget);
-const lazy = useParlaLoaded([widget]);
-// @ts-expect-error undefined until it loads
-lazy.t.widget.title();
 declare const some: Array<typeof widget>;
 const { t: unsure } = useParla(some);
 // @ts-expect-error an array may be empty

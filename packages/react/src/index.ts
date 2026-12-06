@@ -4,4 +4,3 @@ export { ParlaLoad } from './load.ts';
 export { ParlaProvider } from './provider.ts';
 export { useLocale } from './useLocale.ts';
 export { useParla } from './useParla.ts';
-export { useParlaLoaded } from './useParlaLoaded.ts';

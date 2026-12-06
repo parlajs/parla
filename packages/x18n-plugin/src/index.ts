@@ -7,7 +7,7 @@ import { accessorScanner } from './scanner.ts';
 import type { Declared } from './types.ts';
 
 export interface ParlaOptions {
-  /** Hooks that take a list of namespaces and return `{ t }`. Default: both of Parla's. */
+  /** Hooks that take a list of namespaces and return `{ t }`. Default: Parla's `useParla`. */
   readonly callees?: ReadonlyArray<string>;
   /** Parla configs whose namespaces x18n reads, relative to the root. Default: every `parla.config.ts` or `.mts`. */
   readonly configs?: ReadonlyArray<string>;
@@ -28,9 +28,7 @@ export default function parla(options: ParlaOptions = {}): Plugin {
     enforce: 'pre',
     runtime: 'node',
     localeFinders: [configFinder(options.configs, declared)],
-    scanners: [
-      accessorScanner(new Set(options.callees ?? ['useParla', 'useParlaLoaded']), declared),
-    ],
+    scanners: [accessorScanner(new Set(options.callees ?? ['useParla']), declared)],
     placeholders: [placeholders(declared)],
     checks: [frozenCheck(declared)],
   };
