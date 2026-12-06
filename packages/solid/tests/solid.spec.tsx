@@ -112,6 +112,11 @@ function English(): JSX.Element {
   return <span>{t.english.hello()}</span>;
 }
 
+function Status(): JSX.Element {
+  const { pending, error } = useLocale();
+  return <s>{pending() ? 'pending' : String((error() as Error | undefined)?.message)}</s>;
+}
+
 const roots: Array<() => void> = [];
 const root = (): HTMLElement => document.body;
 const text = (selector: string): string | null | undefined =>
@@ -390,6 +395,32 @@ describe('@parlajs/solid', () => {
     setShown(false);
     flush();
     expect(left).toHaveBeenCalledTimes(2);
+  });
+
+  it('useLocale reports a pending switch, then why it failed', async () => {
+    const gate = Promise.withResolvers<undefined>();
+    const flaky: typeof shop = {
+      name: 'shop',
+      load: {
+        en: shop.load.en,
+        it: async () => {
+          await gate.promise;
+          throw new Error('offline');
+        },
+      },
+    };
+    const parla = createParla({ catalog: { ...catalog } });
+    await parla.load([flaky]);
+    mount(parla, () => <Status />);
+    expect(text('s')).toBe('undefined');
+    const switching = parla.switchLocale('it');
+    await vi.waitFor(() => {
+      expect(text('s')).toBe('pending');
+    });
+    gate.resolve(undefined);
+    await expect(switching).rejects.toThrow('offline');
+    flush();
+    expect(text('s')).toBe('offline');
   });
 
   it('explains a missing provider', () => {

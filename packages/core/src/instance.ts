@@ -34,6 +34,10 @@ type Escape<Node> = [Node] extends [string]
 export interface Parla<Node = string> {
   readonly locale: Locale;
   readonly locales: ReadonlyArray<Locale>;
+  /** Whether a switch is downloading its locale. */
+  readonly pending: boolean;
+  /** Why the last switch failed, until the next one starts. */
+  readonly error: unknown;
   /** Loads every namespace loaded so far for `locale`, then switches, so nothing suspends. */
   readonly switchLocale: (locale: Locale) => Promise<void>;
   /**
@@ -55,6 +59,6 @@ export interface Parla<Node = string> {
     namespaces: L,
     locale?: Locale,
   ) => Loaded<L, Node> | undefined;
-  /** Called after each locale switch. */
+  /** Called after each change to `locale`, `pending` or `error`. */
   readonly subscribe: (listener: () => void) => () => void;
 }

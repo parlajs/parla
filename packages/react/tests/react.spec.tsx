@@ -132,6 +132,11 @@ function English(): ReactNode {
   return <span>ready</span>;
 }
 
+function Status(): ReactNode {
+  const { pending, error } = useLocale();
+  return <span>{pending ? 'pending' : String((error as Error | undefined)?.message)}</span>;
+}
+
 class Boundary extends Component<{ children: ReactNode }, { error?: Error }> {
   override state: { error?: Error } = {};
 
@@ -360,6 +365,37 @@ describe('@parlajs/react', () => {
       );
     });
     expect(screen.getByText(/namespace "english" was built for en, not it/)).toBeDefined();
+  });
+
+  it('useLocale reports a pending switch, then why it failed', async () => {
+    const gate = Promise.withResolvers<undefined>();
+    const flaky: typeof shop = {
+      name: 'shop',
+      load: {
+        en: shop.load.en,
+        it: async () => {
+          await gate.promise;
+          throw new Error('offline');
+        },
+      },
+    };
+    const parla = createParla({ catalog: { ...catalog } });
+    await parla.load([flaky]);
+    act(() => {
+      render(<Status />, { wrapper: wrapperFor(parla) });
+    });
+    expect(screen.getByText('undefined')).toBeDefined();
+    let switching: Promise<void> = Promise.resolve();
+    await act(async () => {
+      switching = parla.switchLocale('it');
+      await Promise.resolve();
+    });
+    expect(screen.getByText('pending')).toBeDefined();
+    await act(async () => {
+      gate.resolve(undefined);
+      await expect(switching).rejects.toThrow('offline');
+    });
+    expect(screen.getByText('offline')).toBeDefined();
   });
 
   it('explains a missing provider', () => {

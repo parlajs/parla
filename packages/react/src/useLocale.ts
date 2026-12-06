@@ -1,13 +1,24 @@
 import type { Locale } from '@parlajs/core';
+import { useSyncExternalStore } from 'react';
 
 import { useParlaInstance } from './provider.ts';
 
-/** The current locale, the supported ones, and a switch that loads first. */
+/** The current locale, the supported ones, a switch that loads first, and how the last one went. */
 export function useLocale(): {
   readonly locale: Locale;
   readonly locales: ReadonlyArray<Locale>;
   readonly switchLocale: (locale: Locale) => Promise<void>;
+  readonly pending: boolean;
+  readonly error: unknown;
 } {
-  const { locale, locales, switchLocale } = useParlaInstance();
-  return { locale, locales, switchLocale };
+  const parla = useParlaInstance();
+  const pending = (): boolean => parla.pending;
+  const error = (): unknown => parla.error;
+  return {
+    locale: parla.locale,
+    locales: parla.locales,
+    switchLocale: parla.switchLocale,
+    pending: useSyncExternalStore(parla.subscribe, pending, pending),
+    error: useSyncExternalStore(parla.subscribe, error, error),
+  };
 }

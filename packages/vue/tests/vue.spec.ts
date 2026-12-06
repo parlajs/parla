@@ -297,6 +297,36 @@ describe('@parlajs/vue', () => {
     });
   });
 
+  it('useLocale reports a pending switch, then why it failed', async () => {
+    const gate = Promise.withResolvers<undefined>();
+    const flaky: typeof shop = {
+      name: 'shop',
+      load: {
+        en: shop.load.en,
+        it: async () => {
+          await gate.promise;
+          throw new Error('offline');
+        },
+      },
+    };
+    const parla = createParla({ catalog: { ...catalog } });
+    await parla.load([flaky]);
+    const Status = defineComponent({
+      setup: () => useLocale(),
+      template: `<s>{{ pending ? 'pending' : String(error?.message) }}</s>`,
+    });
+    appOf(parla, Status, { gate: false }).mount(document.body);
+    expect(text('s')).toBe('undefined');
+    const switching = parla.switchLocale('it');
+    await vi.waitFor(() => {
+      expect(text('s')).toBe('pending');
+    });
+    gate.resolve(undefined);
+    await expect(switching).rejects.toThrow('offline');
+    await nextTick();
+    expect(text('s')).toBe('offline');
+  });
+
   it('explains a missing provider', () => {
     vi.spyOn(console, 'warn').mockReturnValue();
     expect(() => {

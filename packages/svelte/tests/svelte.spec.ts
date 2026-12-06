@@ -11,6 +11,7 @@ import Parent from './Parent.svelte';
 import Root from './Root.svelte';
 import Shop from './Shop.svelte';
 import { broken, extra, shop } from './shop.ts';
+import Status from './Status.svelte';
 import Title from './Title.svelte';
 
 const catalog: Catalog = { locales: ['en', 'it'], sourceLocale: 'en' };
@@ -155,6 +156,32 @@ describe('@parlajs/svelte', () => {
     await vi.waitFor(() => {
       expect(left).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it('useLocale reports a pending switch, then why it failed', async () => {
+    const gate = Promise.withResolvers<undefined>();
+    const flaky: typeof shop = {
+      name: 'shop',
+      load: {
+        en: shop.load.en,
+        it: async () => {
+          await gate.promise;
+          throw new Error('offline');
+        },
+      },
+    };
+    const parla = createParla({ catalog: { ...catalog } });
+    await parla.load([flaky]);
+    show({ parla, child: Status });
+    expect(text('s')).toBe('undefined');
+    const switching = parla.switchLocale('it');
+    await vi.waitFor(() => {
+      expect(text('s')).toBe('pending');
+    });
+    gate.resolve(undefined);
+    await expect(switching).rejects.toThrow('offline');
+    flushSync();
+    expect(text('s')).toBe('offline');
   });
 
   it('explains a missing provider', () => {
