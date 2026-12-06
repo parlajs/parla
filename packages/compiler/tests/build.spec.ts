@@ -173,6 +173,43 @@ describe(build, () => {
     }
   });
 
+  it("compiles each locale's plural rules for integers, one function for the same rules", async () => {
+    const dir = path.join(tmp, 'build-test', 'plurals');
+    // `zxx` has no rules in CLDR, and `Intl` would answer for the machine's locale.
+    const locales = ['en', 'de', 'it', 'fr', 'ru', 'pl', 'ar', 'cy', 'br', 'ja', 'pt-PT', 'zxx'];
+    put(
+      dir,
+      'parla.config.ts',
+      configModule({
+        locales,
+        sourceLocale: 'en',
+        namespaces: { a: { format: 'icu', path: '{locale}.json' } },
+      }),
+    );
+    for (const locale of locales) {
+      put(dir, `${locale}.json`, { hi: 'Hi' });
+    }
+    await build({ cwd: dir });
+    const { catalog } = await imported(dir, 'a');
+    const plurals = catalog.plurals ?? {};
+    expect(Object.keys(plurals)).toStrictEqual(locales.slice(0, -1));
+    expect(plurals['de']).toBe(plurals['en']);
+    expect(readFileSync(path.join(dir, 'src/parla/catalog.js'), 'utf8')).toContain(
+      'const p0 = (n) => n === 1 ? "one" : "other";',
+    );
+    const probes = [
+      ...Array.from({ length: 2000 }, (_, n) => n),
+      ...[1e6, 2e6, 1e6 + 1, 1_234_567, 21e6 + 1, 9e15 - 1].flatMap((n) => [n, n + 2, n + 11]),
+    ];
+    for (const [locale, select] of Object.entries(plurals)) {
+      const expected = new Intl.PluralRules(locale);
+      expect(
+        probes.filter((n) => select?.(n) !== expected.select(n)),
+        `plurals of ${locale}`,
+      ).toStrictEqual([]);
+    }
+  });
+
   it('removes the objects of a namespace since removed', async () => {
     const out = path.join(app, 'src/parla/namespaces');
     writeFileSync(path.join(out, 'removed.js'), STALE);
@@ -618,7 +655,7 @@ describe('chunks', () => {
         namespaces: { app: { format: 'icu', path: 'locales/{locale}/app.json' } },
       }),
     );
-    // Past 127 keys a group is a literal plus assignments, and `__proto__` must stay a message.
+    // Past 127 keys a group is a dictionary made fast, and `__proto__` must stay a message.
     const big = Object.fromEntries(Array.from({ length: 130 }, (_, i) => [`k${i}`, `Big ${i}`]));
     put(
       dir,
@@ -627,7 +664,9 @@ describe('chunks', () => {
     );
     await build({ cwd: dir });
     const chunk = readFileSync(path.join(dir, 'src/parla/messages/en/app.js'), 'utf8');
-    expect(chunk).toContain('"plain": (p) => "Plain",');
+    expect(chunk).toContain('const t = (s) => () => s;');
+    expect(chunk).toContain('"plain": t("Plain"),');
+    expect(chunk).toContain('Object.setPrototypeOf({}, g0);');
     // V8 compiles a parenthesised factory at once, and runs a function nested in it ~5× slower.
     expect(chunk).toContain('export default (($) => {');
     expect(chunk).not.toContain('() => {');

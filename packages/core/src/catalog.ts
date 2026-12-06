@@ -31,4 +31,6 @@ export interface Catalog {
    * with what it puts between an integer's groups of three, so those skip it too, or `true`.
    */
   readonly plainDigits?: Readonly<Partial<Record<string, string | true>>>;
+  /** Each locale's plural category of an integer from 0 to 9e15, compiled from CLDR. */
+  readonly plurals?: Readonly<Partial<Record<string, (n: number) => string>>>;
 }

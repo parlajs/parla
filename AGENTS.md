@@ -65,12 +65,17 @@ Comparisons with other libraries live in `parla-benchmark`, keeping their depend
   page's numbers and dates.
 - **A chunk exports `(($) => accessor)`**, one object literal; `$`'s members are short because every
   chunk repeats them. The parentheses make V8 compile it once: lazily it parses the chunk twice.
-- **V8 builds literals past 127 keys ~100× slower**, so bigger groups are split, in the factory's own
-  body: a function nested in it runs ~5× slower. Hoisting messages out of the factory measured no
-  faster and 40% more gzip.
+- **A group past 127 keys is one literal**, which V8 builds as a dictionary ~20× faster than as 200
+  map transitions; `Object.setPrototypeOf({}, g)` has V8 make it fast at its first read. It is built in
+  the factory's own body: a function nested in it runs ~5× slower. Hoisting messages out of the factory
+  measured no faster and 40% more gzip.
+- **Text messages share one function**, `t("…")`: a closure each is compiled and kept apart.
 - **Integers from 0 to 9e15 skip `Intl`**: the first `NumberFormat` costs ~8 ms. The compiler lists the
   locales that allow it, `catalog.plainDigits`, as asking at run time costs as much: each with its
   separator of thousands, or `true` where only 0 to 999 are sure, as engines differ (Italian's 1000).
+- **Integers' plural categories skip `Intl`** too, as building a `PluralRules` costs ~0.3 ms: the
+  compiler writes each locale's CLDR rules (`cldr-core`) for 0 to 9e15 into `catalog.plurals`, where
+  they match Node's `Intl` at every probe.
 - **`$.pick` is for several selectors**: one compiles to a ternary or a `switch` on `$.c` or `$.s`.
 - **Instances of one catalog and options share runtimes and accessors**, for a server's instance per
   request. Only a catalog's last eight options are kept, so options made per request free themselves.

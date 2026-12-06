@@ -147,6 +147,25 @@ describe(createRuntime, () => {
     expect(grouped.n('12345')).toBe(expected.format(12_345));
   });
 
+  it("picks an integer's plural category with the catalog's rules, without Intl", () => {
+    const rules = vi.spyOn(Intl, 'PluralRules');
+    onTestFinished(() => {
+      rules.mockRestore();
+    });
+    const compiled = createRuntime('ru', { plurals: (n) => (n === 1 ? 'one' : 'many') });
+    const picked = [0, 1, 5, 1234, 9e15, '1'].map((n) => compiled.c(n));
+    expect(picked).toStrictEqual(['many', 'one', 'many', 'many', 'many', 'one']);
+    expect(rules).not.toHaveBeenCalled();
+    rules.mockRestore();
+    // A fraction, a sign, a number past 9e15 or options are for `Intl`.
+    const expected = new Intl.PluralRules('ru');
+    for (const n of [1.5, -1, -21, 9e15 + 1, Number.NaN, Infinity]) {
+      expect(compiled.c(n), `${n}`).toBe(expected.select(n));
+    }
+    expect(compiled.c(1, { select: 'ordinal' })).toBe('other');
+    expect(compiled.c(2, { offset: 1 })).toBe('one');
+  });
+
   it('keeps the plural category of small integers, per type and offset', () => {
     const select = vi.spyOn(Intl.PluralRules.prototype, 'select');
     onTestFinished(() => {
