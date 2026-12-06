@@ -183,6 +183,29 @@ describe('@parlajs/vue', () => {
     ]);
   });
 
+  it('useParla names every namespace nothing loaded', () => {
+    const notes = { ...shop, name: 'notes' } as unknown as Namespace<
+      'notes',
+      ShopKind,
+      'en' | 'it'
+    >;
+    const app = appOf(
+      createParla({ catalog: { ...catalog } }),
+      defineComponent({ setup: () => useParla([shop, notes]), template: '<s />' }),
+      { gate: false },
+    );
+    const errors: Array<unknown> = [];
+    app.config.errorHandler = (error): void => {
+      errors.push(error);
+    };
+    app.mount(document.body);
+    expect(errors).toStrictEqual([
+      new Error(
+        '[parla] "shop", "notes" are not loaded for "en": load them in the route\'s loader, or in a <ParlaLoad> above this component',
+      ),
+    ]);
+  });
+
   it('ParlaLoad shows its fallback until its namespaces load, without Suspense, and never at a switch', async () => {
     const fallback = vi.fn<() => VNode>(() => h('u', 'gate'));
     const { app, parla } = gated(shop, fallback);

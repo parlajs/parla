@@ -124,6 +124,14 @@ describe('@parlajs/svelte', () => {
     );
   });
 
+  it('useParla names every namespace nothing loaded', () => {
+    vi.spyOn(console, 'error').mockReturnValue();
+    show({ parla: createParla({ catalog: { ...catalog } }), child: Parent });
+    expect(text('em')).toBe(
+      '[parla] "shop", "extra" are not loaded for "en": load them in the route\'s loader, or in a <ParlaLoad> above this component',
+    );
+  });
+
   it('passes a `t` of several namespaces down', async () => {
     const parla = createParla({ catalog });
     show({ parla, child: Parent, load: [shop, extra] });
