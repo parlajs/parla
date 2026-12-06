@@ -2,9 +2,10 @@ import { Visitor } from 'oxc-parser';
 
 import { isNode, segmentOf } from './ast.ts';
 import type { Node } from './ast.ts';
-import { resolve, unwrap } from './bindings.ts';
+import { resolve } from './bindings.ts';
 import type { Binding } from './bindings.ts';
-import { namespaceIn, namespaceOf } from './namespaces.ts';
+import { loaderReach } from './loaders.ts';
+import { namespaceOf, namespaceOfPath } from './namespaces.ts';
 import { valuesIn } from './values.ts';
 
 interface Scanned {
@@ -13,31 +14,22 @@ interface Scanned {
   /** Names and members the scan read as `t.ns.key` chains. */
   readonly read: ReadonlySet<Node>;
   readonly callees: ReadonlySet<string>;
+  /** Loads, promises and hooks' `.t` whose result a name holds. */
+  readonly followed: ReadonlySet<Node>;
 }
 
-/** What the walk records: lists a load reads, members by their object, and what is declared. */
+/** What a file may read where the scan cannot follow: namespaces, and folders a loader may reach. */
+export interface Escapes {
+  readonly namespaces: Set<string>;
+  /** As written, relative to the file or root-relative; `''` where the path is unknown. */
+  readonly reaches: Array<string>;
+}
+
+/** What the walk records: lists a followed load reads, and members by their object. */
 interface Seen {
   readonly listed: Set<Node>;
   readonly memberOf: Map<Node, Node>;
-  readonly declared: Set<Node>;
-  /** Results the scan binds: a plain declarator's, not exported, or a promise's in `.then(fn)`. */
-  readonly bound: Set<Node>;
-  readonly exported: Set<Node>;
-  readonly escaped: Set<string>;
-}
-
-const FUNCTIONS = new Set(['FunctionExpression', 'ArrowFunctionExpression']);
-
-/** `t` or `{ t }`, `{ checkout: m }`: a name, or names one level deep, as `collectBindings` reads. */
-function isPlain(id: Node): boolean {
-  if (id.type === 'Identifier') {
-    return true;
-  }
-  const properties = id.type === 'ObjectPattern' ? (id['properties'] as Array<Node>) : [];
-  return (
-    properties.length > 0 &&
-    properties.every((p) => p.type === 'Property' && (p['value'] as Node).type === 'Identifier')
-  );
+  readonly escapes: Escapes;
 }
 
 /** Whether a call loads the list it is given: a hook `callees` names, `.load` or `.loaded`. */
@@ -50,116 +42,106 @@ function loads(callee: Node, callees: ReadonlySet<string>): boolean {
   return name === 'load' || name === 'loaded';
 }
 
-function walk(program: Node, callees: ReadonlySet<string>): Seen {
-  const seen: Seen = {
-    listed: new Set(),
-    memberOf: new Map(),
-    declared: new Set(),
-    bound: new Set(),
-    exported: new Set(),
-    escaped: new Set(),
-  };
-  const texts: Array<{ readonly node: Node; readonly name: string | undefined }> = [];
-  const sources = new Set<unknown>();
+/** Names a file imports by name, from any module. */
+function namedImports(program: Node): Set<string> {
+  const names = new Set<string>();
+  for (const statement of program['body'] as Array<Node>) {
+    const specifiers = statement.type === 'ImportDeclaration' ? statement['specifiers'] : [];
+    for (const specifier of specifiers as Array<Node>) {
+      if (specifier.type === 'ImportSpecifier') {
+        names.add((specifier['local'] as Node)['name'] as string);
+      }
+    }
+  }
+  return names;
+}
+
+function walk(program: Node, { callees, imports, followed }: Scanned): Seen {
+  const escapes: Escapes = { namespaces: new Set(), reaches: [] };
+  const seen: Seen = { listed: new Set(), memberOf: new Map(), escapes };
+  const named = namedImports(program);
   const reexported = (node: Node): void => {
     const name = namespaceOf(node['source']);
     if (name !== undefined) {
-      seen.escaped.add(name);
+      escapes.namespaces.add(name);
+    }
+  };
+  const loader = (node: Node): void => {
+    for (const reach of loaderReach(node) ?? []) {
+      const name = 'module' in reach ? namespaceOfPath(reach.module) : undefined;
+      if ('folder' in reach) {
+        escapes.reaches.push(reach.folder);
+      } else if (name !== undefined) {
+        escapes.namespaces.add(name);
+      }
     }
   };
   new Visitor({
     ImportDeclaration(declaration): void {
       const node = declaration as unknown as Node;
       const specifiers = node['specifiers'] as Array<Node>;
-      sources.add(node['source']);
       if (specifiers.some((s) => s.type !== 'ImportSpecifier')) {
         reexported(node);
       }
     },
     ExportNamedDeclaration(node): void {
-      const declaration = (node as unknown as Node)['declaration'] as Node | null;
-      for (const declarator of (declaration?.['declarations'] ?? []) as Array<Node>) {
-        seen.exported.add(declarator);
-      }
       reexported(node as unknown as Node);
     },
     ExportAllDeclaration(node): void {
       reexported(node as unknown as Node);
     },
-    // A string naming a module may reach `import()`, `require` or a glob the scan cannot follow.
-    Literal(node): void {
-      const { value } = node as unknown as Node;
-      if (typeof value === 'string') {
-        texts.push({ node: node as unknown as Node, name: namespaceIn(value, false) });
-      }
-    },
-    TemplateLiteral(node): void {
-      const quasis = (node as unknown as Node)['quasis'] as Array<Node>;
-      for (const [index, quasi] of quasis.entries()) {
-        const { cooked } = quasi['value'] as { cooked: string | null };
-        texts.push({ node: quasi, name: namespaceIn(cooked ?? '', index < quasis.length - 1) });
-      }
+    ImportExpression(node): void {
+      loader(node as unknown as Node);
     },
     CallExpression(expression): void {
       const call = expression as unknown as Node;
       const callee = call['callee'] as Node;
       const [list] = call['arguments'] as Array<Node>;
-      if (segmentOf(callee)?.name === 'then' && list && FUNCTIONS.has(list.type)) {
-        seen.bound.add(unwrap(callee['object']).node as Node);
+      loader(call);
+      if (!loads(callee, callees) || list?.type !== 'ArrayExpression') {
+        return;
       }
-      // A list whose result goes elsewhere is read where the scan cannot follow.
-      const isBound = seen.bound.has(call);
-      if (isBound && loads(callee, callees) && list?.type === 'ArrayExpression') {
-        for (const element of list['elements'] as Array<unknown>) {
-          if (isNode(element)) {
-            seen.listed.add(element);
-          }
-        }
+      const elements = (list['elements'] as Array<unknown>).filter((element): element is Node =>
+        isNode(element),
+      );
+      // A namespace imported through an alias names no `namespaces/` module, so any may be it.
+      const aliased = elements.some((element) => {
+        const name = element['name'] as string;
+        return element.type === 'Identifier' && named.has(name) && !imports.has(name);
+      });
+      if (aliased) {
+        escapes.reaches.push('');
+      }
+      for (const element of followed.has(call) ? elements : []) {
+        seen.listed.add(element);
       }
     },
     MemberExpression(expression): void {
       const node = expression as unknown as Node;
       seen.memberOf.set(node['object'] as Node, node);
     },
-    VariableDeclarator(declarator): void {
-      const { id, init } = declarator as unknown as Node;
-      const { node } = unwrap(init);
-      if (!isNode(node)) {
-        return;
-      }
-      seen.declared.add(node);
-      if (isPlain(id as Node) && !seen.exported.has(declarator as unknown as Node)) {
-        seen.bound.add(node);
-      }
-    },
   }).visit(program as unknown as Parameters<Visitor['visit']>[0]);
-  for (const { node, name } of texts) {
-    if (name !== undefined && !sources.has(node)) {
-      seen.escaped.add(name);
-    }
-  }
   return seen;
 }
 
-/** Whether a name holding a hook's result is passed on whole, or as its `t`. */
-function hookEscapes(id: Node, { seen, read }: { seen: Seen; read: ReadonlySet<Node> }): boolean {
+/** Whether a name holding a hook's result goes anywhere but a followed or read `.t`. */
+function hookEscapes(id: Node, { seen, scanned }: { seen: Seen; scanned: Scanned }): boolean {
   const member = seen.memberOf.get(id);
   if (!member) {
     return true;
   }
-  return segmentOf(member)?.name === 't' && !read.has(member) && !seen.declared.has(member);
-}
-
-/** Whether a name holding a promise of `t` goes anywhere but `await` in a declarator, or `.then`. */
-function promiseEscapes(id: Node, seen: Seen): boolean {
-  const member = seen.memberOf.get(id);
-  return member ? segmentOf(member)?.name !== 'then' : !seen.declared.has(id);
+  const name = segmentOf(member)?.name;
+  if (name === 't') {
+    return !scanned.read.has(member) && !scanned.followed.has(member);
+  }
+  // Any other member holds no `t` but `.then`, as Vue's async hook has.
+  return name === undefined || name === 'then';
 }
 
 /** The namespaces a `t`, a hook's result, or a promise of `t`, passed on whole holds. */
 function heldBy(
   binding: Binding | undefined,
-  { id, seen, read }: { id: Node; seen: Seen; read: ReadonlySet<Node> },
+  { id, seen, scanned }: { id: Node; seen: Seen; scanned: Scanned },
 ): ReadonlyArray<string> {
   if (!binding) {
     return [];
@@ -168,18 +150,19 @@ function heldBy(
     return binding.namespaces;
   }
   if ('promise' in binding) {
-    return promiseEscapes(id, seen) ? binding.promise : [];
+    return scanned.followed.has(id) ? [] : binding.promise;
   }
-  return 'hook' in binding && hookEscapes(id, { seen, read }) ? binding.hook : [];
+  return 'hook' in binding && hookEscapes(id, { seen, scanned }) ? binding.hook : [];
 }
 
 /**
- * The namespaces a file may read in ways the scan cannot follow: imported other than by name,
- * re-exported, listed where no load reads the list, or a `t` passed on. Pruning keeps them whole.
+ * What a file may read in ways the scan cannot follow: namespaces imported other than by name,
+ * re-exported, listed where no followed load reads the list, or a `t` passed on, and the folders
+ * a module path built at run time may reach. Pruning keeps them whole.
  */
-export function escapedNamespaces(program: Node, scanned: Scanned): Set<string> {
-  const { imports, bindings, read, callees } = scanned;
-  const seen = walk(program, callees);
+export function escapedNamespaces(program: Node, scanned: Scanned): Escapes {
+  const { imports, bindings, read } = scanned;
+  const seen = walk(program, scanned);
   const values: Array<Node> = [];
   valuesIn(program, values);
   for (const id of values) {
@@ -187,14 +170,14 @@ export function escapedNamespaces(program: Node, scanned: Scanned): Set<string> 
     const imported = imports.get(name);
     if (imported !== undefined) {
       if (!seen.listed.has(id)) {
-        seen.escaped.add(imported);
+        seen.escapes.namespaces.add(imported);
       }
       continue;
     }
     const binding = read.has(id) ? undefined : resolve(bindings, { name, position: id.start });
-    for (const namespace of heldBy(binding, { id, seen, read })) {
-      seen.escaped.add(namespace);
+    for (const namespace of heldBy(binding, { id, seen, scanned })) {
+      seen.escapes.namespaces.add(namespace);
     }
   }
-  return seen.escaped;
+  return seen.escapes;
 }

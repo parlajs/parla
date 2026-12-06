@@ -6,7 +6,7 @@ import type { Chain, Node, Segment } from './ast.ts';
 import { collectBindings, resolve } from './bindings.ts';
 import type { Binding } from './bindings.ts';
 import { escapedNamespaces } from './escapes.ts';
-import { mentionedNamespaces, namespaceImports } from './namespaces.ts';
+import { mentionedNamespaces, mentionsLoader, namespaceImports } from './namespaces.ts';
 import { scriptView, viewName } from './templates.ts';
 import { valuesIn } from './values.ts';
 
@@ -129,6 +129,28 @@ function parse({ path, text }: { readonly path: string; readonly text: string })
 export interface Scan {
   readonly usages: ReadonlyArray<KeyUsage>;
   readonly escaped: ReadonlySet<string>;
+  /** Folders a module path built at run time may load from, as written; `''` for anywhere. */
+  readonly reaches: ReadonlyArray<string>;
+}
+
+// A name declared below where it is read takes another pass; nesting deeper than this is unfollowed.
+const PASSES = 8;
+
+/** Every binding, past names declared below their use, and the results they follow. */
+function bindingsOf(
+  root: Node,
+  context: { callees: ReadonlySet<string>; imports: ReadonlyMap<string, string> },
+): { bindings: Array<Binding>; followed: Set<Node> } {
+  let known: Array<Binding> = [];
+  for (let pass = 0; ; pass += 1) {
+    const out: Array<Binding> = [];
+    const followed = new Set<Node>();
+    collectBindings(root, { scope: root, ...context, known, out, followed });
+    if (out.length === known.length || pass === PASSES) {
+      return { bindings: out, followed };
+    }
+    known = out;
+  }
 }
 
 /** Every `t.ns.key` a file reads, through the hooks `callees` names or `parla.load`. */
@@ -137,10 +159,9 @@ export function scanUsages(
   callees: ReadonlySet<string> = CALLEES,
 ): Scan {
   const { program, partial } = parse(file);
-  const bindings: Array<Binding> = [];
   const root = program as unknown as Node;
   const imports = namespaceImports(root);
-  collectBindings(root, { scope: root, callees, imports, out: bindings });
+  const { bindings, followed } = bindingsOf(root, { callees, imports });
   const usages: Array<KeyUsage> = [];
   // A chain is read whole, from its outermost member.
   const read = new Set<Node>();
@@ -202,10 +223,19 @@ export function scanUsages(
     },
   }).visit(program);
 
-  const escaped = escapedNamespaces(root, { imports, bindings, read, callees });
-  // What the parser skipped may read any namespace the file names.
+  const { namespaces: escaped, reaches } = escapedNamespaces(root, {
+    imports,
+    bindings,
+    read,
+    callees,
+    followed,
+  });
+  // What the parser skipped may read any namespace the file names, or load any.
   for (const name of partial ? mentionedNamespaces(file.text) : []) {
     escaped.add(name);
   }
-  return { usages: [...usages, ...passedOn(root, { bindings, read })], escaped };
+  if (partial && mentionsLoader(file.text)) {
+    reaches.push('');
+  }
+  return { usages: [...usages, ...passedOn(root, { bindings, read })], escaped, reaches };
 }

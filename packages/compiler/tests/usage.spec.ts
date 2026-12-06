@@ -8,6 +8,7 @@ import { build } from '../src/build.ts';
 import type { BuildResult } from '../src/build.ts';
 import { runCommand } from '../src/command.ts';
 import { scanUsages } from '../src/usage/scan.ts';
+import { isUsed } from '../src/usage/used.ts';
 
 import { FORMATS } from './fixture-config.ts';
 
@@ -65,12 +66,15 @@ const { t } = useParla([a]);
 </script>
 `;
 
-// Module paths built at run time, which may load any namespace.
-const COMPUTED = [
-  `await import(\`./parla/namespaces/\${name}.js\`);`,
-  "require('./parla/namespaces/' + name);",
-  "import.meta.glob('./parla/namespaces/*.js');",
-];
+/** The folders a file's loaders may reach, as written. */
+const reaches = (text: string): ReadonlyArray<string> =>
+  scanUsages({ path: 'a.ts', text: `${IMPORTS}${text}` }).reaches;
+
+/** Each text's reached folders, by text, so a failure names it. */
+const reachesEach = (
+  pairs: Array<[string, Array<string>]>,
+): Record<string, ReadonlyArray<string>> =>
+  Object.fromEntries(pairs.map(([text]) => [text, reaches(text)]));
 
 /** Each text's escaped namespaces, by text, so a failure names it. */
 const escapedEach = (texts: Array<string>): Record<string, Array<string>> =>
@@ -135,17 +139,51 @@ show(t.a);`,
     expect(escaped('const parla = useParla([a]);\nshow(parla, parla.ready);')).toStrictEqual(['a']);
     expect(
       escaped('let later;\n(0, useParla)([a]);\nuseParla();\nconst { t } = useParla([b, , b]);'),
-    ).toStrictEqual(['a']);
+    ).toStrictEqual(['a', 'b']);
     expect(escaped('const { t } = useT([a]);\nt.a.title();')).toStrictEqual(['a']);
     expect(escaped('const { t } = useT([a]);\nt.a.title();', new Set(['useT']))).toStrictEqual([]);
     expect(escaped("import * as all from './parla/namespaces/c.js';")).toStrictEqual(['c']);
     expect(escaped("export { c } from './parla/namespaces/c';")).toStrictEqual(['c']);
     expect(escaped("await import('./parla/namespaces/c.js');")).toStrictEqual(['c']);
     expect(escaped("export * from './parla/namespaces/c.js';")).toStrictEqual(['c']);
-    expect(escaped("const path = './parla/namespaces/c';")).toStrictEqual(['c']);
-    expect(escapedEach(COMPUTED)).toStrictEqual(
-      Object.fromEntries(COMPUTED.map((text) => [text, ['*']])),
-    );
+    expect(escaped("require('./parla/namespaces/c');")).toStrictEqual(['c']);
+    expect(escaped("import { c } from '#ns/c';\nconst { t } = useParla([c]);")).toStrictEqual([]);
+    expect(reaches("import { c } from '#ns/c';\nconst { t } = useParla([c]);")).toStrictEqual(['']);
+    expect(escaped('const { t } = useParla([a]);\n<p><t.a.title /></p>;')).toStrictEqual(['a']);
+    expect(escaped('namespace N {\n  const { t } = useParla([a]);\n  show(t);\n}')).toStrictEqual([
+      'a',
+    ]);
+    expect(escaped('const { t } = useParlaLoaded([a]);\nt!.a.title();')).toStrictEqual([]);
+  });
+
+  it('finds the folders a module path built at run time may load from', () => {
+    const pairs: Array<[string, Array<string>]> = [
+      [`await import(\`./parla/namespaces/\${name}.js\`);`, ['./parla/namespaces/']],
+      ["require('./parla/namespaces/check' + name);", ['./parla/namespaces/']],
+      ["import.meta.glob(['../parla/**/*.js', '!../parla/x.js']);", ['../parla/']],
+      ["import.meta.glob('/src/parla/namespaces/*.js');", ['/src/parla/namespaces/']],
+      [
+        String.raw`require.context('../parla/namespaces', false, /\.js$/);`,
+        ['../parla/namespaces/'],
+      ],
+      ["import.meta.webpackContext('./parla');", ['./parla/']],
+      [`import(\`\${NS}/\${name}.js\`);`, ['']],
+      ["import(path.join(root, 'parla/namespaces', name));", ['']],
+      ["import('#ns/checkout');", ['']],
+      ["import('./pages/Home.tsx');", []],
+    ];
+    expect(reachesEach(pairs)).toStrictEqual(Object.fromEntries(pairs));
+  });
+
+  it('follows a name declared below its use, and Svelte’s `$derived`', () => {
+    const hoisted = `${IMPORTS}export async function title() {
+  const t = await ready;
+  return t.a.title();
+}
+const ready = parla.load([a]);`;
+    expect(scanned('a.ts', hoisted)).toStrictEqual({ keys: ['title'], escaped: [] });
+    const derived = `<script>\n${IMPORTS}const t = $derived(await parla.load([a]));\nconst u = $derived(parla.loaded([b]));\n</script>\n{t.a.title()}{u.b.hello()}`;
+    expect(scanned('A.svelte', derived)).toStrictEqual({ keys: ['title', 'hello'], escaped: [] });
   });
 
   it('finds a load whose result goes where it cannot follow', () => {
@@ -158,12 +196,26 @@ show(t.a);`,
       'let t;\nt = await parla.load([a]);',
       'const [t] = await Promise.all([parla.load([a])]);',
       'const { t: { a: m } } = useParla([a]);',
+      'const { a: { title } } = await parla.load([a]);',
+      'const { ...rest } = await parla.load([a]);',
+      'const { [k]: m } = await parla.load([a]);',
+      'useParla([a]).then(({ t }) => t.a.title());',
+      'const pending = useParla([a]);\npending.then(({ t }) => t.a.title());',
+      'parla.load([a]).then(({ a: { title } }) => title());',
       'const p = parla.load([a]);\nshow(p);',
+      'const p = parla.load([a]);\np.then(setT);',
+      'const t = await parla.load([a, common]);\nt.a.title();',
+      'const t = await parla.load([a, ...more]);\nt.a.title();',
+      'function C({ list = [a] }) {\n  const { t } = useParla(list);\n}',
+      'function f(t = parla.loaded([a])) {\n  return t.a.title();\n}',
+      'const t = parla.loaded([a]);\nfunction C({ m = t }) {\n  return m.a.title();\n}',
     ];
     const followed = [
       'parla.load([a]).then((t) => t.a.title());',
       'const p = parla.load([a]);\np.then((t) => t.a.title());',
       'const p = parla.load([a]);\nconst t = await p;\nt.a.title();',
+      'parla.load([a]).then(({ a: m }) => m.title());',
+      'const { t } = await useParla([a]);\nt.a.title();',
     ];
     expect(escapedEach(passedOn)).toStrictEqual(
       Object.fromEntries(passedOn.map((text) => [text, ['a']])),
@@ -171,6 +223,24 @@ show(t.a);`,
     expect(escapedEach(followed)).toStrictEqual(
       Object.fromEntries(followed.map((text) => [text, []])),
     );
+  });
+
+  it('tells apart a `t` per block of one function', () => {
+    const { usages } = scanUsages({
+      path: 'a.ts',
+      text: `${IMPORTS}async function render(k) {
+  if (k) {
+    const t = await parla.load([a]);
+    return t.a.title();
+  }
+  const t = await parla.load([b]);
+  return t.b.hello();
+}`,
+    });
+    expect(usages.map(({ namespace, key }) => `${namespace}:${key}`)).toStrictEqual([
+      'a:title',
+      'b:hello',
+    ]);
   });
 
   it('reads JSX in a .js file, and every Vue directive', () => {
@@ -215,6 +285,36 @@ show(t.a);`,
     expect(
       scanned('A.ts', `${IMPORTS}const { t } = useParla([a]);\nt.a.title(;`).escaped,
     ).toStrictEqual(['a', 'b']);
+    // Pug, and a kebab-case shorthand, which names a camelCase variable.
+    for (const template of ['<template lang="pug">p= t.a.title()</template>', '<Child :my-t />']) {
+      expect(scanned('A.vue', `${VUE_SCRIPT}${template}`).escaped).toStrictEqual(['a']);
+    }
+  });
+
+  it('reads Vue’s same-name shorthand, and Astro’s frontmatter past a BOM', () => {
+    for (const shorthand of [':t', 'v-bind:t']) {
+      const template = `<template><Child ${shorthand} /></template>`;
+      expect(scanned('A.vue', `${VUE_SCRIPT}${template}`).escaped).toStrictEqual(['a']);
+    }
+    const astro = `\uFEFF\n---\n${IMPORTS}const t = await parla.load([a]);\n---\n<p>{t.a.title()}</p>`;
+    expect(scanned('A.astro', astro)).toStrictEqual({ keys: ['title'], escaped: [] });
+  });
+});
+
+describe(isUsed, () => {
+  it('counts a key read through one of its members', () => {
+    const used = {
+      keys: new Set(['title.bind', 'a.b.call']),
+      prefixes: new Set<string>(),
+      escaped: false,
+    };
+    expect(['title', 'a', 'a.b', 'other', 'titl'].map((key) => isUsed(used, key))).toStrictEqual([
+      true,
+      true,
+      true,
+      false,
+      false,
+    ]);
   });
 });
 
@@ -284,21 +384,37 @@ describe('usage', () => {
     put('src/Hoisted.tsx', `${IMPORTS}const list = [b];\nuseParla(list);\n`);
     put('src/page.mdx', "import { a } from '../parla/namespaces/a.js';\n\n<Title t={a} />\n");
     const { result } = await rebuild();
-    expect(unused(result)).toStrictEqual(['a:gone', 'a:extra.p', 'b:bye']);
-    expect(result.diagnostics.find((d) => d.code === 'unused-key')?.message).toBe(
-      'no source in usage reads it',
-    );
+    // Neither warns: a source the scan cannot follow may read any key.
+    expect(unused(result)).toStrictEqual([]);
     expect(read('messages/en/a.js')).toContain('Gone');
     expect(read('messages/en/b.js')).toContain('Bye');
   });
 
   it('keeps every namespace whole when a module path is built at run time', async () => {
     config({ include: ['src/**'], exclude: ['src/skipped/**'], prune: true });
-    put('src/Lazy.ts', COMPUTED[0]);
-    const { result } = await rebuild();
-    expect(result.diagnostics.some((d) => d.message.includes('leaves it out'))).toBe(false);
-    expect(read('messages/en/a.js')).toContain('Gone');
-    expect(read('messages/en/b.js')).toContain('Bye');
+    // Below `src/`, which holds the namespaces: none may be left out.
+    const files: Array<[string, string]> = [
+      ['src/Lazy.ts', `import(\`./parla/namespaces/\${name}.js\`);`],
+      ['src/lazy/Glob.ts', "import.meta.glob('../**/*.js');"],
+      ['src/Alias.tsx', "import { a } from '#ns/a';\nconst { t } = useParla([a]);"],
+      ['src/page.mdx', "export const all = import.meta.glob('../parla/namespaces/*.js');"],
+    ];
+    for (const [file, text] of files) {
+      rmSync(path.join(dir, 'src/lazy'), { recursive: true, force: true });
+      for (const other of ['src/Lazy.ts', 'src/Alias.tsx', 'src/page.mdx']) {
+        rmSync(path.join(dir, other), { force: true });
+      }
+      put(file, text);
+      // oxlint-disable-next-line no-await-in-loop -- one build per file, in turn, over one fixture
+      const { result } = await rebuild();
+      const kept = read('messages/en/a.js').includes('Gone') && result.diagnostics.length === 0;
+      expect({ file, kept }).toStrictEqual({ file, kept: true });
+    }
+    // A folder that holds no namespace prunes as before.
+    rmSync(path.join(dir, 'src/page.mdx'));
+    put('src/Pages.ts', `import(\`./pages/\${page}.tsx\`);`);
+    await rebuild();
+    expect(read('messages/en/a.js')).not.toContain('Gone');
   });
 
   it('skips a binary file, which names nothing', async () => {

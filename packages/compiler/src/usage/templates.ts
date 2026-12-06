@@ -58,6 +58,10 @@ const MUSTACHE = /\{\{(?<expr>[\s\S]*?)\}\}/g;
 // A slot's value is a parameter list, and `v-for`'s reads only what follows `in` or `of`.
 const DIRECTIVE = /\s(?<name>v-[\w-]+|[:@#])[^\s=>]*=(?<quote>["'])(?<expr>[\s\S]*?)\k<quote>/g;
 const LOOP = /^[\s\S]*?\s(?:in|of)\s/;
+// Vue 3.4's same-name shorthand, `:t` or `v-bind:t`, reads the variable its argument names.
+const SHORTHAND = /\s(?::|v-bind:)(?<arg>[\w$-]+)(?=[\s/>])/g;
+// A template in Pug or another language, whose expressions the scan cannot find.
+const FOREIGN = /<template\b[^>]*\slang=["'](?!html["'])/;
 
 /** `{{ expr }}` and directive values in a Vue template. */
 function* vueExpressions(text: string): Generator<Range> {
@@ -74,13 +78,18 @@ function* vueExpressions(text: string): Generator<Range> {
     const skip = name === 'v-for' ? (LOOP.exec(expr)?.[0].length ?? 0) : 0;
     yield [end - expr.length + skip, end];
   }
+  for (const match of text.matchAll(SHORTHAND)) {
+    const arg = match.groups?.['arg'] ?? '';
+    const start = match.index + match[0].length - arg.length;
+    yield [start, start + arg.length];
+  }
 }
 
 // An attribute may hold `>`: `generic="T extends Record<string, number>"`.
 const BLOCK =
   /<(?<tag>script|style)\b(?:[^>"']|"[^"]*"|'[^']*')*>(?<body>[\s\S]*?)<\/\k<tag>>|<!--[\s\S]*?-->/g;
 const JSX = /<script\b[^>]*\blang=["'][jt]sx["']/;
-const FRONTMATTER = /^---\r?\n(?<body>[\s\S]*?)\r?\n---/;
+const FRONTMATTER = /^\uFEFF?\s*---\r?\n(?<body>[\s\S]*?)\r?\n---/;
 
 /** The parser's file name: Astro's markup is JSX, as is a script in `lang="tsx"`; else TypeScript. */
 export const viewName = (path: string, text: string): string =>
@@ -114,7 +123,11 @@ export function scriptView(path: string, text: string): { text: string; partial:
   const expressions = path.endsWith('.vue') ? vueExpressions(text) : braceExpressions(text, blocks);
   // Written in order, so a `)` the next expression's `;` would overwrite makes `(a)(b)`, which parses.
   const written = new Set<number>();
-  let partial = false;
+  // A kebab-case shorthand names a camelCase variable, which no offset holds.
+  let partial =
+    path.endsWith('.vue') &&
+    (FOREIGN.test(text) ||
+      [...text.matchAll(SHORTHAND)].some(({ groups }) => groups?.['arg']?.includes('-')));
   for (const [start, end] of [...expressions].toSorted(([a], [b]) => a - b)) {
     const inBlock = blocks.some(([from, to]) => from <= start && start < to);
     if (inBlock || /^\s*$/.test(text.slice(start, end))) {

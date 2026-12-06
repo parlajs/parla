@@ -37,8 +37,9 @@ function unusedKeys(
     locale,
   }: { ns: string; used: Used | undefined; pruned: boolean; file: string; locale: string },
 ): Array<Diagnostic> {
+  // A namespace read where the scan cannot follow may read any key.
   return built.keys
-    .filter((key) => !isUsed(used, key))
+    .filter((key) => !used?.escaped && !isUsed(used, key))
     .map((key) => ({
       level: 'warning',
       code: 'unused-key',

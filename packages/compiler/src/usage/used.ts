@@ -3,7 +3,7 @@ import path from 'node:path';
 
 import type { ResolvedConfig } from '../config/config.ts';
 
-import { ANY, mentionedNamespaces } from './namespaces.ts';
+import { mentionedNamespaces, mentionsLoader } from './namespaces.ts';
 import type { Scan } from './scan.ts';
 
 /** What a namespace's sources read: keys, groups whose every key may be read, or anything. */
@@ -31,16 +31,12 @@ async function isBinary(file: string): Promise<boolean> {
 const scanned = new Map<string, { readonly text: string; readonly scan: Scan }>();
 
 /** A file's usages, or for one the parser cannot read, the namespaces it mentions as escaped. */
-async function scanFile(
-  file: string,
-  callees: ReadonlyArray<string>,
-): Promise<Pick<Scan, 'usages'> & { readonly escaped: ReadonlySet<string> }> {
+async function scanFile(file: string, callees: ReadonlyArray<string>): Promise<Scan> {
   if (!SCANNED.test(file)) {
-    // A file the parser cannot read, `.mdx` say, may name a namespace's module.
-    const mentioned = (await isBinary(file))
-      ? []
-      : mentionedNamespaces(await readFile(file, 'utf8'));
-    return { usages: [], escaped: new Set(mentioned) };
+    // A file the parser cannot read, `.mdx` say, may name a namespace's module, or load any.
+    const text = (await isBinary(file)) ? '' : await readFile(file, 'utf8');
+    const reaches = mentionsLoader(text) ? [''] : [];
+    return { usages: [], escaped: new Set(mentionedNamespaces(text)), reaches };
   }
   const text = await readFile(file, 'utf8');
   // Loaded here: a config without `usage` never pays for the parser.
@@ -54,10 +50,29 @@ async function scanFile(
   return hit.scan;
 }
 
+const inside = (folder: string, file: string): boolean =>
+  !path.relative(folder, file).startsWith('..');
+
+/** Whether a folder a loader reaches may hold a namespace's module: one holds the other. */
+function reachesNamespaces(
+  folder: string,
+  { file, root, outDir }: { file: string; root: string; outDir: string },
+): boolean {
+  if (folder === '') {
+    return true;
+  }
+  // Root-relative, as Vite reads a glob's leading `/`.
+  const dir = folder.startsWith('/')
+    ? path.join(root, folder)
+    : path.resolve(path.dirname(file), folder);
+  const namespaces = path.join(outDir, 'namespaces');
+  return inside(dir, namespaces) || inside(namespaces, dir);
+}
+
 /** Each namespace's usages in the files `usage` lists. */
 export async function usedKeys(
   usage: NonNullable<ResolvedConfig['usage']>,
-  root: string,
+  { root, outDir }: Pick<ResolvedConfig, 'root' | 'outDir'>,
 ): Promise<Map<string, Used>> {
   const used = new Map<string, Used>();
   const of = (namespace: string): Used => {
@@ -68,6 +83,8 @@ export async function usedKeys(
     }
     return ns;
   };
+  // A module path built at run time that may load any namespace's.
+  let anywhere = false;
   const entries = glob(usage.include, {
     cwd: root,
     exclude: ['**/node_modules/**', ...usage.exclude],
@@ -78,7 +95,8 @@ export async function usedKeys(
       continue;
     }
     const file = path.resolve(root, entry.parentPath, entry.name);
-    const { usages, escaped } = await scanFile(file, usage.callees);
+    const { usages, escaped, reaches } = await scanFile(file, usage.callees);
+    anywhere ||= reaches.some((folder) => reachesNamespaces(folder, { file, root, outDir }));
     for (const { namespace, key, prefix } of usages) {
       of(namespace)[prefix ? 'prefixes' : 'keys'].add(key);
     }
@@ -86,7 +104,7 @@ export async function usedKeys(
       of(namespace).escaped = true;
     }
   }
-  if (used.delete(ANY)) {
+  if (anywhere) {
     for (const ns of used.values()) {
       ns.escaped = true;
     }
@@ -94,12 +112,30 @@ export async function usedKeys(
   return used;
 }
 
-/** Whether a key is read, as itself or in a group read by a key chosen at run time. */
+const parents = new WeakMap<Used, { readonly size: number; readonly keys: Set<string> }>();
+
+/** The keys a read such as `t.ns.title.bind(…)` reaches below: `title`. */
+function parentsOf(used: Used): Set<string> {
+  const cached = parents.get(used);
+  if (cached?.size === used.keys.size) {
+    return cached.keys;
+  }
+  const keys = new Set<string>();
+  for (const key of used.keys) {
+    for (let dot = key.indexOf('.'); dot !== -1; dot = key.indexOf('.', dot + 1)) {
+      keys.add(key.slice(0, dot));
+    }
+  }
+  parents.set(used, { size: used.keys.size, keys });
+  return keys;
+}
+
+/** Whether a key is read: itself, a member of it, or a group read by a key chosen at run time. */
 export function isUsed(used: Used | undefined, key: string): boolean {
   if (!used) {
     return false;
   }
-  if (used.keys.has(key) || used.prefixes.has('')) {
+  if (used.keys.has(key) || used.prefixes.has('') || parentsOf(used).has(key)) {
     return true;
   }
   return [...used.prefixes].some((prefix) => key === prefix || key.startsWith(`${prefix}.`));
