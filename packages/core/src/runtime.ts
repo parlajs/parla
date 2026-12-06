@@ -69,8 +69,6 @@ export interface RuntimeOptions {
    * puts between an integer's groups of three, where that is known too.
    */
   readonly plainDigits?: boolean | string | undefined;
-  /** The plural category of an integer from 0 to 9e15, without `Intl`. */
-  readonly plurals?: Select | undefined;
 }
 
 const NUMBER_FNS = new Set(['number', 'integer', 'currency', 'percent', 'unit']);
@@ -100,7 +98,6 @@ export function createRuntime(
     fallbacks = [],
     timeZone,
     plainDigits = false,
-    plurals,
     ...extensions
   }: RuntimeOptions = {},
 ): MessageRuntime {
@@ -206,11 +203,6 @@ export function createRuntime(
     },
     n: (value) => plainInteger(value) || rt.f('number', value),
     c(value, options = NO_OPTIONS) {
-      const n = Number(value);
-      // `PluralRules` costs ~0.3 ms to build and 20 times this to call.
-      if (plurals && options === NO_OPTIONS && n % 1 === 0 && n >= 0 && n <= 9e15) {
-        return plurals(n);
-      }
       if (options['select'] === 'exact') {
         return '';
       }
@@ -230,7 +222,7 @@ export function createRuntime(
           rules.set(options, select);
         }
       }
-      return select(n - Number(options['offset'] ?? 0));
+      return select(Number(value) - Number(options['offset'] ?? 0));
     },
     s: text,
     sn: (value, options) => ({ n: Number(value), cat: rt.c(value, options) }),

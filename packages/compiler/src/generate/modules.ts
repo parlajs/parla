@@ -3,7 +3,6 @@ import type { ResolvedConfig } from '../config/config.ts';
 import { fallbackChain } from '../config/fallbacks.ts';
 import { namespaceTypes } from '../types/namespace.ts';
 
-import { integerPlurals } from './cardinal.ts';
 import { groupSeparator, hasPlainDigits } from './digits.ts';
 
 // Raised with every change to what chunks call, in step with `FORMAT` in core's `parla.ts`.
@@ -88,14 +87,7 @@ export function catalogModule(config: ResolvedConfig): string {
     fallbacks,
     plainDigits,
   }).map(([key, value]) => `  ${key}: ${JSON.stringify(value)},\n`);
-  // Locales with the same rules, as most are, share one function.
-  const compiled = config.locales.map((l) => integerPlurals(l));
-  const rules = [...new Set(compiled)].filter((r) => r !== undefined);
-  const plurals = config.locales.flatMap((l, i) =>
-    compiled[i] ? [`${JSON.stringify(l)}: p${rules.indexOf(compiled[i])}`] : [],
-  );
-  const functions = rules.map((r, i) => `const p${i} = ${r};\n`).join('');
-  return `${HEADER}${functions}export const catalog = {\n${members.join('')}  plurals: { ${plurals.join(', ')} },\n};\n`;
+  return `${HEADER}export const catalog = {\n${members.join('')}};\n`;
 }
 
 /** `catalog.d.ts`: the locales, and the registries it adds to the runtime. */

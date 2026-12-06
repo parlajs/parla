@@ -43,7 +43,7 @@ function emitGroup(
     return `{\n${literal}\n${indent}}`;
   }
   const name = `g${statements.length}`;
-  // A prototype is made fast in one go on its first read: dictionary reads cost twice as much.
+  // V8 makes a prototype fast once its reads are hot: named reads of a dictionary cost ~25% more.
   statements.push(`const ${name} = {\n${literal}\n};\nObject.setPrototypeOf({}, ${name});`);
   return name;
 }
