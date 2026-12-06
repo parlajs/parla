@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createParla } from '../src/index.ts';
 import type { Catalog, Parla } from '../src/index.ts';
 
+import Gate from './Gate.svelte';
 import Held from './Held.svelte';
 import Lazy from './Lazy.svelte';
 import { page } from './page.svelte.ts';
@@ -114,6 +115,30 @@ describe('@parlajs/svelte', () => {
   it('useParlaLoaded hands a failed download to the boundary', async () => {
     vi.spyOn(console, 'error').mockReturnValue();
     show({ parla: createParla({ catalog }), child: Lazy, namespace: broken });
+    await vi.waitFor(() => {
+      expect(text('em')).toBe('offline');
+    });
+  });
+
+  it('ParlaLoad renders pending until its namespaces load, and never at a switch', async () => {
+    // A catalog of its own: instances of one catalog share what they loaded.
+    const parla = createParla({ catalog: { ...catalog } });
+    show({ parla, child: Gate });
+    expect(text('u')).toBe('gate');
+    expect(text('s')).toBeUndefined();
+    await vi.waitFor(() => {
+      expect(text('s')).toBe('ready');
+    });
+    const ready = document.querySelector('s');
+    await parla.switchLocale('it');
+    flushSync();
+    expect(document.querySelector('s')).toBe(ready);
+    expect(text('u')).toBeUndefined();
+  });
+
+  it('ParlaLoad hands a failed download to the boundary', async () => {
+    vi.spyOn(console, 'error').mockReturnValue();
+    show({ parla: createParla({ catalog }), child: Gate, namespace: broken });
     await vi.waitFor(() => {
       expect(text('em')).toBe('offline');
     });

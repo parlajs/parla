@@ -4,7 +4,14 @@ import type { ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { createParla, ParlaProvider, useLocale, useParla, useParlaLoaded } from '../src/index.ts';
+import {
+  createParla,
+  ParlaLoad,
+  ParlaProvider,
+  useLocale,
+  useParla,
+  useParlaLoaded,
+} from '../src/index.ts';
 import type {
   Catalog,
   Loader,
@@ -291,6 +298,62 @@ describe('@parlajs/react', () => {
     // Past the microtasks after which React warns of an `act` that was not awaited.
     await nextTask();
     expect(consoleError).not.toHaveBeenCalled();
+  });
+
+  it('ParlaLoad shows its fallback until all its namespaces load, and never at a switch', async () => {
+    // A catalog of its own: instances of one catalog share what they loaded.
+    const parla = createParla({ catalog: { ...catalog } });
+    const fallback = vi.fn<() => ReactNode>(() => 'loading');
+    function Fallback(): ReactNode {
+      return fallback();
+    }
+    const global = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+    global.IS_REACT_ACT_ENVIRONMENT = false;
+    // Outside `act`, which never retries a tree that suspended in a synchronous one.
+    const container = document.createElement('div');
+    document.body.append(container);
+    const root = createRoot(container);
+    try {
+      root.render(
+        <ParlaProvider parla={parla}>
+          <ParlaLoad namespaces={[shop, extra]} fallback={<Fallback />}>
+            <Greeting />
+          </ParlaLoad>
+        </ParlaProvider>,
+      );
+      await vi.waitFor(() => {
+        expect(screen.getByRole('heading').textContent).toBe('Hello Shop');
+      });
+      expect(fallback).toHaveBeenCalledWith();
+      fallback.mockClear();
+      await parla.switchLocale('it');
+      await vi.waitFor(() => {
+        expect(screen.getByRole('heading').textContent).toBe('Ciao Negozio');
+      });
+      expect(fallback).not.toHaveBeenCalled();
+    } finally {
+      root.unmount();
+      container.remove();
+      global.IS_REACT_ACT_ENVIRONMENT = true;
+    }
+  });
+
+  it('ParlaLoad hands a failed download to the error boundary', async () => {
+    vi.spyOn(console, 'error').mockReturnValue();
+    const parla = createParla({ catalog });
+    await act(async () => {
+      render(
+        <ParlaProvider parla={parla}>
+          <Boundary>
+            <ParlaLoad namespaces={[broken]}>
+              <span>ready</span>
+            </ParlaLoad>
+          </Boundary>
+        </ParlaProvider>,
+      );
+      await expect(parla.load([broken])).rejects.toThrow('offline');
+    });
+    await expect(screen.findByText('offline')).resolves.toBeDefined();
   });
 
   it('hands a failed download to the error boundary', async () => {

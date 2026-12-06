@@ -31,6 +31,7 @@ export {
   type Translations,
   type WrapRich,
 } from './parla.ts';
+export { ParlaLoad } from './load.ts';
 export { ParlaProvider } from './provider.ts';
 export { useLocale } from './useLocale.ts';
 export { useParla } from './useParla.ts';

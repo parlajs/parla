@@ -4,7 +4,7 @@ import { createMemo, createSignal, Errored, flush, Loading, Show } from 'solid-j
 import type { Element } from 'solid-js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { createParla, ParlaProvider, useLocale, useParla } from '../src/index.ts';
+import { createParla, ParlaLoad, ParlaProvider, useLocale, useParla } from '../src/index.ts';
 import type {
   Catalog,
   Loader,
@@ -186,6 +186,59 @@ describe('@parlajs/solid', () => {
     await parla.switchLocale('it');
     flush();
     expect(text('h1')).toBe('Ciao Negozio');
+  });
+
+  it('ParlaLoad shows its fallback until all its namespaces load, and never at a switch', async () => {
+    // A catalog of its own: instances of one catalog share what they loaded.
+    const parla = createParla({ catalog: { ...catalog } });
+    mount(parla, () => (
+      <ParlaLoad namespaces={[shop, extra]} fallback={<u>gate</u>}>
+        <Greeting />
+      </ParlaLoad>
+    ));
+    expect(text('u')).toBe('gate');
+    await vi.waitFor(() => {
+      expect(text('h1')).toBe('Hello Shop');
+    });
+    const heading = root().querySelector('h1');
+    const seen = new Set<string | null>();
+    const watch = new MutationObserver(() => {
+      seen.add(root().textContent);
+    });
+    watch.observe(root(), { childList: true, characterData: true, subtree: true });
+    await parla.switchLocale('it');
+    await vi.waitFor(() => {
+      expect(text('h1')).toBe('Ciao Negozio');
+    });
+    watch.disconnect();
+    expect([...seen]).toStrictEqual(['Ciao Negozio']);
+    expect(root().querySelector('h1')).toBe(heading);
+  });
+
+  it('ParlaLoad holds back children that read no namespace', async () => {
+    const parla = createParla({ catalog: { ...catalog } });
+    mount(parla, () => (
+      <ParlaLoad namespaces={[shop]} fallback={<u>gate</u>}>
+        <s>static</s>
+      </ParlaLoad>
+    ));
+    expect(text('u')).toBe('gate');
+    await vi.waitFor(() => {
+      expect(text('s')).toBe('static');
+    });
+    expect(parla.loaded([shop])).toBeDefined();
+  });
+
+  it('ParlaLoad hands a failed download to <Errored>', async () => {
+    mount(createParla({ catalog, locale: 'it' }), () => (
+      <ParlaLoad namespaces={[english]}>
+        <b>ready</b>
+      </ParlaLoad>
+    ));
+    await vi.waitFor(() => {
+      expect(text('em')).toMatch(/english/);
+    });
+    expect(text('b')).toBeUndefined();
   });
 
   it('reads each namespace from what core loaded', async () => {

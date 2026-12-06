@@ -3,7 +3,14 @@ import { createApp, defineComponent, h, nextTick, Suspense } from 'vue';
 import type { App, Component, PropType, VNode } from 'vue';
 import { renderToString } from 'vue/server-renderer';
 
-import { createParla, ParlaProvider, useLocale, useParla, useParlaLoaded } from '../src/index.ts';
+import {
+  createParla,
+  ParlaLoad,
+  ParlaProvider,
+  useLocale,
+  useParla,
+  useParlaLoaded,
+} from '../src/index.ts';
 import type {
   Catalog,
   Loader,
@@ -81,6 +88,21 @@ const Parent = defineComponent({
 });
 
 const apps: Array<App> = [];
+
+// A catalog of its own: instances of one catalog share what they loaded.
+function gated(
+  namespace: typeof shop,
+  fallback = (): VNode => h('u', 'gate'),
+): { app: App; parla: Parla } {
+  const parla = createParla({ catalog: { ...catalog } });
+  const app = createApp(() =>
+    h(ParlaProvider, { parla }, () =>
+      h(ParlaLoad, { namespaces: [namespace] }, { default: () => h(Lazy), fallback }),
+    ),
+  );
+  apps.push(app);
+  return { app, parla };
+}
 const text = (selector: string): string | null | undefined =>
   document.querySelector(selector)?.textContent;
 
@@ -206,6 +228,41 @@ describe('@parlajs/vue', () => {
     await vi.waitFor(() => {
       expect(text('h1')).toBe('Negozio');
     });
+  });
+
+  it('ParlaLoad shows its fallback until its namespaces load, without Suspense, and never at a switch', async () => {
+    const fallback = vi.fn<() => VNode>(() => h('u', 'gate'));
+    const { app, parla } = gated(shop, fallback);
+    app.mount(document.body);
+    expect(text('u')).toBe('gate');
+    expect(text('i')).toBeUndefined();
+    await vi.waitFor(() => {
+      expect(text('h1')).toBe('Shop');
+    });
+    fallback.mockClear();
+    await parla.switchLocale('it');
+    await nextTick();
+    expect(text('h1')).toBe('Negozio');
+    expect(fallback).not.toHaveBeenCalled();
+  });
+
+  it('ParlaLoad renders its namespaces on a server, without Suspense', async () => {
+    const html = await renderToString(gated(shop).app);
+    apps.length = 0;
+    expect(html).toContain('<h1>Shop</h1>');
+  });
+
+  it('ParlaLoad hands a failed download to the error handler', async () => {
+    const { app } = gated(broken);
+    const errors: Array<unknown> = [];
+    app.config.errorHandler = (error): void => {
+      errors.push(error);
+    };
+    app.mount(document.body);
+    await vi.waitFor(() => {
+      expect(errors).toStrictEqual([new Error('offline')]);
+    });
+    expect(text('u')).toBe('gate');
   });
 
   it('unsubscribes when unmounted', async () => {

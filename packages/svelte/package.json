@@ -45,7 +45,7 @@
     "access": "public"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json && node -e \"fs.copyFileSync('src/Rich.svelte', 'build/Rich.svelte')\"",
+    "build": "tsc -p tsconfig.build.json && node -e \"for (const f of fs.globSync('*.svelte', { cwd: 'src' })) fs.writeFileSync('build/' + f, fs.readFileSync('src/' + f, 'utf8').replaceAll(\\\".ts'\\\", \\\".js'\\\"))\"",
     "prepack": "pnpm run build",
     "lint:publish": "attw --pack . --profile esm-only && publint --strict",
     "test": "vitest",
