@@ -13,6 +13,15 @@ export type Host = Parameters<LocaleFinder['find']>[0]['host'];
 
 export type ReadFile = (path: string) => Promise<string | undefined>;
 
+/** What a file loads, and the namespaces its Vue or Svelte `useParla` calls read. */
+export interface Sites {
+  readonly loads: Array<string>;
+  readonly reads: Array<{
+    readonly namespace: string;
+    readonly range: { start: number; end: number };
+  }>;
+}
+
 /** What the configs declare, filled once `configFinder` has loaded them. */
 export interface Declared {
   readonly functions: Record<string, CustomFunctions[string]>;
@@ -24,6 +33,8 @@ export interface Declared {
   readonly markup: Array<string>;
   /** `ns:key` of each `:string` select whose keys need different params. */
   readonly branchy: Set<string>;
+  /** Each scanned file's loads and reads, kept across scans as x18n skips an unchanged file. */
+  readonly sites: Map<string, Sites>;
   /** The host's root, which a check reads files from. */
   root: string;
 }

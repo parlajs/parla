@@ -9,6 +9,7 @@ import type { Binding } from './bindings.ts';
 import { namespaceImports } from './namespaces.ts';
 import { scriptView, viewName } from './templates.ts';
 import type { Declared, Usage } from './types.ts';
+import { sitesOf } from './unloaded.ts';
 import { valuesIn } from './values.ts';
 
 /** The keys a call passes: none without an argument, unknown when they are not static. */
@@ -92,12 +93,9 @@ export function accessorScanner(callees: ReadonlySet<string>, declared: Declared
         : parseSync(file.path, file.text);
       const bindings: Array<Binding> = [];
       const root = program as unknown as Node;
-      collectBindings(root, {
-        scope: root,
-        callees,
-        imports: namespaceImports(root),
-        out: bindings,
-      });
+      const imports = namespaceImports(root);
+      collectBindings(root, { scope: root, callees, imports, out: bindings });
+      declared.sites.set(file.path, sitesOf(root, { text: file.text, imports }));
       const usages: Array<Usage> = [];
       // A chain is read whole, from its outermost member.
       const read = new Set<Node>();
