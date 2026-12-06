@@ -29,7 +29,6 @@ export function checkInstance(parla: object): void {
 }
 
 /** Rich text is a `string` unless `wrapRich` says otherwise: every part is then text. */
-// oxlint-disable-next-line max-lines-per-function -- each function split out costs every app ~8 B gzip
 export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<Node> {
   const { locales, sourceLocale, format } = options.catalog;
   if (format !== FORMAT) {

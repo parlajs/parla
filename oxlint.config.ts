@@ -83,9 +83,10 @@ export default defineConfig({
     // `matchLocale` and the runtime members that chunks call take three; AGENTS.md says two for the rest.
     'max-params': 'off',
 
-    // Tighter than the base's 500 and 200: a module does one job.
+    // Tighter than the base's 500: a module does one job.
     'max-lines': ['error', { max: 300 }],
-    'max-lines-per-function': ['error', { max: 150 }],
+    // A runtime closure split in two ships more bytes to every app.
+    'max-lines-per-function': 'off',
   },
 
   overrides: [

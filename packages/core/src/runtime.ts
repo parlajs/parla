@@ -90,7 +90,6 @@ const NO_OPTIONS: Readonly<Record<string, unknown>> = Object.freeze({});
 
 const asParts: WrapRich<unknown> = (parts) => parts;
 
-// oxlint-disable-next-line max-lines-per-function -- one closure: split, it costs 20 B gzipped
 export function createRuntime(
   locale: string,
   {
