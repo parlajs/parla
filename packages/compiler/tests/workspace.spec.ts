@@ -102,7 +102,7 @@ async function bundle(entry: string, out: string): Promise<Bundle> {
       continue;
     }
     for (const { groups } of readFileSync(path.join(root, out, file), 'utf8').matchAll(
-      /"title": \(p\) => "(?<title>[^"]+)"/g,
+      /"title": [\w$]+\("(?<title>[^"]+)"\)/g,
     )) {
       const title = groups?.['title'] ?? '';
       chunks.set(title, [...(chunks.get(title) ?? []), file]);

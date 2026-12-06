@@ -101,6 +101,18 @@ function reportUnknown(
   }
 }
 
+const TEXT = 't';
+// One function for every text message: each closure of its own was compiled and kept apart.
+const TEXT_MESSAGE = `const ${TEXT} = (s) => () => s;\n`;
+
+function messageFunction(body: string): string {
+  if (/^"(?:[^"\\]|\\.)*"$/.test(body)) {
+    return `${TEXT}(${body})`;
+  }
+  // A message that never reads `p` takes no default, so a call without params allocates nothing.
+  return `(${/\bp\b/.test(body) ? 'p = {}' : 'p'}) => ${body}`;
+}
+
 /** One locale's chunk of a namespace: every source key, translated or borrowed. */
 export function compileLocale(locale: string, input: LocaleInput): string {
   const { config, ns, catalogs, sourceInfo, diagnostics, keep } = input;
@@ -152,11 +164,10 @@ export function compileLocale(locale: string, input: LocaleInput): string {
       pruned = true;
       continue;
     }
-    // A message that never reads `p` takes no default, so a call without params allocates nothing.
-    const param = /\bp\b/.test(compiled.body) ? 'p = {}' : 'p';
-    messages.push([key, `(${param}) => ${compiled.body}`]);
+    messages.push([key, messageFunction(compiled.body)]);
   }
 
   const consts = scope.consts.length > 0 ? `${scope.consts.join('\n')}\n` : '';
-  return `${HEADER}${pruned ? PRUNED : ''}${consts}export default ${emitFactory(treeOf(messages))};\n`;
+  const text = messages.some(([, fn]) => fn.startsWith(`${TEXT}(`)) ? TEXT_MESSAGE : '';
+  return `${HEADER}${pruned ? PRUNED : ''}${consts}${text}export default ${emitFactory(treeOf(messages))};\n`;
 }

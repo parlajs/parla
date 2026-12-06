@@ -618,7 +618,7 @@ describe('chunks', () => {
         namespaces: { app: { format: 'icu', path: 'locales/{locale}/app.json' } },
       }),
     );
-    // Past 127 keys a group is a literal plus assignments, and `__proto__` must stay a message.
+    // Past 127 keys a group is a dictionary made fast, and `__proto__` must stay a message.
     const big = Object.fromEntries(Array.from({ length: 130 }, (_, i) => [`k${i}`, `Big ${i}`]));
     put(
       dir,
@@ -627,7 +627,9 @@ describe('chunks', () => {
     );
     await build({ cwd: dir });
     const chunk = readFileSync(path.join(dir, 'src/parla/messages/en/app.js'), 'utf8');
-    expect(chunk).toContain('"plain": (p) => "Plain",');
+    expect(chunk).toContain('const t = (s) => () => s;');
+    expect(chunk).toContain('"plain": t("Plain"),');
+    expect(chunk).toContain('Object.setPrototypeOf({}, g0);');
     // V8 compiles a parenthesised factory at once, and runs a function nested in it ~5× slower.
     expect(chunk).toContain('export default (($) => {');
     expect(chunk).not.toContain('() => {');

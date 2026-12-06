@@ -25,7 +25,7 @@ export function treeOf(messages: ReadonlyArray<[key: string, fn: string]>): Chun
 const literalKey = (key: string): string =>
   key === '__proto__' ? '["__proto__"]' : JSON.stringify(key);
 
-// V8 builds a literal of up to 127 properties from a template; at 128 it takes a path ~100× slower.
+// From 128 properties V8 gives a literal a dictionary, built ~20× faster than 200 map transitions.
 const MAX_LITERAL = 127;
 
 /** A group as an expression: a literal or, when larger, a const that `statements` builds. */
@@ -36,27 +36,15 @@ function emitGroup(
   const inner = `${indent}  `;
   const value = (v: ChunkTree | string): string =>
     typeof v === 'string' ? v : emitGroup(v, { indent: inner, statements });
-  // `__proto__` must stay in the literal: an assignment would set the prototype.
-  const entries = [...node].toSorted(
-    ([a], [b]) => Number(b === '__proto__') - Number(a === '__proto__'),
-  );
-  const literal = entries
-    .slice(0, MAX_LITERAL)
+  const literal = [...node]
     .map(([key, v]) => `${inner}${literalKey(key)}: ${value(v)},`)
     .join('\n');
-  if (entries.length <= MAX_LITERAL) {
+  if (node.size <= MAX_LITERAL) {
     return `{\n${literal}\n${indent}}`;
   }
-  const rest = entries
-    .slice(MAX_LITERAL)
-    .map(([key, v]) => [JSON.stringify(key), value(v)] as const);
   const name = `g${statements.length}`;
-  statements.push(
-    [
-      `const ${name} = {\n${literal}\n};`,
-      ...rest.map(([key, v]) => `${name}[${key}] = ${v};`),
-    ].join('\n'),
-  );
+  // V8 makes a prototype fast once its reads are hot: named reads of a dictionary cost ~25% more.
+  statements.push(`const ${name} = {\n${literal}\n};\nObject.setPrototypeOf({}, ${name});`);
   return name;
 }
 
