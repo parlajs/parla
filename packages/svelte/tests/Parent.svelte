@@ -3,7 +3,7 @@
   import Child from './Child.svelte';
   import { extra, shop } from './shop.ts';
 
-  const { t } = await useParla([shop, extra]);
+  const { t } = useParla([shop, extra]);
 </script>
 
 <Child {t} />

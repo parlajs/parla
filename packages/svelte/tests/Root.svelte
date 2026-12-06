@@ -1,14 +1,21 @@
 <script>
-  import { setParla } from '../src/index.ts';
+  import { ParlaLoad, setParla } from '../src/index.ts';
 
-  let { parla, child: Child, namespace } = $props();
+  let { parla, child: Child, namespace, load } = $props();
   if (parla) {
     setParla(parla);
   }
 </script>
 
 <svelte:boundary>
-  <Child {namespace} />
+  {#if load}
+    <ParlaLoad namespaces={load}>
+      <Child {namespace} />
+      {#snippet pending()}<u>pending</u>{/snippet}
+    </ParlaLoad>
+  {:else}
+    <Child {namespace} />
+  {/if}
   {#snippet pending()}<u>pending</u>{/snippet}
   {#snippet failed(error)}<em>{error.message}</em>{/snippet}
 </svelte:boundary>

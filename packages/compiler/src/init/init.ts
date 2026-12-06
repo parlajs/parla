@@ -127,12 +127,6 @@ function next(project: Project, { format }: Choices): Array<string> {
           '  parla build            before the bundler',
           '  parla build --watch    beside its dev server',
         ]),
-    ...(framework.name === 'Svelte'
-      ? [
-          '  svelte.config.js, for useParla',
-          '    compilerOptions: { experimental: { async: true } }',
-        ]
-      : []),
     '',
     "  import { common } from './parla/namespaces/common.js';",
     `  ${framework.load} → t.common.hello({ name: 'Ada' })`,

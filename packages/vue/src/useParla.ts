@@ -1,20 +1,22 @@
 import type { Namespace } from '@parlajs/core';
 import { computed } from 'vue';
 
-import { follow } from './follow.ts';
+import { follow, loadedIn } from './follow.ts';
 import type { Loaded } from './parla.ts';
 import { useInstance } from './provider.ts';
 
 /**
- * Messages for the namespaces, keyed by namespace: `const { t } = await useParla([ns])` in an async
- * `setup`, which waits in the nearest `<Suspense>`. A locale switch never waits: `switchLocale` loads first.
+ * Messages for the namespaces, keyed by namespace, following the locale. They must be loaded already,
+ * by a route's loader or a `<ParlaLoad>` above: otherwise it throws, naming them.
  */
-export async function useParla<const L extends ReadonlyArray<Namespace>>(
+export function useParla<const L extends ReadonlyArray<Namespace>>(
   namespaces: L,
-): Promise<{ readonly t: Loaded<L> }> {
+): { readonly t: Loaded<L> } {
   const parla = useInstance();
-  const t = computed(() => parla.value.loaded(namespaces) as Loaded<L>);
-  // A switch meanwhile loads them too, so `t` then has them in the new locale.
-  await parla.value.load(namespaces);
+  const current = (): Loaded<L> =>
+    loadedIn(parla.value, { namespaces, locale: parla.value.locale });
+  // Throws in `setup`, rather than at the first message.
+  current();
+  const t = computed(current);
   return { t: follow(namespaces, () => t.value) };
 }

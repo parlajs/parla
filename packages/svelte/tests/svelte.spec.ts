@@ -11,7 +11,7 @@ import { page } from './page.svelte.ts';
 import Parent from './Parent.svelte';
 import Root from './Root.svelte';
 import Shop from './Shop.svelte';
-import { broken, shop } from './shop.ts';
+import { broken, extra, shop } from './shop.ts';
 
 const catalog: Catalog = { locales: ['en', 'it'], sourceLocale: 'en' };
 
@@ -33,9 +33,9 @@ describe('@parlajs/svelte', () => {
     vi.restoreAllMocks();
   });
 
-  it('waits until the namespace loads, renders rich text, then switches locale in place', async () => {
+  it('renders once ParlaLoad loads, with rich text, then switches locale in place', async () => {
     const parla = createParla({ catalog });
-    show({ parla, child: Shop });
+    show({ parla, child: Shop, load: [shop] });
     expect(text('u')).toBe('pending');
     await vi.waitFor(() => {
       expect(text('h1')).toBe('Shop');
@@ -58,8 +58,8 @@ describe('@parlajs/svelte', () => {
   });
 
   it('ends in the locale switched to while the namespace was loading', async () => {
-    const parla = createParla({ catalog });
-    show({ parla, child: Shop });
+    const parla = createParla({ catalog: { ...catalog } });
+    show({ parla, child: Shop, load: [shop] });
     await parla.switchLocale('it');
     await vi.waitFor(() => {
       expect(text('h1')).toBe('Negozio');
@@ -144,9 +144,17 @@ describe('@parlajs/svelte', () => {
     });
   });
 
+  it('useParla names what nothing loaded, in the boundary', () => {
+    vi.spyOn(console, 'error').mockReturnValue();
+    show({ parla: createParla({ catalog: { ...catalog } }), child: Shop });
+    expect(text('em')).toBe(
+      '[parla] "shop" is not loaded for "en": load it in the route\'s loader, or in a <ParlaLoad> above this component',
+    );
+  });
+
   it('passes a `t` of several namespaces down', async () => {
     const parla = createParla({ catalog });
-    show({ parla, child: Parent });
+    show({ parla, child: Parent, load: [shop, extra] });
     await vi.waitFor(() => {
       expect(text('b')).toBe('Hello Shop');
     });

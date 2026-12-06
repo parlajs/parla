@@ -474,7 +474,7 @@ import { createParla, useLocale, useParla, useParlaLoaded } from '@parlajs/${nam
 import type { Translations } from '@parlajs/${name}';
 import { catalog } from './parla/catalog.js';
 import { widget } from './parla/namespaces/widget.js';
-const { t } = await useParla([widget]);
+const { t } = useParla([widget]);
 export const title: string = t.widget.title();
 export const terms: ${node} = t.widget.terms({ link: (children) => children });
 // @ts-expect-error the adapter's node type reached the types
@@ -487,7 +487,7 @@ const lazy = useParlaLoaded([widget]);
 // @ts-expect-error undefined until it loads
 lazy.t.widget.title();
 declare const some: Array<typeof widget>;
-const { t: unsure } = await useParla(some);
+const { t: unsure } = useParla(some);
 // @ts-expect-error an array may be empty
 unsure.widget.title();
 const parla = createParla({ catalog });

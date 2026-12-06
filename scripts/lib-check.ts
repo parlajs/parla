@@ -62,10 +62,10 @@ export function App(): Array<Element> {
 import type { Component } from 'svelte';
 export const rich: Component<{ readonly value: Rich }> = RichText;
 export const provide = (): void => setParla(parla);
-export async function App(): Promise<Array<Rich>> {
+export function App(): Array<Rich> {
   const { locale, locales, switchLocale } = useLocale();
   void switchLocale(locales[0] ?? locale);
-  return use((await useParla([app])).t);
+  return use(useParla([app]).t);
 }
 export const Lazy = (): string | undefined => useParlaLoaded([app]).t?.app.hi({ name: 'ada' });
 `,
@@ -76,10 +76,10 @@ export const Lazy = (): string | undefined => useParlaLoaded([app]).t?.app.hi({ 
     from: 'vue',
     usage: `import { ParlaProvider, useLocale, useParla, useParlaLoaded } from '@parlajs/vue';
 export const Provider = ParlaProvider;
-export async function App(): Promise<Array<VNodeChild>> {
+export function App(): Array<VNodeChild> {
   const { locale, locales, switchLocale } = useLocale();
   void switchLocale(locales.value[0] ?? locale.value);
-  return use((await useParla([app])).t);
+  return use(useParla([app]).t);
 }
 export const Lazy = (): string | undefined => useParlaLoaded([app]).t.value?.app.hi({ name: 'ada' });
 `,

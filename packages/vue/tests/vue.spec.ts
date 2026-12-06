@@ -59,10 +59,9 @@ const broken: typeof shop = { name: 'shop', load: { en: offline, it: offline } }
 
 // A template, as an SFC's: `t` unwraps, rich text renders through `<component :is>`.
 const Shop = defineComponent({
-  async setup() {
-    // Only `<script setup>` restores the instance after an await.
+  setup() {
     const { locale, locales, switchLocale } = useLocale();
-    const { t } = await useParla([shop]);
+    const { t } = useParla([shop]);
     const terms = (): unknown =>
       t.shop.terms({ name: '<b>', link: (c) => h('a', { href: '/terms' }, [c]) });
     return { t, terms, locale, locales, switchLocale };
@@ -81,8 +80,8 @@ const Title = defineComponent({
   setup: (props) => (): VNode => h('b', props.t.shop.title()),
 });
 const Parent = defineComponent({
-  async setup() {
-    const { t } = await useParla([shop]);
+  setup() {
+    const { t } = useParla([shop]);
     return (): VNode => h(Title, { t });
   },
 });
@@ -106,10 +105,17 @@ function gated(
 const text = (selector: string): string | null | undefined =>
   document.querySelector(selector)?.textContent;
 
-function appOf(parla: Parla, child: Component): App {
+// Loads `shop` in a `<ParlaLoad>`, or renders `child` bare.
+function appOf(parla: Parla, child: Component, { gate = true } = {}): App {
   const app = createApp(() =>
     h(ParlaProvider, { parla }, () =>
-      h(Suspense, null, { default: () => h(child), fallback: () => h('u', 'suspended') }),
+      gate
+        ? h(
+            ParlaLoad,
+            { namespaces: [shop] },
+            { default: () => h(child), fallback: () => h('u', 'loading') },
+          )
+        : h(child),
     ),
   );
   apps.push(app);
@@ -125,10 +131,10 @@ describe('@parlajs/vue', () => {
     vi.restoreAllMocks();
   });
 
-  it('suspends until the namespace loads, renders rich text, then switches locale in place', async () => {
+  it('renders once ParlaLoad loads, with rich text, then switches locale in place', async () => {
     const parla = createParla({ catalog });
     appOf(parla, Shop).mount(document.body);
-    expect(text('u')).toBe('suspended');
+    expect(text('u')).toBe('loading');
     await vi.waitFor(() => {
       expect(text('h1')).toBe('Shop');
     });
@@ -162,8 +168,8 @@ describe('@parlajs/vue', () => {
   });
 
   it('useParlaLoaded renders without t until it loads, with no Suspense', async () => {
-    const parla = createParla({ catalog });
-    appOf(parla, Lazy).mount(document.body);
+    const parla = createParla({ catalog: { ...catalog } });
+    appOf(parla, Lazy, { gate: false }).mount(document.body);
     expect(text('i')).toBe('loading');
     expect(text('u')).toBeUndefined();
     await vi.waitFor(() => {
@@ -177,7 +183,7 @@ describe('@parlajs/vue', () => {
   it('useParlaLoaded has t on the first render once loaded ahead', async () => {
     const parla = createParla({ catalog });
     await parla.load([shop]);
-    appOf(parla, Lazy).mount(document.body);
+    appOf(parla, Lazy, { gate: false }).mount(document.body);
     expect(text('h1')).toBe('Shop');
   });
 
@@ -192,11 +198,30 @@ describe('@parlajs/vue', () => {
     expect(text('b')).toBe('Negozio');
   });
 
-  it.each([
-    ['useParla', async (): Promise<object> => useParla([broken])],
-    ['useParlaLoaded', (): object => useParlaLoaded([broken])],
-  ])('%s hands a failed download to the error handler', async (_, setup) => {
-    const app = appOf(createParla({ catalog }), defineComponent({ setup, template: '<s />' }));
+  it('useParla names what nothing loaded, in the error handler', () => {
+    const app = appOf(
+      createParla({ catalog: { ...catalog } }),
+      defineComponent({ setup: () => useParla([shop]), template: '<s />' }),
+      { gate: false },
+    );
+    const errors: Array<unknown> = [];
+    app.config.errorHandler = (error): void => {
+      errors.push(error);
+    };
+    app.mount(document.body);
+    expect(errors).toStrictEqual([
+      new Error(
+        '[parla] "shop" is not loaded for "en": load it in the route\'s loader, or in a <ParlaLoad> above this component',
+      ),
+    ]);
+  });
+
+  it('useParlaLoaded hands a failed download to the error handler', async () => {
+    const app = appOf(
+      createParla({ catalog }),
+      defineComponent({ setup: () => useParlaLoaded([broken]), template: '<s />' }),
+      { gate: false },
+    );
     const errors: Array<unknown> = [];
     app.config.errorHandler = (error): void => {
       errors.push(error);
@@ -214,7 +239,7 @@ describe('@parlajs/vue', () => {
       setup: () => useParlaLoaded([half]),
       template: '<h1 v-if="t">{{ t.shop.title() }}</h1><i v-else>loading</i>',
     });
-    const app = appOf(parla, Half);
+    const app = appOf(parla, Half, { gate: false });
     const errors: Array<unknown> = [];
     app.config.errorHandler = (error): void => {
       errors.push(error);
@@ -279,7 +304,7 @@ describe('@parlajs/vue', () => {
         };
       },
     };
-    const app = appOf(parla, Lazy);
+    const app = appOf(parla, Lazy, { gate: false });
     app.mount(document.body);
     expect(left).not.toHaveBeenCalled();
     app.unmount();
@@ -287,7 +312,7 @@ describe('@parlajs/vue', () => {
     expect(left).toHaveBeenCalledTimes(1);
   });
 
-  it('renders on a server without loading ahead', async () => {
+  it('renders on a server through ParlaLoad, without Suspense', async () => {
     const html = await renderToString(appOf(createParla({ catalog, locale: 'it' }), Shop));
     apps.length = 0;
     expect(html).toContain('<h1>Negozio</h1>');
