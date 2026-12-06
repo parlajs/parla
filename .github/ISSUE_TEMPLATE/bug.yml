@@ -14,7 +14,7 @@ body:
       label: Versions
       description: '`npx --no parla --version`, the adapter, the framework, the bundler, Node, TypeScript and, for a rendering bug, the browser.'
       placeholder: |
-        @parlajs/compiler 0.1.0, @parlajs/react 0.1.0, React 19.3, Vite 8.3, Node 24.11, TypeScript 7.0
+        @parlajs/compiler 0.2.0, @parlajs/react 0.2.0, React 19.3, Vite 8.3, Node 24.11, TypeScript 7.0
     validations:
       required: true
   - type: textarea
