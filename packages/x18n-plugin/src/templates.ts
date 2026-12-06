@@ -73,6 +73,25 @@ function* vueExpressions(text: string): Generator<Range> {
 const BLOCK = /<(?<tag>script|style)\b[^>]*>(?<body>[\s\S]*?)<\/\k<tag>>|<!--[\s\S]*?-->/g;
 const FRONTMATTER = /^---\r?\n(?<body>[\s\S]*?)\r?\n---/;
 
+/** Every script, style and comment block of a file, and the scripts' bodies among them. */
+export function blocksOf(
+  path: string,
+  text: string,
+): { blocks: Array<Range>; scripts: Array<Range> } {
+  const blocks: Array<Range> = [];
+  const scripts: Array<Range> = [];
+  const frontmatter = path.endsWith('.astro') ? FRONTMATTER.exec(text) : null;
+  for (const match of [...(frontmatter ? [frontmatter] : []), ...text.matchAll(BLOCK)]) {
+    blocks.push([match.index, match.index + match[0].length]);
+    const body = match.groups?.['body'];
+    if (body !== undefined && match.groups?.['tag'] !== 'style') {
+      const start = match.index + match[0].indexOf(body);
+      scripts.push([start, start + body.length]);
+    }
+  }
+  return { blocks, scripts };
+}
+
 /** The parser's file name: Astro's markup is JSX, and a Vue or Svelte script is TypeScript. */
 export const viewName = (path: string): string =>
   `${path}.${path.endsWith('.astro') ? 'tsx' : 'ts'}`;
@@ -91,15 +110,9 @@ export function scriptView(path: string, text: string): string {
       view[i] = text[i] ?? ' ';
     }
   };
-  const blocks: Array<Range> = [];
-  const frontmatter = path.endsWith('.astro') ? FRONTMATTER.exec(text) : null;
-  for (const match of [...(frontmatter ? [frontmatter] : []), ...text.matchAll(BLOCK)]) {
-    blocks.push([match.index, match.index + match[0].length]);
-    const body = match.groups?.['body'];
-    if (body !== undefined && match.groups?.['tag'] !== 'style') {
-      const start = match.index + match[0].indexOf(body);
-      copy(start, start + body.length);
-    }
+  const { blocks, scripts } = blocksOf(path, text);
+  for (const [start, end] of scripts) {
+    copy(start, end);
   }
   const name = viewName(path);
   const expressions = path.endsWith('.vue') ? vueExpressions(text) : braceExpressions(text, blocks);

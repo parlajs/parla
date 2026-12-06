@@ -93,6 +93,9 @@ Use `useParla` by default, and `useParlaLoaded` for a placeholder of your own, o
 <span>{messages.t?.checkout.title() ?? '…'}</span>
 ```
 
+`t` follows the locale where it is read: in the markup, `$derived` or a function.
+`const texts = t.checkout` in the script keeps the first locale; [x18n](/tooling/x18n#checks) warns of it.
+
 ## Switching locale
 
 `switchLocale` loads first, then [switches](/core/switching-locale): nothing waits again.

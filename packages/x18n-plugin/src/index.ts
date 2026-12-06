@@ -1,6 +1,7 @@
 import type { Plugin } from '@x18n/core';
 
 import { configFinder } from './configs.ts';
+import { frozenCheck } from './frozen.ts';
 import { placeholders } from './placeholders.ts';
 import { accessorScanner } from './scanner.ts';
 import type { Declared } from './types.ts';
@@ -12,7 +13,7 @@ export interface ParlaOptions {
   readonly configs?: ReadonlyArray<string>;
 }
 
-/** The x18n plugin: Parla's catalogs, `t.ns.key()` usages, and ICU and MF2 params. */
+/** The x18n plugin: Parla's catalogs, `t.ns.key()` usages, ICU and MF2 params, and namespaces read once. */
 export default function parla(options: ParlaOptions = {}): Plugin {
   const declared: Declared = {
     functions: {},
@@ -20,6 +21,7 @@ export default function parla(options: ParlaOptions = {}): Plugin {
     syntaxes: new Map(),
     markup: [],
     branchy: new Set(),
+    root: '',
   };
   return {
     name: 'parla',
@@ -30,5 +32,6 @@ export default function parla(options: ParlaOptions = {}): Plugin {
       accessorScanner(new Set(options.callees ?? ['useParla', 'useParlaLoaded']), declared),
     ],
     placeholders: [placeholders(declared)],
+    checks: [frozenCheck(declared)],
   };
 }

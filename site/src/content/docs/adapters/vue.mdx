@@ -95,6 +95,9 @@ const { t } = useParlaLoaded([checkout]);
 </template>
 ```
 
+`t` follows the locale where it is read: in the template, a `computed` or a function.
+`const texts = t.checkout` in `setup` keeps the first locale; [x18n](/tooling/x18n#checks) warns of it.
+
 ## Switching locale
 
 `switchLocale` loads first, then [switches](/core/switching-locale): nothing waits again.

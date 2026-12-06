@@ -74,6 +74,9 @@ before a page renders, `await parla.load([…])` in its route loader.
 
 There is no `useParlaLoaded`: for a placeholder of its own, wrap the component in a `<Loading>`.
 
+`t` follows the locale where it is read: in JSX, a `createMemo` or a function. `const { checkout } = t`
+at the top of a component keeps the first locale; [x18n](/tooling/x18n#checks) warns of it.
+
 ## Switching locale
 
 `switchLocale` loads first, then [switches](/core/switching-locale): nothing waits again.

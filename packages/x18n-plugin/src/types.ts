@@ -24,4 +24,6 @@ export interface Declared {
   readonly markup: Array<string>;
   /** `ns:key` of each `:string` select whose keys need different params. */
   readonly branchy: Set<string>;
+  /** The host's root, which a check reads files from. */
+  root: string;
 }
