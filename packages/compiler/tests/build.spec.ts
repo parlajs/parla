@@ -343,7 +343,7 @@ describe('types for a package that depends on an adapter only', () => {
       pkg,
       'src/usage.ts',
       `import type { ReactNode } from 'react';
-import { useParla, useParlaLoaded } from '@parlajs/react';
+import { useParla } from '@parlajs/react';
 import type { Parla, Translations } from '@parlajs/react';
 import './parla/catalog.js';
 import { widget } from './parla/namespaces/widget.js';
@@ -365,12 +365,6 @@ export const unloaded: Translations<typeof widget> = await parla.load([]);
 declare const some: Array<typeof widget>;
 // @ts-expect-error an array may be empty
 useParla(some).t.widget.title();
-// @ts-expect-error an array may be empty
-useParlaLoaded(some).t?.widget.title();
-const lazy = useParlaLoaded([widget]).t;
-// @ts-expect-error undefined until it loads
-lazy.widget.title();
-export const later: ReactNode = lazy?.widget.terms({ link: (children) => children });
 `,
     );
     expect(typecheck(pkg)).toBe('');
@@ -414,21 +408,19 @@ import type { Locale, Parla, Translations } from '@parlajs/solid';
 import { catalog } from './parla/catalog.js';
 import { widget } from './parla/namespaces/widget.js';
 const { t } = useParla([widget]);
-export const title: string = t().widget.title();
-export const terms: Element = t().widget.terms({ link: (children) => children });
-// @ts-expect-error an accessor: components run once, so \`t\` is read where it is used
-t.widget.title();
+export const title: string = t.widget.title();
+export const terms: Element = t.widget.terms({ link: (children) => children });
 // @ts-expect-error an Element is not a string, so the adapter's node type reached the types
-export const wrong: string = t().widget.terms({ link: (children) => children });
-// @ts-expect-error only the listed namespaces are in \`t()\`
-t().other.title();
+export const wrong: string = t.widget.terms({ link: (children) => children });
+// @ts-expect-error only the listed namespaces are in \`t\`
+t.other.title();
 // @ts-expect-error a name is not a namespace
 useParla(['widget']);
 // @ts-expect-error always a list, even for one namespace
 useParla(widget);
 declare const some: Array<typeof widget>;
 // @ts-expect-error an array may be empty
-useParla(some).t().widget.title();
+useParla(some).t.widget.title();
 export const parla: Parla = createParla({ catalog, markup: { strong: (children) => [children] } });
 // @ts-expect-error declared markup needs its renderer
 createParla({ catalog });
@@ -449,9 +441,9 @@ void useLocale().switchLocale('de');
 
 describe('types for a package on another adapter', () => {
   it.each([
-    { name: 'vue', node: 'VNodeChild', from: 'vue', read: '(await useParla([widget])).t.value' },
-    { name: 'svelte', node: 'Rich', from: '@parlajs/svelte', read: 'await useParla([widget]).t' },
-  ])('augment @parlajs/$name, so rich text is a $node', async ({ name, node, from, read }) => {
+    { name: 'vue', node: 'VNodeChild', from: 'vue' },
+    { name: 'svelte', node: 'Rich', from: '@parlajs/svelte' },
+  ])('augment @parlajs/$name, so rich text is a $node', async ({ name, node, from }) => {
     const pkg = path.join(tmp, `build-test-${name}`);
     rmSync(pkg, { recursive: true, force: true });
     put(pkg, 'package.json', { name: '@acme/widget', dependencies: { [`@parlajs/${name}`]: '*' } });
@@ -473,11 +465,11 @@ describe('types for a package on another adapter', () => {
       pkg,
       'src/usage.ts',
       `import type { ${node} } from '${from}';
-import { createParla, useLocale, useParla, useParlaLoaded } from '@parlajs/${name}';
+import { createParla, useLocale, useParla } from '@parlajs/${name}';
 import type { Translations } from '@parlajs/${name}';
 import { catalog } from './parla/catalog.js';
 import { widget } from './parla/namespaces/widget.js';
-const t = ${read};
+const { t } = useParla([widget]);
 export const title: string = t.widget.title();
 export const terms: ${node} = t.widget.terms({ link: (children) => children });
 // @ts-expect-error the adapter's node type reached the types
@@ -486,11 +478,8 @@ export const wrong: string = t.widget.terms({ link: (children) => children });
 t.other.title();
 // @ts-expect-error always a list, even for one namespace
 useParla(widget);
-const lazy = useParlaLoaded([widget]);
-// @ts-expect-error undefined until it loads
-lazy.t.widget.title();
 declare const some: Array<typeof widget>;
-const unsure = ${read.replace('[widget]', 'some')};
+const { t: unsure } = useParla(some);
 // @ts-expect-error an array may be empty
 unsure.widget.title();
 const parla = createParla({ catalog });
@@ -556,9 +545,9 @@ describe('one namespace, two node types', () => {
       `import { createElement } from 'react';
 import type { ReactNode } from 'react';
 import { createParla as createCore, escapeHtml } from '@parlajs/core';
-import type { Translations } from '@parlajs/core';
+import type { Translations, WrapRich } from '@parlajs/core';
 import { createParla as createReact } from '@parlajs/react';
-import type { Translations as ReactTranslations, WrapRich } from '@parlajs/react';
+import type { Translations as ReactTranslations } from '@parlajs/react';
 import { catalog } from './parla/catalog.js';
 import { app } from './parla/namespaces/app.js';
 import type { AppMessages, AppText } from './parla/namespaces/app.js';
@@ -609,7 +598,7 @@ createReact({ catalog, markup: { strong: () => new Date() } });
 // @ts-expect-error a string instance's wrapRich returns a string
 createCore<string>({ catalog, markup: { strong: (c) => c }, wrapRich: (parts) => parts });
 // @ts-expect-error a React wrapRich returns a ReactNode
-export const wrap: WrapRich = () => new Date();
+export const wrap: WrapRich<ReactNode> = () => new Date();
 `,
     );
     expect(typecheck(dir)).toBe('');

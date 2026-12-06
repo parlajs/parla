@@ -12,20 +12,20 @@ Rules for agents in this repo. Pending work lives in `.claude/scratch/` (untrack
 
 ## Layout
 
-| Path                   |                                                           |
-| ---------------------- | --------------------------------------------------------- |
-| `packages/core`        | Runtime: locale state, lazy loading, `Intl`               |
-| `packages/react`       | `ParlaProvider`, `useParla`, `useLocale`                  |
-| `packages/solid`       | Solid 2 adapter                                           |
-| `packages/svelte`      | Svelte 5 adapter                                          |
-| `packages/vue`         | Vue 3 adapter                                             |
-| `packages/compiler`    | `parla` CLI and Vite plugin: catalogs → typed namespaces  |
-| `packages/format-icu`  | ICU → MF2 data model                                      |
-| `packages/format-mf2`  | MF2 → MF2 data model                                      |
-| `packages/x18n-plugin` | x18n plugin: catalogs, `t.ns.key()` usages, params        |
-| `scripts/`             | Repo tooling (`validate.ts`), via `tsconfig.scripts.json` |
-| `bench/`               | Benchmarks against `main`, via `vitest.config.bench.ts`   |
-| `site/`                | Docs (Starlight), deployed by a release or by `site.yml`  |
+| Path                   |                                                            |
+| ---------------------- | ---------------------------------------------------------- |
+| `packages/core`        | Runtime: locale state, lazy loading, `Intl`                |
+| `packages/react`       | `ParlaProvider`, `useParla`, `useLocale`                   |
+| `packages/solid`       | Solid 2 adapter                                            |
+| `packages/svelte`      | Svelte 5 adapter                                           |
+| `packages/vue`         | Vue 3 adapter                                              |
+| `packages/compiler`    | `parla` CLI and Vite plugin: catalogs → typed namespaces   |
+| `packages/format-icu`  | ICU → MF2 data model                                       |
+| `packages/format-mf2`  | MF2 → MF2 data model                                       |
+| `packages/x18n-plugin` | x18n plugin: catalogs, `t.ns.key()` usages, params, checks |
+| `scripts/`             | Repo tooling (`validate.ts`), via `tsconfig.scripts.json`  |
+| `bench/`               | Benchmarks against `main`, via `vitest.config.bench.ts`    |
+| `site/`                | Docs (Starlight), deployed by a release or by `site.yml`   |
 
 Comparisons with other libraries live in `parla-benchmark`, keeping their dependencies out of here.
 
@@ -46,8 +46,15 @@ Comparisons with other libraries live in `parla-benchmark`, keeping their depend
   the list as a tuple, without its union elements; a child takes `Translations<typeof ns>` and a wider
   `t` satisfies it. No `ready` flags, no unchecked getters.
 - **Core's API works in every framework**: a change to it passes the specs of all four adapters.
+- **Every adapter exports one shape**: `createParla`, `ParlaProvider`, `ParlaLoad`, `useParla`,
+  `useLocale`, and of core only what apps and generated catalogs import.
+- **A route's loader or `<ParlaLoad>` loads; `useParla` reads**: Vue's and Svelte's throws, naming what
+  to load, as waiting needs `<Suspense>` or `experimental.async`; React's suspends and Solid's waits.
+- **A switch shows no fallback**: `switchLocale` loads first, and `pending`/`error` report it.
 - **An adapter whose framework may hold an update back passes `load` and `loaded` the locale on
   screen**, from its own state: `parla.locale` is ahead of it meanwhile. React's store cannot be held.
+- **`t` is a plain object that follows the locale** in Solid, Svelte and Vue: a getter per namespace
+  reads the locale on screen, at a signal read per message (~7 ns; ~20 ns in a Vue effect).
 - **The MF2 data model is the one IR**: a format adapter only parses into it.
 - **A config imports its formats** (`formats: { icu }`), and `format` is typed from their keys: the
   compiler depends on none, so an app installs only the syntax it writes.

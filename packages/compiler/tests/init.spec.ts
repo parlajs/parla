@@ -158,11 +158,11 @@ export default defineConfig({
     ]);
   });
 
-  it('notes Svelte’s async option', async () => {
+  it('adds Svelte’s plugin, and no async option', async () => {
     put('package.json', { devDependencies: { svelte: '5', vite: '8' } });
     const { out } = await parla('init');
     expect(out).toContain('    plugins: [parla(), svelte()]');
-    expect(out).toContain('    compilerOptions: { experimental: { async: true } }');
+    expect(out).not.toContain('experimental');
   });
 
   it('keeps a catalog that exists, and the ignore line once', async () => {

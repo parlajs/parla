@@ -39,7 +39,7 @@ export type Parla = CoreParla<ReactNode>;
 export type ParlaOptions = CoreParlaOptions<ReactNode>;
 export type Translations<NS extends Namespace> = CoreTranslations<NS, ReactNode>;
 export type Loaded<L extends ReadonlyArray<Namespace>> = CoreLoaded<L, ReactNode>;
-export type WrapRich = CoreWrapRich<ReactNode>;
+type WrapRich = CoreWrapRich<ReactNode>;
 
 /** Children passed as arguments, so React does not ask for keys. */
 const wrapRich: WrapRich = (parts) => createElement(Fragment, null, ...parts);

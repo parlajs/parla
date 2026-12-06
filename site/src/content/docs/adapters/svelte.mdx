@@ -1,14 +1,15 @@
 ---
 title: '@parlajs/svelte'
 badge: Framework adapter
-description: Svelte 5 bindings. Re-exports @parlajs/core with rich text as data that `<Rich>` renders.
+description: Svelte 5 bindings, with rich text as data that `<Rich>` renders.
 ---
 
 import PackageManagers from '../../../components/PackageManagers.astro';
 
 <PackageManagers add="@parlajs/svelte @parlajs/core" />
 
-Requires Svelte 5.55.1. Re-exports [`@parlajs/core`](/core/api), with rich text typed as data that `<Rich>` renders.
+Requires Svelte 5.55.1. Re-exports what an app needs from [`@parlajs/core`](/core/api), with rich text
+typed as data that `<Rich>` renders.
 
 ## Setup
 
@@ -22,99 +23,121 @@ import { defineConfig } from 'vite';
 export default defineConfig({ plugins: [parla(), svelte()] });
 ```
 
-`svelte.config.js`, for `useParla` only:
-
-```js
-export default { compilerOptions: { experimental: { async: true } } };
-```
-
 The root component:
 
 ```svelte
 <script lang="ts">
-  import { createParla, setParla } from '@parlajs/svelte';
+  import { createParla, ParlaProvider } from '@parlajs/svelte';
 
   import App from './App.svelte';
   import { catalog } from './parla/catalog.js';
 
-  setParla(createParla({ catalog }));
+  const parla = createParla({ catalog });
 </script>
 
 <svelte:boundary>
-  <App />
-  {#snippet pending()}…{/snippet}
-  {#snippet failed(error)}Failed{/snippet}
+  <ParlaProvider {parla}><App /></ParlaProvider>
+  {#snippet failed(error)}<p>Something went wrong</p>{/snippet}
 </svelte:boundary>
 ```
 
-| Export                    |                                                                                  |
-| ------------------------- | -------------------------------------------------------------------------------- |
-| `createParla(options)`    | Core's, with rich text as `Rich`                                                 |
-| `setParla(parla)`         | Puts the instance in context: call it in the root component                      |
-| `useParla(list)`          | `{ t }`, a promise to `await` in `$derived`. Needs `experimental.async`          |
-| `useParlaLoaded(list)`    | `{ t }`, `undefined` until loaded                                                |
-| `useLocale()`             | `{ locale, locales, switchLocale }`: read them from the object, not destructured |
-| `<Rich value>`            | Renders rich text. Also the name of its type                                     |
-| `Translations<typeof ns>` | The type of `t`, with `Rich` rich text                                           |
+| Export                    |                                                                                                  |
+| ------------------------- | ------------------------------------------------------------------------------------------------ |
+| `createParla(options)`    | Core's, with rich text as `Rich`                                                                 |
+| `<ParlaProvider {parla}>` | Puts the instance in context, the same for life                                                  |
+| `useParla(list)`          | `{ t }`, following the locale. Throws unless loaded                                              |
+| `<ParlaLoad namespaces>`  | Loads its namespaces, rendering its `pending` snippet meanwhile                                  |
+| `useLocale()`             | `{ locale, locales, switchLocale, pending, error }`: read them from the object, not destructured |
+| `<Rich value>`            | Renders rich text. Also the name of its type                                                     |
+| `Translations<typeof ns>` | The type of `t`, with `Rich` rich text                                                           |
 
-A failed download reaches the nearest boundary; a failed switch rejects `switchLocale`. The functions
-throw without `setParla`.
+A failed download reaches the nearest `<svelte:boundary>`; a failed switch rejects `switchLocale`. The
+functions throw outside `<ParlaProvider>`.
 
 ## Loading
+
+`useParla` reads what is loaded: a route's loader or a `<ParlaLoad>` loads it first.
 
 ```svelte
 <script lang="ts">
   import { useParla } from '@parlajs/svelte';
   import { checkout } from './parla/namespaces/checkout.js';
-  import Terms from './Terms.svelte';
 
   const { count }: { count: number } = $props();
-  const messages = useParla([checkout]);
-  const t = $derived(await messages.t); // waits in <svelte:boundary>
+  const { t } = useParla([checkout]);
 </script>
 
 <h1>{t.checkout.cart.items({ count })}</h1>
-<Terms />
 ```
 
-Any component can call `useParla` or take `t` as a prop. A namespace loads once per locale. To load
-before a page renders, `await parla.load([…])` in its route loader.
+Without them it throws:
 
-Use `useParla` by default, and `useParlaLoaded` for a placeholder of your own, or without
-`experimental.async`:
+```txt
+[parla] "checkout" is not loaded for "en": load it in the route's loader, or in a <ParlaLoad> above this component
+```
+
+A namespace loaded anywhere counts; [x18n](/tooling/x18n#checks) warns of one nothing loads.
+
+`t` follows the locale where it is read: in the markup, `$derived` or a function.
+`const texts = t.checkout` in the script keeps the first locale; x18n warns of it too.
+
+## Route loaders
+
+In SvelteKit, a universal load passes the instance on: one per request on the server, one for life in
+the browser. `event.locals` would not do, as only server loads read it.
+
+```ts
+// +layout.ts
+let client: Parla | undefined;
+
+export const load = async ({ data }) => {
+  const make = () => createParla({ catalog, locale: data.locale });
+  const parla = browser ? (client ??= make()) : make();
+  await parla.load([common]);
+  return { parla };
+};
+
+// cart/+page.ts
+export const load = async ({ parent }) => {
+  const { parla } = await parent();
+  await parla.load([checkout]);
+};
+```
 
 ```svelte
-<script lang="ts">
-  import { useParlaLoaded } from '@parlajs/svelte';
-  import { checkout } from './parla/namespaces/checkout.js';
+<!-- +layout.svelte -->
+<ParlaProvider parla={data.parla}>{@render children()}</ParlaProvider>
+```
 
-  const messages = useParlaLoaded([checkout]);
-</script>
+## `<ParlaLoad>`
 
-<span>{messages.t?.checkout.title() ?? '…'}</span>
+For a panel or a dialog a route does not cover. It starts every load at once, then renders its
+children; a [switch](#switching-locale) never shows `pending`. A server renders `pending`, as
+`{#await}` does: load in the route to render the content there.
+
+```svelte
+<ParlaLoad namespaces={[checkout, payment]}>
+  <Cart />
+  {#snippet pending()}<Spinner />{/snippet}
+</ParlaLoad>
 ```
 
 ## Switching locale
 
-`switchLocale` loads first, then [switches](/core/switching-locale): nothing waits again.
+`switchLocale` loads first, then [switches](/core/switching-locale). `pending` is `true` while it
+loads; `error` holds why the last switch failed, until the next starts.
 
 ```svelte
 <script lang="ts">
-  import { type Locale, useLocale } from '@parlajs/svelte';
+  import { useLocale } from '@parlajs/svelte';
 
   const locales = useLocale();
-  let pending = $state(false);
-  const change = (l: Locale) => {
-    pending = true;
-    locales
-      .switchLocale(l)
-      .catch(reportError)
-      .finally(() => (pending = false));
-  };
 </script>
 
 {#each locales.locales as l}
-  <button disabled={pending || l === locales.locale} onclick={() => change(l)}>{l}</button>
+  <button
+    disabled={locales.pending || l === locales.locale}
+    onclick={() => locales.switchLocale(l).catch(reportError)}>{l}</button>
 {/each}
 ```
 
@@ -128,8 +151,7 @@ renders the message:
   import { Rich, useParla } from '@parlajs/svelte';
   import { checkout } from './parla/namespaces/checkout.js';
 
-  const messages = useParla([checkout]);
-  const t = $derived(await messages.t);
+  const { t } = useParla([checkout]);
 </script>
 
 {#snippet link(children: Rich)}<a href="/terms"><Rich value={children} /></a>{/snippet}

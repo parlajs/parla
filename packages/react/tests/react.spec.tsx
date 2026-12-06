@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { createParla, ParlaProvider, useLocale, useParla, useParlaLoaded } from '../src/index.ts';
+import { createParla, ParlaLoad, ParlaProvider, useLocale, useParla } from '../src/index.ts';
 import type { Catalog, Namespace, NamespaceKind, Parla, Translations } from '../src/index.ts';
 
 type Loader = Namespace['load'][string];
@@ -117,25 +117,6 @@ function Greeting(): ReactNode {
   );
 }
 
-function Lazy(): ReactNode {
-  const { t } = useParlaLoaded([shop]);
-  const { locale, switchLocale } = useLocale();
-  return (
-    <button
-      type="button"
-      onClick={() => {
-        void switchLocale(locale === 'en' ? 'it' : 'en');
-      }}>
-      {t ? t.shop.title() : 'loading'}
-    </button>
-  );
-}
-
-function LazyOffline(): ReactNode {
-  const { t } = useParlaLoaded([broken]);
-  return <span>{t ? 'ready' : 'loading'}</span>;
-}
-
 function Offline(): ReactNode {
   useParla([broken]);
   return <span>ready</span>;
@@ -144,6 +125,11 @@ function Offline(): ReactNode {
 function English(): ReactNode {
   useParla([english]);
   return <span>ready</span>;
+}
+
+function Status(): ReactNode {
+  const { pending, error } = useLocale();
+  return <span>{pending ? 'pending' : String((error as Error | undefined)?.message)}</span>;
 }
 
 class Boundary extends Component<{ children: ReactNode }, { error?: Error }> {
@@ -298,6 +284,62 @@ describe('@parlajs/react', () => {
     expect(consoleError).not.toHaveBeenCalled();
   });
 
+  it('ParlaLoad shows its fallback until all its namespaces load, and never at a switch', async () => {
+    // A catalog of its own: instances of one catalog share what they loaded.
+    const parla = createParla({ catalog: { ...catalog } });
+    const fallback = vi.fn<() => ReactNode>(() => 'loading');
+    function Fallback(): ReactNode {
+      return fallback();
+    }
+    const global = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+    global.IS_REACT_ACT_ENVIRONMENT = false;
+    // Outside `act`, which never retries a tree that suspended in a synchronous one.
+    const container = document.createElement('div');
+    document.body.append(container);
+    const root = createRoot(container);
+    try {
+      root.render(
+        <ParlaProvider parla={parla}>
+          <ParlaLoad namespaces={[shop, extra]} fallback={<Fallback />}>
+            <Greeting />
+          </ParlaLoad>
+        </ParlaProvider>,
+      );
+      await vi.waitFor(() => {
+        expect(screen.getByRole('heading').textContent).toBe('Hello Shop');
+      });
+      expect(fallback).toHaveBeenCalledWith();
+      fallback.mockClear();
+      await parla.switchLocale('it');
+      await vi.waitFor(() => {
+        expect(screen.getByRole('heading').textContent).toBe('Ciao Negozio');
+      });
+      expect(fallback).not.toHaveBeenCalled();
+    } finally {
+      root.unmount();
+      container.remove();
+      global.IS_REACT_ACT_ENVIRONMENT = true;
+    }
+  });
+
+  it('ParlaLoad hands a failed download to the error boundary', async () => {
+    vi.spyOn(console, 'error').mockReturnValue();
+    const parla = createParla({ catalog });
+    await act(async () => {
+      render(
+        <ParlaProvider parla={parla}>
+          <Boundary>
+            <ParlaLoad namespaces={[broken]}>
+              <span>ready</span>
+            </ParlaLoad>
+          </Boundary>
+        </ParlaProvider>,
+      );
+      await expect(parla.load([broken])).rejects.toThrow('offline');
+    });
+    await expect(screen.findByText('offline')).resolves.toBeDefined();
+  });
+
   it('hands a failed download to the error boundary', async () => {
     vi.spyOn(console, 'error').mockReturnValue();
     const parla = createParla({ catalog });
@@ -330,58 +372,35 @@ describe('@parlajs/react', () => {
     expect(screen.getByText(/namespace "english" was built for en, not it/)).toBeDefined();
   });
 
-  it('useParlaLoaded renders without t until it loads, never suspending', async () => {
-    const parla = createParla({ catalog });
-    const suspended = vi.fn<() => ReactNode>(() => null);
-    function Fallback(): ReactNode {
-      return suspended();
-    }
+  it('useLocale reports a pending switch, then why it failed', async () => {
+    const gate = Promise.withResolvers<undefined>();
+    const flaky: typeof shop = {
+      name: 'shop',
+      load: {
+        en: shop.load.en,
+        it: async () => {
+          await gate.promise;
+          throw new Error('offline');
+        },
+      },
+    };
+    const parla = createParla({ catalog: { ...catalog } });
+    await parla.load([flaky]);
     act(() => {
-      render(
-        <ParlaProvider parla={parla}>
-          <Suspense fallback={<Fallback />}>
-            <Lazy />
-          </Suspense>
-        </ParlaProvider>,
-      );
+      render(<Status />, { wrapper: wrapperFor(parla) });
     });
-    expect(screen.getByRole('button').textContent).toBe('loading');
+    expect(screen.getByText('undefined')).toBeDefined();
+    let switching: Promise<void> = Promise.resolve();
     await act(async () => {
-      await parla.load([shop]);
+      switching = parla.switchLocale('it');
+      await Promise.resolve();
     });
-    expect(screen.getByRole('button').textContent).toBe('Shop');
+    expect(screen.getByText('pending')).toBeDefined();
     await act(async () => {
-      screen.getByRole('button').click();
-      // The click's switch; a second to the same locale settles with it.
-      await parla.switchLocale('it');
+      gate.resolve(undefined);
+      await expect(switching).rejects.toThrow('offline');
     });
-    expect(screen.getByRole('button').textContent).toBe('Negozio');
-    expect(suspended).not.toHaveBeenCalled();
-  });
-
-  it('useParlaLoaded has t on the first render once loaded ahead', async () => {
-    const parla = createParla({ catalog });
-    await parla.load([shop]);
-    act(() => {
-      render(<Lazy />, { wrapper: wrapperFor(parla) });
-    });
-    expect(screen.getByRole('button').textContent).toBe('Shop');
-  });
-
-  it('useParlaLoaded hands a failed download to the error boundary', async () => {
-    vi.spyOn(console, 'error').mockReturnValue();
-    const parla = createParla({ catalog });
-    await act(async () => {
-      render(
-        <ParlaProvider parla={parla}>
-          <Boundary>
-            <LazyOffline />
-          </Boundary>
-        </ParlaProvider>,
-      );
-      await expect(parla.load([broken])).rejects.toThrow('offline');
-    });
-    await expect(screen.findByText('offline')).resolves.toBeDefined();
+    expect(screen.getByText('offline')).toBeDefined();
   });
 
   it('explains a missing provider', () => {

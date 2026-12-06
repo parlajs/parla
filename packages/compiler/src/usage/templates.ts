@@ -95,6 +95,25 @@ const FRONTMATTER = /^\uFEFF?\s*---\r?\n(?<body>[\s\S]*?)\r?\n---/;
 export const viewName = (path: string, text: string): string =>
   `${path}.${path.endsWith('.astro') || JSX.test(text) ? 'tsx' : 'ts'}`;
 
+/** Every script, style and comment block of a file, and the scripts' bodies among them. */
+export function blocksOf(
+  path: string,
+  text: string,
+): { blocks: Array<Range>; scripts: Array<Range> } {
+  const blocks: Array<Range> = [];
+  const scripts: Array<Range> = [];
+  const frontmatter = path.endsWith('.astro') ? FRONTMATTER.exec(text) : null;
+  for (const match of [...(frontmatter ? [frontmatter] : []), ...text.matchAll(BLOCK)]) {
+    blocks.push([match.index, match.index + match[0].length]);
+    const body = match.groups?.['body'];
+    if (body !== undefined && match.groups?.['tag'] !== 'style') {
+      const start = match.index + match[0].indexOf(body);
+      scripts.push([start, start + body.length]);
+    }
+  }
+  return { blocks, scripts };
+}
+
 /**
  * A Vue, Svelte or Astro file as one script, every character at its own offset: the scripts, and
  * the template expressions that parse as `;(expr);`, blanks for the rest. `partial` when one did not.
@@ -109,15 +128,9 @@ export function scriptView(path: string, text: string): { text: string; partial:
       view[i] = text[i] ?? ' ';
     }
   };
-  const blocks: Array<Range> = [];
-  const frontmatter = path.endsWith('.astro') ? FRONTMATTER.exec(text) : null;
-  for (const match of [...(frontmatter ? [frontmatter] : []), ...text.matchAll(BLOCK)]) {
-    blocks.push([match.index, match.index + match[0].length]);
-    const body = match.groups?.['body'];
-    if (body !== undefined && match.groups?.['tag'] !== 'style') {
-      const start = match.index + match[0].indexOf(body);
-      copy(start, start + body.length);
-    }
+  const { blocks, scripts } = blocksOf(path, text);
+  for (const [start, end] of scripts) {
+    copy(start, end);
   }
   const name = viewName(path, text);
   const expressions = path.endsWith('.vue') ? vueExpressions(text) : braceExpressions(text, blocks);

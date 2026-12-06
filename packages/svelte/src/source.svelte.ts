@@ -8,13 +8,19 @@ export class Source {
   readonly parla: Parla;
   // Rather than `parla.locale`, which is ahead of the screen meanwhile.
   locale: Locale;
+  pending: boolean;
+  error: unknown;
 
   constructor(parla: Parla) {
     this.parla = parla;
     this.locale = $state(parla.locale);
+    this.pending = $state(parla.pending);
+    this.error = $state.raw(parla.error);
     onDestroy(
       parla.subscribe(() => {
         this.locale = parla.locale;
+        this.pending = parla.pending;
+        this.error = parla.error;
       }),
     );
   }

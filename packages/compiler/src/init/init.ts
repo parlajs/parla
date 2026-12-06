@@ -152,12 +152,6 @@ function next(project: Project, { format }: Choices): Array<string> {
     ...(dev ? [`  ${add.dev} ${dev}`] : []),
     '',
     ...buildSteps(project),
-    ...(framework.name === 'Svelte'
-      ? [
-          '  svelte.config.js, for useParla',
-          '    compilerOptions: { experimental: { async: true } }',
-        ]
-      : []),
     '',
     "  import { common } from './parla/namespaces/common.js';",
     `  ${framework.load} → t.common.hello({ name: 'Ada' })`,

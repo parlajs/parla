@@ -360,11 +360,11 @@ describe(createParla, () => {
     await parla.load([common]);
     const seen: Array<string> = [];
     parla.subscribe(() => {
-      seen.push(parla.locale);
+      seen.push(`${parla.locale}${parla.pending ? '…' : ''}`);
     });
     await parla.switchLocale('it');
     expect(calls).toStrictEqual(['en/common', 'it/common']);
-    expect(seen).toStrictEqual(['it']);
+    expect(seen).toStrictEqual(['en…', 'it']);
     expect(parla.locale).toBe('it');
     const promise = parla.load([common]);
     expect(promise).toMatchObject({ status: 'fulfilled' });
@@ -408,7 +408,9 @@ describe(createParla, () => {
       const ready: Array<boolean> = [];
       let started = false;
       parla.subscribe(() => {
-        ready.push(!started || parla.loaded([checkout]) !== undefined);
+        if (parla.locale === 'it') {
+          ready.push(!started || parla.loaded([checkout]) !== undefined);
+        }
       });
       const switching = parla.switchLocale('it');
       for (let i = 0; i < microtasks; i += 1) {
@@ -437,6 +439,58 @@ describe(createParla, () => {
     expect(listener).not.toHaveBeenCalled();
     await switching;
     expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it('is pending while a switch downloads, and keeps why it failed until the next one', async () => {
+    const { common } = makeNamespaces();
+    const offline = {
+      ...common,
+      load: {
+        ...common.load,
+        it: async (): Promise<MessageModule> => Promise.reject(new Error('offline')),
+      },
+    };
+    const parla = createParla({ catalog: { ...catalog } });
+    await parla.load([offline]);
+    const seen: Array<[boolean, unknown]> = [];
+    parla.subscribe(() => {
+      seen.push([parla.pending, parla.error]);
+    });
+    await expect(parla.switchLocale('it')).rejects.toThrow('offline');
+    expect(parla.locale).toBe('en');
+    expect(seen).toStrictEqual([
+      [true, undefined],
+      [false, new Error('offline')],
+    ]);
+    await parla.switchLocale('en');
+    expect(seen.at(-1)).toStrictEqual([false, undefined]);
+  });
+
+  it('stays pending until the last of several switches settles', async () => {
+    const { common } = makeNamespaces();
+    const held = Promise.withResolvers<undefined>();
+    const slow = {
+      ...common,
+      load: {
+        ...common.load,
+        it: async (): Promise<MessageModule> => {
+          await held.promise;
+          return common.load.it();
+        },
+      },
+    };
+    const parla = createParla({ catalog: { ...catalog } });
+    await parla.load([slow]);
+    const first = parla.switchLocale('it');
+    await vi.waitFor(() => {
+      expect(parla.pending).toBe(true);
+    });
+    // Back to the current locale, with nothing to load, while `it` downloads.
+    await parla.switchLocale('en');
+    expect(parla.pending).toBe(false);
+    held.resolve(undefined);
+    await first;
+    expect([parla.locale, parla.pending]).toStrictEqual(['en', false]);
   });
 
   it('keeps the last of several concurrent switches', async () => {

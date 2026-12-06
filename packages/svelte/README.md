@@ -7,7 +7,7 @@
 
 See it run in the [showcase](https://parlajs.github.io/parla-showcase/svelte/).
 
-Svelte bindings for [Parla](https://github.com/parlajs/parla). Re-exports
+Svelte bindings for [Parla](https://github.com/parlajs/parla). Re-exports what an app needs from
 [`@parlajs/core`](../core), with rich text as data that `<Rich>` renders. Requires Svelte 5.55.1.
 
 ```svelte
@@ -15,8 +15,7 @@ Svelte bindings for [Parla](https://github.com/parlajs/parla). Re-exports
   import { Rich, useParla } from '@parlajs/svelte';
   import { checkout } from './parla/namespaces/checkout.js'; // written by `parla build`
 
-  const messages = useParla([checkout]); // experimental.async; useParlaLoaded needs none
-  const t = $derived(await messages.t);
+  const { t } = useParla([checkout]); // loaded by the route's loader or a <ParlaLoad>
 </script>
 
 {#snippet link(children)}<a href="/terms"><Rich value={children} /></a>{/snippet}
@@ -25,7 +24,7 @@ Svelte bindings for [Parla](https://github.com/parlajs/parla). Re-exports
 <Rich value={t.checkout.terms({ link: (children) => ({ snippet: link, children }) })} />
 ```
 
-Call `setParla(createParla({ catalog }))` in the root component.
+Wrap the app in `<ParlaProvider parla={createParla({ catalog })}>`.
 
 Docs: [`@parlajs/svelte`](https://parlajs.github.io/parla/adapters/svelte/).
 

@@ -4,13 +4,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createParla } from '../src/index.ts';
 import type { Catalog, Parla } from '../src/index.ts';
 
+import Gate from './Gate.svelte';
 import Held from './Held.svelte';
-import Lazy from './Lazy.svelte';
 import { page } from './page.svelte.ts';
 import Parent from './Parent.svelte';
 import Root from './Root.svelte';
 import Shop from './Shop.svelte';
-import { broken, shop } from './shop.ts';
+import { broken, extra, shop } from './shop.ts';
+import Status from './Status.svelte';
+import Title from './Title.svelte';
 
 const catalog: Catalog = { locales: ['en', 'it'], sourceLocale: 'en', format: 1 };
 
@@ -34,17 +36,17 @@ describe('@parlajs/svelte', () => {
 
   it('warns when handed an instance another copy of core made', () => {
     const warn = vi.spyOn(console, 'warn').mockReturnValue();
-    show({ parla: createParla({ catalog }), child: Shop });
+    show({ parla: createParla({ catalog }), child: Shop, load: [shop] });
     expect(warn).not.toHaveBeenCalled();
-    show({ parla: { ...createParla({ catalog }) }, child: Shop });
+    show({ parla: { ...createParla({ catalog }) }, child: Shop, load: [shop] });
     expect(warn.mock.calls).toStrictEqual([
       ['[parla] this instance comes from another copy of @parlajs/core: dedupe it'],
     ]);
   });
 
-  it('waits until the namespace loads, renders rich text, then switches locale in place', async () => {
+  it('renders once ParlaLoad loads, with rich text, then switches locale in place', async () => {
     const parla = createParla({ catalog });
-    show({ parla, child: Shop });
+    show({ parla, child: Shop, load: [shop] });
     expect(text('u')).toBe('pending');
     await vi.waitFor(() => {
       expect(text('h1')).toBe('Shop');
@@ -67,8 +69,8 @@ describe('@parlajs/svelte', () => {
   });
 
   it('ends in the locale switched to while the namespace was loading', async () => {
-    const parla = createParla({ catalog });
-    show({ parla, child: Shop });
+    const parla = createParla({ catalog: { ...catalog } });
+    show({ parla, child: Shop, load: [shop] });
     await parla.switchLocale('it');
     await vi.waitFor(() => {
       expect(text('h1')).toBe('Negozio');
@@ -100,38 +102,49 @@ describe('@parlajs/svelte', () => {
     });
   });
 
-  it('useParlaLoaded renders without t until it loads, with no boundary pending', async () => {
-    const parla = createParla({ catalog });
-    show({ parla, child: Lazy });
-    expect(text('i')).toBe('loading');
-    expect(text('u')).toBeUndefined();
+  it('ParlaLoad renders pending until its namespaces load, and never at a switch', async () => {
+    // A catalog of its own: instances of one catalog share what they loaded.
+    const parla = createParla({ catalog: { ...catalog } });
+    show({ parla, child: Gate });
+    expect(text('u')).toBe('gate');
+    expect(text('s')).toBeUndefined();
     await vi.waitFor(() => {
-      expect(text('h1')).toBe('Shop');
+      expect(text('s')).toBe('ready');
     });
+    const ready = document.querySelector('s');
     await parla.switchLocale('it');
     flushSync();
-    expect(text('h1')).toBe('Negozio');
-    expect(text('b')).toBe('en,it');
+    expect(document.querySelector('s')).toBe(ready);
+    expect(text('u')).toBeUndefined();
   });
 
-  it('useParlaLoaded has t on the first render once loaded ahead', async () => {
-    const parla = createParla({ catalog });
-    await parla.load([shop]);
-    show({ parla, child: Lazy });
-    expect(text('h1')).toBe('Shop');
-  });
-
-  it('useParlaLoaded hands a failed download to the boundary', async () => {
+  it('ParlaLoad hands a failed download to the boundary', async () => {
     vi.spyOn(console, 'error').mockReturnValue();
-    show({ parla: createParla({ catalog }), child: Lazy, namespace: broken });
+    show({ parla: createParla({ catalog }), child: Gate, namespace: broken });
     await vi.waitFor(() => {
       expect(text('em')).toBe('offline');
     });
   });
 
+  it('useParla names what nothing loaded, in the boundary', () => {
+    vi.spyOn(console, 'error').mockReturnValue();
+    show({ parla: createParla({ catalog: { ...catalog } }), child: Shop });
+    expect(text('em')).toBe(
+      '[parla] "shop" is not loaded for "en": load it in the route\'s loader, or in a <ParlaLoad> above this component',
+    );
+  });
+
+  it('useParla names every namespace nothing loaded', () => {
+    vi.spyOn(console, 'error').mockReturnValue();
+    show({ parla: createParla({ catalog: { ...catalog } }), child: Parent });
+    expect(text('em')).toBe(
+      '[parla] "shop", "extra" are not loaded for "en": load them in the route\'s loader, or in a <ParlaLoad> above this component',
+    );
+  });
+
   it('passes a `t` of several namespaces down', async () => {
     const parla = createParla({ catalog });
-    show({ parla, child: Parent });
+    show({ parla, child: Parent, load: [shop, extra] });
     await vi.waitFor(() => {
       expect(text('b')).toBe('Hello Shop');
     });
@@ -155,7 +168,7 @@ describe('@parlajs/svelte', () => {
         };
       },
     };
-    show({ parla, child: Lazy });
+    show({ parla, child: Title });
     expect(left).not.toHaveBeenCalled();
     await Promise.all(mounted.splice(0).map(async (app) => unmount(app)));
     await vi.waitFor(() => {
@@ -163,8 +176,34 @@ describe('@parlajs/svelte', () => {
     });
   });
 
+  it('useLocale reports a pending switch, then why it failed', async () => {
+    const gate = Promise.withResolvers<undefined>();
+    const flaky: typeof shop = {
+      name: 'shop',
+      load: {
+        en: shop.load.en,
+        it: async () => {
+          await gate.promise;
+          throw new Error('offline');
+        },
+      },
+    };
+    const parla = createParla({ catalog: { ...catalog } });
+    await parla.load([flaky]);
+    show({ parla, child: Status });
+    expect(text('s')).toBe('undefined');
+    const switching = parla.switchLocale('it');
+    await vi.waitFor(() => {
+      expect(text('s')).toBe('pending');
+    });
+    gate.resolve(undefined);
+    await expect(switching).rejects.toThrow('offline');
+    flushSync();
+    expect(text('s')).toBe('offline');
+  });
+
   it('explains a missing provider', () => {
-    show({ child: Lazy });
-    expect(text('em')).toMatch(/setParla/);
+    show({ child: Title });
+    expect(text('em')).toMatch(/ParlaProvider/);
   });
 });

@@ -7,8 +7,13 @@ import { collectBindings, resolve } from './bindings.ts';
 import type { Binding } from './bindings.ts';
 import { escapedNamespaces } from './escapes.ts';
 import { mentionedNamespaces, mentionsLoader, namespaceImports } from './namespaces.ts';
+import { sitesOf } from './sites.ts';
+import type { Sites } from './sites.ts';
 import { scriptView, viewName } from './templates.ts';
 import { valuesIn } from './values.ts';
+
+export { frozenReads } from './frozen.ts';
+export type { Sites } from './sites.ts';
 
 export interface Range {
   readonly start: number;
@@ -41,7 +46,7 @@ export const USAGE_EXTENSIONS = [
 ] as const;
 
 /** Hooks that take a list of namespaces and return `{ t }`. */
-export const CALLEES: ReadonlySet<string> = new Set(['useParla', 'useParlaLoaded']);
+export const CALLEES: ReadonlySet<string> = new Set(['useParla']);
 
 /** The keys a call passes: none without an argument, unknown when they are not static. */
 const paramKeys = (params: Node | undefined): Array<string> | undefined =>
@@ -131,6 +136,8 @@ export interface Scan {
   readonly escaped: ReadonlySet<string>;
   /** Folders a module path built at run time may load from, as written; `''` for anywhere. */
   readonly reaches: ReadonlyArray<string>;
+  /** What the file loads, and what its Vue or Svelte `useParla` reads. */
+  readonly sites: Sites;
 }
 
 // A name declared below where it is read takes another pass; nesting deeper than this is unfollowed.
@@ -237,5 +244,10 @@ export function scanUsages(
   if (partial && mentionsLoader(file.text)) {
     reaches.push('');
   }
-  return { usages: [...usages, ...passedOn(root, { bindings, read })], escaped, reaches };
+  return {
+    usages: [...usages, ...passedOn(root, { bindings, read })],
+    escaped,
+    reaches,
+    sites: sitesOf(root, { text: file.text, imports }),
+  };
 }

@@ -1,18 +1,20 @@
 import type { Plugin } from '@x18n/core';
 
 import { configFinder } from './configs.ts';
+import { frozenCheck } from './frozen.ts';
 import { placeholders } from './placeholders.ts';
 import { accessorScanner } from './scanner.ts';
 import type { Declared } from './types.ts';
+import { unloadedCheck } from './unloaded.ts';
 
 export interface ParlaOptions {
-  /** Hooks that take a list of namespaces and return `{ t }`. Default: both of Parla's. */
+  /** Hooks that take a list of namespaces and return `{ t }`. Default: Parla's `useParla`. */
   readonly callees?: ReadonlyArray<string>;
   /** Parla configs whose namespaces x18n reads, relative to the root. Default: every `parla.config.ts` or `.mts`. */
   readonly configs?: ReadonlyArray<string>;
 }
 
-/** The x18n plugin: Parla's catalogs, `t.ns.key()` usages, and ICU and MF2 params. */
+/** The x18n plugin: Parla's catalogs, `t.ns.key()` usages, ICU and MF2 params, namespaces read once, and namespaces nothing loads. */
 export default function parla(options: ParlaOptions = {}): Plugin {
   const declared: Declared = {
     functions: {},
@@ -20,15 +22,16 @@ export default function parla(options: ParlaOptions = {}): Plugin {
     syntaxes: new Map(),
     markup: [],
     branchy: new Set(),
+    sites: new Map(),
+    root: '',
   };
   return {
     name: 'parla',
     enforce: 'pre',
     runtime: 'node',
     localeFinders: [configFinder(options.configs, declared)],
-    scanners: [
-      accessorScanner(new Set(options.callees ?? ['useParla', 'useParlaLoaded']), declared),
-    ],
+    scanners: [accessorScanner(new Set(options.callees ?? ['useParla']), declared)],
     placeholders: [placeholders(declared)],
+    checks: [frozenCheck(declared), unloadedCheck(declared)],
   };
 }

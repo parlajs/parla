@@ -4,7 +4,7 @@ import { createMemo, createSignal, Errored, flush, Loading, Show } from 'solid-j
 import type { Element } from 'solid-js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { createParla, ParlaProvider, useLocale, useParla } from '../src/index.ts';
+import { createParla, ParlaLoad, ParlaProvider, useLocale, useParla } from '../src/index.ts';
 import type { Catalog, Namespace, NamespaceKind, Parla, Translations } from '../src/index.ts';
 
 type Loader = Namespace['load'][string];
@@ -75,8 +75,8 @@ function Shop(): JSX.Element {
   const { locale, locales, switchLocale } = useLocale();
   return (
     <div>
-      <h1>{t().shop.title()}</h1>
-      <p>{t().shop.terms({ name: '<b>', link: (children) => <a href="/terms">{children}</a> })}</p>
+      <h1>{t.shop.title()}</h1>
+      <p>{t.shop.terms({ name: '<b>', link: (children) => <a href="/terms">{children}</a> })}</p>
       <button
         type="button"
         onClick={() => {
@@ -88,7 +88,7 @@ function Shop(): JSX.Element {
   );
 }
 
-// A child demands the namespaces it reads; a parent's wider `t()` satisfies it.
+// A child demands the namespaces it reads; a parent's wider `t` satisfies it.
 function Hello(props: { readonly t: Translations<typeof extra> }): JSX.Element {
   return <span>{props.t.extra.hello()}</span>;
 }
@@ -97,14 +97,19 @@ function Greeting(): JSX.Element {
   const { t } = useParla([shop, extra]);
   return (
     <h1>
-      <Hello t={t()} /> {t().shop.title()}
+      <Hello t={t} /> {t.shop.title()}
     </h1>
   );
 }
 
 function English(): JSX.Element {
   const { t } = useParla([english]);
-  return <span>{t().english.hello()}</span>;
+  return <span>{t.english.hello()}</span>;
+}
+
+function Status(): JSX.Element {
+  const { pending, error } = useLocale();
+  return <s>{pending() ? 'pending' : String((error() as Error | undefined)?.message)}</s>;
 }
 
 const roots: Array<() => void> = [];
@@ -183,7 +188,7 @@ describe('@parlajs/solid', () => {
     expect(error).not.toHaveBeenCalled();
   });
 
-  it('never waits for namespaces loaded ahead, and passes `t()` down typed', async () => {
+  it('never waits for namespaces loaded ahead, and passes `t` down typed', async () => {
     const parla = createParla({ catalog });
     await parla.load([shop, extra]);
     mount(parla, () => <Greeting />);
@@ -193,17 +198,70 @@ describe('@parlajs/solid', () => {
     expect(text('h1')).toBe('Ciao Negozio');
   });
 
-  it('keeps the identity of `t()` across components', async () => {
+  it('ParlaLoad shows its fallback until all its namespaces load, and never at a switch', async () => {
+    // A catalog of its own: instances of one catalog share what they loaded.
+    const parla = createParla({ catalog: { ...catalog } });
+    mount(parla, () => (
+      <ParlaLoad namespaces={[shop, extra]} fallback={<u>gate</u>}>
+        <Greeting />
+      </ParlaLoad>
+    ));
+    expect(text('u')).toBe('gate');
+    await vi.waitFor(() => {
+      expect(text('h1')).toBe('Hello Shop');
+    });
+    const heading = root().querySelector('h1');
+    const seen = new Set<string | null>();
+    const watch = new MutationObserver(() => {
+      seen.add(root().textContent);
+    });
+    watch.observe(root(), { childList: true, characterData: true, subtree: true });
+    await parla.switchLocale('it');
+    await vi.waitFor(() => {
+      expect(text('h1')).toBe('Ciao Negozio');
+    });
+    watch.disconnect();
+    expect([...seen]).toStrictEqual(['Ciao Negozio']);
+    expect(root().querySelector('h1')).toBe(heading);
+  });
+
+  it('ParlaLoad holds back children that read no namespace', async () => {
+    const parla = createParla({ catalog: { ...catalog } });
+    mount(parla, () => (
+      <ParlaLoad namespaces={[shop]} fallback={<u>gate</u>}>
+        <s>static</s>
+      </ParlaLoad>
+    ));
+    expect(text('u')).toBe('gate');
+    await vi.waitFor(() => {
+      expect(text('s')).toBe('static');
+    });
+    expect(parla.loaded([shop])).toBeDefined();
+  });
+
+  it('ParlaLoad hands a failed download to <Errored>', async () => {
+    mount(createParla({ catalog, locale: 'it' }), () => (
+      <ParlaLoad namespaces={[english]}>
+        <b>ready</b>
+      </ParlaLoad>
+    ));
+    await vi.waitFor(() => {
+      expect(text('em')).toMatch(/english/);
+    });
+    expect(text('b')).toBeUndefined();
+  });
+
+  it('reads each namespace from what core loaded', async () => {
     const parla = createParla({ catalog });
     const loaded = await parla.load([shop, extra]);
     const seen: Array<unknown> = [];
     function Probe(): JSX.Element {
       const { t } = useParla([extra, shop]);
-      return <b>{(seen.push(t()), '')}</b>;
+      return <b>{(seen.push(t.extra, t.shop), '')}</b>;
     }
     mount(parla, () => <Probe />);
-    expect(seen).toStrictEqual([loaded]);
-    expect(seen[0]).toBe(loaded);
+    expect(seen[0]).toBe(loaded.extra);
+    expect(seen[1]).toBe(loaded.shop);
   });
 
   it('shows one locale while Solid holds a switch back for data', async () => {
@@ -220,7 +278,7 @@ describe('@parlajs/solid', () => {
     function Probe(): JSX.Element {
       const { t } = useParla([extra]);
       const { locale } = useLocale();
-      return <b>{`${count()} ${t().extra.hello()} ${locale()}`}</b>;
+      return <b>{`${count()} ${t.extra.hello()} ${locale()}`}</b>;
     }
     mount(parla, () => [
       <Loading>
@@ -256,7 +314,7 @@ describe('@parlajs/solid', () => {
     const parla = createParla({ catalog });
     function Flaky(): JSX.Element {
       const { t } = useParla([flaky]);
-      return <span>{t().extra.hello()}</span>;
+      return <span>{t.extra.hello()}</span>;
     }
     roots.push(
       render(
@@ -315,7 +373,7 @@ describe('@parlajs/solid', () => {
     const [shown, setShown] = createSignal(true);
     function Probe(): JSX.Element {
       const { t } = useParla([extra]);
-      return <b>{t().extra.hello()}</b>;
+      return <b>{t.extra.hello()}</b>;
     }
     roots.push(
       render(
@@ -342,6 +400,32 @@ describe('@parlajs/solid', () => {
     setShown(false);
     flush();
     expect(left).toHaveBeenCalledTimes(2);
+  });
+
+  it('useLocale reports a pending switch, then why it failed', async () => {
+    const gate = Promise.withResolvers<undefined>();
+    const flaky: typeof shop = {
+      name: 'shop',
+      load: {
+        en: shop.load.en,
+        it: async () => {
+          await gate.promise;
+          throw new Error('offline');
+        },
+      },
+    };
+    const parla = createParla({ catalog: { ...catalog } });
+    await parla.load([flaky]);
+    mount(parla, () => <Status />);
+    expect(text('s')).toBe('undefined');
+    const switching = parla.switchLocale('it');
+    await vi.waitFor(() => {
+      expect(text('s')).toBe('pending');
+    });
+    gate.resolve(undefined);
+    await expect(switching).rejects.toThrow('offline');
+    flush();
+    expect(text('s')).toBe('offline');
   });
 
   it('explains a missing provider', () => {

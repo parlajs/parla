@@ -100,11 +100,11 @@ function Cart() {
     ]);
   });
 
-  it('reads a t from useParlaLoaded, narrowed or chained', async () => {
+  it('reads a t narrowed or chained', async () => {
     await expect(
       usages(`${header}
 function Badge() {
-  const { t } = useParlaLoaded([checkout, shared]);
+  const { t } = useParla([checkout, shared]);
   const label = t?.common.title();
   if (!t) return null;
   return t.checkout.cart.items({ count: 3 });
@@ -238,7 +238,7 @@ function Cart(props) {
 async function setup() {
   const { t } = await useParla([checkout]);
   const terms = () => t.value.checkout.terms({ link });
-  const messages = useParlaLoaded([checkout]);
+  const messages = useParla([checkout]);
   messages.t?.checkout.title();
 }`),
     ).resolves.toStrictEqual([

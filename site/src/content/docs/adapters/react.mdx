@@ -1,7 +1,7 @@
 ---
 title: '@parlajs/react'
 badge: Framework adapter
-description: React bindings. Re-exports @parlajs/core with rich text as React nodes.
+description: React bindings, with rich text as React nodes.
 ---
 
 import PackageManagers from '../../../components/PackageManagers.astro';
@@ -9,30 +9,29 @@ import { RichTextDemo } from '../../../examples/RichTextDemo.tsx';
 
 <PackageManagers add="@parlajs/react @parlajs/core" />
 
-Requires React 19. Re-exports [`@parlajs/core`](/core/api), with rich text typed as `ReactNode`.
+Requires React 19. Re-exports what an app needs from [`@parlajs/core`](/core/api), with rich text
+typed as `ReactNode`.
 
 ```tsx
-import { createParla, ParlaProvider, useLocale, useParla, useParlaLoaded } from '@parlajs/react';
+import { createParla, ParlaProvider } from '@parlajs/react';
 
 const parla = createParla({ catalog });
 
 createRoot(document.querySelector('#root')!).render(
   <ParlaProvider parla={parla}>
-    <Suspense fallback={null}>
-      <App />
-    </Suspense>
+    <App />
   </ParlaProvider>,
 );
 ```
 
-| Export                    |                                                                 |
-| ------------------------- | --------------------------------------------------------------- |
-| `createParla(options)`    | Core's, with rich text rendered as React nodes                  |
-| `<ParlaProvider parla>`   | Puts the instance in context                                    |
-| `useParla(list)`          | `{ t }`. Suspends until loaded; loaded namespaces never suspend |
-| `useParlaLoaded(list)`    | `{ t }`, `undefined` until loaded. Never suspends               |
-| `useLocale()`             | `{ locale, locales, switchLocale }`; re-renders on switch       |
-| `Translations<typeof ns>` | The type of `t`, with `ReactNode` rich text                     |
+| Export                            |                                                                           |
+| --------------------------------- | ------------------------------------------------------------------------- |
+| `createParla(options)`            | Core's, with rich text rendered as React nodes                            |
+| `<ParlaProvider parla>`           | Puts the instance in context                                              |
+| `useParla(list)`                  | `{ t }`. Suspends until loaded; loaded namespaces never suspend           |
+| `<ParlaLoad namespaces fallback>` | Loads its namespaces at once, showing `fallback` meanwhile                |
+| `useLocale()`                     | `{ locale, locales, switchLocale, pending, error }`; re-renders on change |
+| `Translations<typeof ns>`         | The type of `t`, with `ReactNode` rich text                               |
 
 - A failed download reaches the nearest error boundary; a failed switch rejects `switchLocale`.
 - The hooks throw outside `<ParlaProvider>`.
@@ -41,69 +40,54 @@ createRoot(document.querySelector('#root')!).render(
 
 ## Loading
 
-`useParla` suspends until its namespaces [load](/core/loading). `useParlaLoaded` never suspends: `t`
-is `undefined` until then.
-
-Use `useParla` by default, and `useParlaLoaded` for a placeholder of your own, or where a fallback
-would hide what is on screen.
+`useParla` suspends until its namespaces [load](/core/loading): a route's loader or a `<ParlaLoad>`
+loads them first, so nothing suspends.
 
 ```tsx
 function Cart() {
-  const { t } = useParla([checkout]); // suspends until loaded
+  const { t } = useParla([checkout]);
   return <h1>{t.checkout.title()}</h1>;
-}
-
-function CartBadge() {
-  const { t } = useParlaLoaded([checkout]); // never suspends
-  if (!t) return <span>…</span>;
-  return <span>{t.checkout.title()}</span>;
 }
 ```
 
-Any component can call the hooks or take `t` as a prop, typed
+Any component can call `useParla` or take `t` as a prop, typed
 [`Translations<typeof ns>`](/core/loading#translationstypeof-ns). A namespace loads once per locale,
 however many components ask for it.
 
-## Preload in route loaders
+## Route loaders
 
-A child that suspends after its parent starts downloading late: a waterfall. Load a route's namespaces
-before it renders, and the components' `useParla` calls resolve at once:
+A child that suspends after its parent starts downloading late: a waterfall. Load a route's
+namespaces before it renders:
 
 ```tsx
-// React Router, TanStack Router or any loader
-export async function loader() {
-  await parla.load([common, checkout]);
-  return null;
-}
+// React Router
+{ path: 'cart', loader: () => parla.load([common, checkout]), Component: Cart }
 ```
 
-Without a loader, the page's own `useParla` lists its children's namespaces:
+## `<ParlaLoad>`
+
+For a panel or a dialog a route does not cover. It starts every load at once, then renders its
+children; a [switch](#switching-locale) never shows the fallback.
 
 ```tsx
-function Page() {
-  useParla([common, checkout]); // one parallel load, before the children render
-  return (
-    <>
-      <Header />
-      <Cart />
-    </>
-  );
-}
+<ParlaLoad namespaces={[checkout, payment]} fallback={<Spinner />}>
+  <Cart />
+</ParlaLoad>
 ```
 
 ## Switching locale
 
 `switchLocale` loads first, then [switches](/core/switching-locale) and re-renders: nothing suspends.
+`pending` is `true` while it loads; `error` holds why the last switch failed, until the next starts.
 
 ```tsx
 function Switcher() {
-  const { locale, locales, switchLocale } = useLocale();
-  const [pending, startTransition] = useTransition();
+  const { locale, locales, switchLocale, pending } = useLocale();
   return locales.map((l) => (
     <button
       key={l}
       disabled={pending || l === locale}
-      onClick={() => startTransition(() => switchLocale(l).catch(reportError))}>
+      onClick={() => switchLocale(l).catch(reportError)}>
       {l}
     </button>
   ));

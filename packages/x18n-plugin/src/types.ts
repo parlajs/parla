@@ -1,4 +1,5 @@
 import type { CustomFunctions, FormatAdapter } from '@parlajs/compiler';
+import type { Sites } from '@parlajs/compiler/usage';
 import type { Plugin, Scanner } from '@x18n/core';
 
 export type Usage = Awaited<ReturnType<Scanner['scan']>>['usages'][number];
@@ -24,4 +25,8 @@ export interface Declared {
   readonly markup: Array<string>;
   /** `ns:key` of each `:string` select whose keys need different params. */
   readonly branchy: Set<string>;
+  /** Each scanned file's loads and reads, kept across scans as x18n skips an unchanged file. */
+  readonly sites: Map<string, Sites>;
+  /** The host's root, which a check reads files from. */
+  root: string;
 }

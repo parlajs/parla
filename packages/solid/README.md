@@ -7,7 +7,7 @@
 
 See it run in the [showcase](https://parlajs.github.io/parla-showcase/solid/).
 
-Solid bindings for [Parla](https://github.com/parlajs/parla). Re-exports
+Solid bindings for [Parla](https://github.com/parlajs/parla). Re-exports what an app needs from
 [`@parlajs/core`](../core), with rich text as Solid's `Element`. Requires Solid 2.
 
 ```tsx
@@ -16,11 +16,11 @@ import { useParla } from '@parlajs/solid';
 import { checkout } from './parla/namespaces/checkout.js'; // written by `parla build`
 
 function Cart() {
-  const { t } = useParla([checkout]); // an accessor: reading it waits in <Loading> until loaded
+  const { t } = useParla([checkout]); // reading `t.checkout` waits in <Loading> until loaded
   return (
     <>
-      <p>{t().checkout.cart.items({ count: 3 })}</p>
-      <p>{t().checkout.terms({ link: (c) => <a href="/terms">{c}</a> })}</p>
+      <p>{t.checkout.cart.items({ count: 3 })}</p>
+      <p>{t.checkout.terms({ link: (c) => <a href="/terms">{c}</a> })}</p>
     </>
   );
 }

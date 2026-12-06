@@ -36,7 +36,8 @@ async function scanFile(file: string, callees: ReadonlyArray<string>): Promise<S
     // A file the parser cannot read, `.mdx` say, may name a namespace's module, or load any.
     const text = (await isBinary(file)) ? '' : await readFile(file, 'utf8');
     const reaches = mentionsLoader(text) ? [''] : [];
-    return { usages: [], escaped: new Set(mentionedNamespaces(text)), reaches };
+    const sites = { loads: [], reads: [] };
+    return { usages: [], escaped: new Set(mentionedNamespaces(text)), reaches, sites };
   }
   const text = await readFile(file, 'utf8');
   // Loaded here: a config without `usage` never pays for the parser.

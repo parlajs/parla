@@ -16,16 +16,15 @@ export {
   type NamespaceKind,
   type Text,
 } from '@parlajs/core';
-export { setParla } from './context.ts';
 export {
   createParla,
   type Loaded,
   type Parla,
   type ParlaOptions,
   type Translations,
-  type WrapRich,
 } from './parla.ts';
+export { ParlaLoad } from './load.ts';
+export { ParlaProvider } from './provider.ts';
 export { Rich } from './rich.ts';
 export { useLocale } from './useLocale.ts';
 export { useParla } from './useParla.ts';
-export { useParlaLoaded } from './useParlaLoaded.ts';

@@ -67,7 +67,7 @@ function checkUsage(usage: UsageConfig, root: string): Required<UsageConfig> {
   return {
     include: usage.include,
     exclude: usage.exclude ?? [],
-    callees: [...new Set(['useParla', 'useParlaLoaded', ...(usage.callees ?? [])])],
+    callees: [...new Set(['useParla', ...(usage.callees ?? [])])],
     prune: usage.prune ?? false,
   };
 }

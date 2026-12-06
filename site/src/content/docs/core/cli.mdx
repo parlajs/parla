@@ -89,8 +89,7 @@ usage: { include: ['src/**/*.{ts,tsx,vue}'], exclude: ['src/parla/**'], prune: t
 `check` and `build` read these sources as the [x18n plugin](/tooling/x18n#what-it-reads) does, and
 warn for each message none reads. With `prune`, `build` and `vite build` leave those messages out of
 the chunks, while `t`'s types keep them all, so a key you add type-checks before any code uses it.
-`callees` names your own hooks that take a list and return `{ t }`, beside `useParla` and
-`useParlaLoaded`.
+`callees` names your own hooks that take a list and return `{ t }`, beside `useParla`.
 
 A key chosen at run time keeps its whole group, and a namespace read where the scan cannot follow
 keeps every key, and warns for none: a list not written in a call whose result a name holds, a `t`, a

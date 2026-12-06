@@ -1,19 +1,27 @@
-import type { Namespace } from '@parlajs/core';
+import type { Locale, Namespace } from '@parlajs/core';
 
 import { useSource } from './context.ts';
+import { follow, loadedIn } from './follow.ts';
 import type { Loaded } from './parla.ts';
 
 /**
- * Messages for the namespaces, keyed by namespace: `const t = $derived(await messages.t)` waits in
- * the nearest `<svelte:boundary>` until they load. Needs Svelte's `experimental.async`.
+ * Messages for the namespaces, keyed by namespace, following the locale on screen. They must be loaded
+ * already, by a route's `load` or a `<ParlaLoad>` above: otherwise it throws, naming them.
  */
 export function useParla<const L extends ReadonlyArray<Namespace>>(
   namespaces: L,
-): { readonly t: Promise<Loaded<L>> } {
+): { readonly t: Loaded<L> } {
   const source = useSource();
-  return {
-    get t(): Promise<Loaded<L>> {
-      return source.parla.load(namespaces, source.locale);
-    },
+  let locale: Locale | undefined;
+  let t: Loaded<L> | undefined;
+  const current = (): Loaded<L> => {
+    if (source.locale !== locale) {
+      t = loadedIn(source.parla, { namespaces, locale: source.locale });
+      ({ locale } = source);
+    }
+    return t as Loaded<L>;
   };
+  // Throws while the component starts, rather than at the first message.
+  current();
+  return { t: follow(namespaces, current) };
 }

@@ -29,7 +29,8 @@ const ADAPTERS: Readonly<Record<string, Adapter>> = {
     peers: ['react', '@types/react'],
     node: 'ReactNode',
     from: 'react',
-    usage: `import { ParlaProvider, useLocale, useParla, useParlaLoaded } from '@parlajs/react';
+    usage: `import { ParlaLoad, ParlaProvider, useLocale, useParla } from '@parlajs/react';
+export const Load = ParlaLoad;
 export const Provider = ParlaProvider;
 export function App(): Array<ReactNode> {
   const { t } = useParla([app]);
@@ -37,20 +38,20 @@ export function App(): Array<ReactNode> {
   void switchLocale(locales[0] ?? locale);
   return use(t);
 }
-export const Lazy = (): string | undefined => useParlaLoaded([app]).t?.app.hi({ name: 'ada' });
 `,
   },
   solid: {
     peers: ['solid-js'],
     node: 'Element',
     from: 'solid-js',
-    usage: `import { ParlaProvider, useLocale, useParla } from '@parlajs/solid';
+    usage: `import { ParlaLoad, ParlaProvider, useLocale, useParla } from '@parlajs/solid';
+export const Load = ParlaLoad;
 export const Provider = ParlaProvider;
 export function App(): Array<Element> {
   const { t } = useParla([app]);
   const { locale, locales, switchLocale } = useLocale();
   void switchLocale(locales()[0] ?? locale());
-  return use(t());
+  return use(t);
 }
 `,
   },
@@ -58,30 +59,30 @@ export function App(): Array<Element> {
     peers: ['svelte'],
     node: 'Rich',
     from: '@parlajs/svelte',
-    usage: `import { Rich as RichText, setParla, useLocale, useParla, useParlaLoaded } from '@parlajs/svelte';
+    usage: `import { ParlaLoad, ParlaProvider, Rich as RichText, useLocale, useParla } from '@parlajs/svelte';
+export const Load = ParlaLoad;
 import type { Component } from 'svelte';
 export const rich: Component<{ readonly value: Rich }> = RichText;
-export const provide = (): void => setParla(parla);
-export async function App(): Promise<Array<Rich>> {
+export const Provider = ParlaProvider;
+export function App(): Array<Rich> {
   const { locale, locales, switchLocale } = useLocale();
   void switchLocale(locales[0] ?? locale);
-  return use(await useParla([app]).t);
+  return use(useParla([app]).t);
 }
-export const Lazy = (): string | undefined => useParlaLoaded([app]).t?.app.hi({ name: 'ada' });
 `,
   },
   vue: {
     peers: ['vue'],
     node: 'VNodeChild',
     from: 'vue',
-    usage: `import { ParlaProvider, useLocale, useParla, useParlaLoaded } from '@parlajs/vue';
+    usage: `import { ParlaLoad, ParlaProvider, useLocale, useParla } from '@parlajs/vue';
+export const Load = ParlaLoad;
 export const Provider = ParlaProvider;
-export async function App(): Promise<Array<VNodeChild>> {
+export function App(): Array<VNodeChild> {
   const { locale, locales, switchLocale } = useLocale();
   void switchLocale(locales.value[0] ?? locale.value);
-  return use((await useParla([app])).t.value);
+  return use(useParla([app]).t);
 }
-export const Lazy = (): string | undefined => useParlaLoaded([app]).t.value?.app.hi({ name: 'ada' });
 `,
   },
 };

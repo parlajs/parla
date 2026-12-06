@@ -153,7 +153,7 @@ show(t.a);`,
     expect(escaped('namespace N {\n  const { t } = useParla([a]);\n  show(t);\n}')).toStrictEqual([
       'a',
     ]);
-    expect(escaped('const { t } = useParlaLoaded([a]);\nt!.a.title();')).toStrictEqual([]);
+    expect(escaped('const { t } = useParla([a]);\nt!.a.title();')).toStrictEqual([]);
   });
 
   it('finds the folders a module path built at run time may load from', () => {
