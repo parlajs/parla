@@ -1,4 +1,3 @@
-import { createRuntime } from '@parlajs/core';
 import { icu } from '@parlajs/format-icu';
 import { mf2 } from '@parlajs/format-mf2';
 import { IntlMessageFormat } from 'intl-messageformat';
@@ -6,6 +5,7 @@ import { MessageFormat } from 'messageformat';
 import { DraftFunctions } from 'messageformat/functions';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
+import { createRuntime } from '../../core/src/runtime.ts';
 import { compileMessage } from '../src/compile/compile.ts';
 import { ModuleScope } from '../src/compile/scope.ts';
 
@@ -211,6 +211,25 @@ describe('ICU, against intl-messageformat', () => {
 });
 
 describe('MF2, against messageformat', () => {
+  it.each([
+    ['Hello {$name', 'MF2 "}" is missing, at 12: "…llo {$name"'],
+    ['{{unclosed', 'MF2 "}}" is missing, at 10: "{{unclosed"'],
+    [
+      'Pick {$x :number one=1 one=2} now, please',
+      'MF2 an option is given twice: keep one, at 23: "…ber one=1 one=2} now…"',
+    ],
+    [
+      '.input {$n :number}\n.match $n\none {{one}}',
+      'MF2 .match needs a variant of "*" keys only: add * {{…}}',
+    ],
+    [
+      '.local $x = {$y}\n.match $x\n* {{a}}',
+      'MF2 .match reads a variable with no function: declare it with .input {$n :number} or :string',
+    ],
+  ])('explains an MF2 error in a sentence: %j', (source, message) => {
+    expect(() => mf2.parse(source)).toThrow(new Error(message));
+  });
+
   it.each([
     '{$n :number}',
     '{$n :number minimumFractionDigits=1}',

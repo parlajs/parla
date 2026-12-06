@@ -1,4 +1,4 @@
-import { parlaMessage } from '@parlajs/core';
+import { checkInstance, parlaMessage } from '@parlajs/core';
 import { getContext, setContext } from 'svelte';
 
 import type { Parla } from './parla.ts';
@@ -8,6 +8,7 @@ const PARLA = Symbol('parla');
 
 /** Provides the instance to the component's children: `<ParlaProvider>` calls it. */
 export function provide(parla: Parla): void {
+  checkInstance(parla);
   setContext(PARLA, new Source(parla));
 }
 

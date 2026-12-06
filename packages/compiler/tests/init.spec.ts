@@ -130,6 +130,34 @@ export default defineConfig({
     expect(JSON.parse(read('i18n/en/common.json'))).toStrictEqual({ hello: 'Hello, {name}!' });
   });
 
+  it('puts parla build before a build script that type-checks', async () => {
+    put('package.json', {
+      scripts: { build: 'tsc -b && vite build' },
+      devDependencies: { vite: '8' },
+    });
+    const { out } = await parla('init');
+    expect(out).toContain('  package.json, as tsc reads src/parla/ before Vite writes it');
+    expect(out).toContain('    "build": "parla build && tsc -b && vite build"');
+  });
+
+  it('gives the scripts and the guide for Next.js', async () => {
+    put('package.json', { dependencies: { next: '16', react: '19' } });
+    put('package-lock.json', '{}');
+    const { out } = await parla('init');
+    expect(out[0]).toBe('parla init: React · Next.js · npm · mf2 · en');
+    expect(out).toContain('  created  parla.config.mts');
+    expect(out).toContain('  npm install -D @parlajs/compiler @parlajs/format-mf2 concurrently');
+    expect(out.slice(out.indexOf('  package.json'))).toStrictEqual([
+      '  package.json',
+      String.raw`    "dev": "parla build && concurrently -k \"parla build --watch\" \"next dev\""`,
+      '    "build": "parla build && next build"',
+      '',
+      "  import { common } from './parla/namespaces/common.js';",
+      "  useParla([common]) → t.common.hello({ name: 'Ada' })",
+      '  https://parlajs.github.io/parla/adapters/nextjs/',
+    ]);
+  });
+
   it('adds Svelte’s plugin, and no async option', async () => {
     put('package.json', { devDependencies: { svelte: '5', vite: '8' } });
     const { out } = await parla('init');

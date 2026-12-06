@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -8,6 +8,7 @@ import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { runCommand } from '../src/command.ts';
 import type { CommandRun } from '../src/command.ts';
 import type { Diagnostic } from '../src/diagnostics.ts';
+import { HEADER, PRUNED } from '../src/generate/modules.ts';
 
 import { configModule, FORMATS } from './fixture-config.ts';
 
@@ -36,7 +37,7 @@ function fixture(): void {
 const MISSING =
   'warning [missing-translation] app › it › b, c: untranslated, using "en" (locales/it/app.json)';
 const UNKNOWN =
-  'warning [unknown-key] app › it › old: not in "en", so dropped: add it there or remove it (locales/it/app.json)';
+  'warning [unknown-key] app › it › old: not in "en", so dropped: add it there or remove it (locales/it/app.json:3:3)';
 
 /** Runs `parla <args>` in the fixture, keeping what it prints. */
 async function parla(
@@ -69,7 +70,29 @@ describe('parla', () => {
     expect(none.run.code).toBe(1);
     const unknown = await parla('deploy');
     expect(unknown.run.code).toBe(1);
+    expect(unknown.err).toStrictEqual(['parla: unknown command "deploy"']);
     expect(unknown.out[0]).toMatch(/^Usage/);
+  });
+
+  it('prints its version', async () => {
+    const { version } = JSON.parse(
+      readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
+    ) as { version: string };
+    for (const flag of ['--version', '-v']) {
+      // oxlint-disable-next-line no-await-in-loop -- one run at a time
+      const { run, out } = await parla(flag);
+      expect(run.code).toBe(0);
+      expect(out).toStrictEqual([version]);
+    }
+  });
+
+  it('names a package the config imports that is not installed', async () => {
+    fixture();
+    put('parla.config.ts', "import { yaml } from '@parlajs/format-yaml';\nexport default {};\n");
+    const { err } = await parla('check');
+    expect(err[0]).toMatch(
+      /Cannot find package '@parlajs\/format-yaml' .*: install @parlajs\/format-yaml as a devDependency$/,
+    );
   });
 
   it('explains an unknown option in one line', async () => {
@@ -87,7 +110,7 @@ describe('parla', () => {
     expect(run.code).toBe(0);
     expect(out.slice(0, -1)).toStrictEqual([UNKNOWN, MISSING]);
     expect(summary(out.at(-1))).toBe(
-      'parla check: 1 namespaces × 2 locales · 0 errors · 2 warnings',
+      'parla check: 1 namespace × 2 locales · 0 errors · 2 warnings',
     );
     expect(existsSync(path.join(tmp, 'src'))).toBe(false);
   });
@@ -130,7 +153,7 @@ describe('parla', () => {
     const broken = await parla('build');
     expect(broken.run.code).toBe(1);
     expect(broken.out[0]).toMatch(/^error {3}\[invalid-syntax\] app › en › c:/);
-    expect(summary(broken.out.at(-1))).toMatch(/· 1 errors · 2 warnings · 3 files written$/);
+    expect(summary(broken.out.at(-1))).toMatch(/· 1 error · 2 warnings · 3 files written$/);
   });
 
   it('counts the files a build removed', async () => {
@@ -147,7 +170,7 @@ describe('parla', () => {
     put('other/parla.config.ts', "export default { locales: ['en'] };\n");
     const other = await parla('check', '-c', 'other/parla.config.ts');
     expect(summary(other.out.at(-1))).toBe(
-      'parla check: 0 namespaces × 1 locales · 0 errors · 0 warnings',
+      'parla check: 0 namespaces × 1 locale · 0 errors · 0 warnings',
     );
     rmSync(path.join(tmp, 'parla.config.ts'));
     const missing = await parla('check');
@@ -175,6 +198,10 @@ describe('parla', () => {
     expect(err).toStrictEqual([]);
     expect(JSON.parse(out[0] ?? '')).toStrictEqual([
       { level: 'error', code: 'invalid-config', message: `No parla.config.ts in ${tmp}` },
+    ]);
+    const named = await parla('check', '--json', '-c', 'missing.ts');
+    expect(JSON.parse(named.out[0] ?? '')).toStrictEqual([
+      { level: 'error', code: 'invalid-config', message: `No missing.ts in ${tmp}` },
     ]);
   });
 });
@@ -268,6 +295,16 @@ describe('parla build --watch', { timeout: 20_000 }, () => {
     expect(edited.last).toMatch(/· 0 warnings/);
   });
 
+  it('writes whole again a chunk a pruned build cut', async () => {
+    fixture();
+    const { run, out } = await parla('build', '--watch');
+    watching = run;
+    const chunk = 'src/parla/messages/en/app.js';
+    const pruned = `${HEADER}${PRUNED}export default (($) => ({}));\n`;
+    await edit(out, { [chunk]: pruned });
+    expect(readFileSync(path.join(tmp, chunk), 'utf8')).not.toContain(PRUNED);
+  });
+
   it('follows catalogs the config adds, in a folder made later', async () => {
     fixture();
     put('locales/it/app.json', { a: 'A', b: 'B', c: 'C' });
@@ -357,7 +394,7 @@ describe('a config that lists its catalogs from disk', { timeout: 20_000 }, () =
     await prints(/3 namespaces/);
     rmSync(path.join(tmp, 'locales/en/third.json'));
     rmSync(path.join(tmp, 'locales/en/more.json'));
-    await prints(/1 namespaces × 2 locales · 0 errors · 0 warnings/);
+    await prints(/1 namespace × 2 locales · 0 errors · 0 warnings/);
   });
 
   it('is not loaded again for other changes', async () => {

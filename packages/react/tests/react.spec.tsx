@@ -1,4 +1,3 @@
-import type { Loader } from '@parlajs/core';
 import { act, cleanup, render, renderHook, screen } from '@testing-library/react';
 import { Component, startTransition, StrictMode, Suspense, useLayoutEffect, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -7,6 +6,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createParla, ParlaLoad, ParlaProvider, useLocale, useParla } from '../src/index.ts';
 import type { Catalog, Namespace, NamespaceKind, Parla, Translations } from '../src/index.ts';
+
+type Loader = Namespace['load'][string];
 
 // What `parla build` would generate for these namespaces.
 interface ShopMessages<Node> {
@@ -30,7 +31,7 @@ async function nextTask(): Promise<void> {
   });
 }
 
-const catalog: Catalog = { locales: ['en', 'it'], sourceLocale: 'en' };
+const catalog: Catalog = { locales: ['en', 'it'], sourceLocale: 'en', format: 1 };
 
 const shop: Namespace<'shop', ShopKind, 'en' | 'it'> = {
   name: 'shop',
@@ -154,6 +155,16 @@ describe('@parlajs/react', () => {
   afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
+  });
+
+  it('warns when handed an instance another copy of core made', () => {
+    const warn = vi.spyOn(console, 'warn').mockReturnValue();
+    render(<ParlaProvider parla={createParla({ catalog })} />);
+    expect(warn).not.toHaveBeenCalled();
+    render(<ParlaProvider parla={{ ...createParla({ catalog }) }} />);
+    expect(warn.mock.calls).toStrictEqual([
+      ['[parla] this instance comes from another copy of @parlajs/core: dedupe it'],
+    ]);
   });
 
   it('suspends until the namespace loads, renders rich text and switches locale without suspending', async () => {

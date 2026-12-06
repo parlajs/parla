@@ -14,7 +14,7 @@ import { broken, extra, shop } from './shop.ts';
 import Status from './Status.svelte';
 import Title from './Title.svelte';
 
-const catalog: Catalog = { locales: ['en', 'it'], sourceLocale: 'en' };
+const catalog: Catalog = { locales: ['en', 'it'], sourceLocale: 'en', format: 1 };
 
 const mounted: Array<Record<string, unknown>> = [];
 const text = (selector: string): string | null | undefined =>
@@ -32,6 +32,16 @@ describe('@parlajs/svelte', () => {
     await Promise.all(mounted.splice(0).map(async (app) => unmount(app)));
     document.body.replaceChildren();
     vi.restoreAllMocks();
+  });
+
+  it('warns when handed an instance another copy of core made', () => {
+    const warn = vi.spyOn(console, 'warn').mockReturnValue();
+    show({ parla: createParla({ catalog }), child: Shop, load: [shop] });
+    expect(warn).not.toHaveBeenCalled();
+    show({ parla: { ...createParla({ catalog }) }, child: Shop, load: [shop] });
+    expect(warn.mock.calls).toStrictEqual([
+      ['[parla] this instance comes from another copy of @parlajs/core: dedupe it'],
+    ]);
   });
 
   it('renders once ParlaLoad loads, with rich text, then switches locale in place', async () => {

@@ -16,7 +16,7 @@ const notes = {
     }),
   },
 };
-const parla = entry.createParla({ catalog: { locales: ['en'], sourceLocale: 'en' } });
+const parla = entry.createParla({ catalog: { locales: ['en'], sourceLocale: 'en', format: 1 } });
 const { notes: t } = await parla.load([notes]);
 const node = t.hi({ b: (children) => createElement('b', null, children) });
 console.log(JSON.stringify({

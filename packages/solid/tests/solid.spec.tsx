@@ -1,4 +1,3 @@
-import type { Loader } from '@parlajs/core';
 import { render } from '@solidjs/web';
 import type { JSX } from '@solidjs/web';
 import { createMemo, createSignal, Errored, flush, Loading, Show } from 'solid-js';
@@ -7,6 +6,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createParla, ParlaLoad, ParlaProvider, useLocale, useParla } from '../src/index.ts';
 import type { Catalog, Namespace, NamespaceKind, Parla, Translations } from '../src/index.ts';
+
+type Loader = Namespace['load'][string];
 
 // What `parla build` would generate for these namespaces.
 interface ShopMessages<Node> {
@@ -26,7 +27,7 @@ async function nextTask(): Promise<void> {
   });
 }
 
-const catalog: Catalog = { locales: ['en', 'it'], sourceLocale: 'en' };
+const catalog: Catalog = { locales: ['en', 'it'], sourceLocale: 'en', format: 1 };
 
 const shopIn =
   (title: string, read: string, terms: string): Loader =>
@@ -140,6 +141,16 @@ describe('@parlajs/solid', () => {
     root().replaceChildren();
     bodies.mockReset();
     vi.restoreAllMocks();
+  });
+
+  it('warns when handed an instance another copy of core made', () => {
+    const warn = vi.spyOn(console, 'warn').mockReturnValue();
+    mount(createParla({ catalog }), () => <i />);
+    expect(warn).not.toHaveBeenCalled();
+    mount({ ...createParla({ catalog }) }, () => <i />);
+    expect(warn.mock.calls).toStrictEqual([
+      ['[parla] this instance comes from another copy of @parlajs/core: dedupe it'],
+    ]);
   });
 
   it('waits until the namespace loads, renders rich text, then switches locale in place', async () => {

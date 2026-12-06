@@ -1,18 +1,40 @@
-import { isNode, segmentOf, stringValue } from './ast.ts';
+import { isNode, stringValue } from './ast.ts';
 import type { Node } from './ast.ts';
 
 // Parla writes each namespace to `namespaces/<name>.js`, so the path names it whatever the binding.
 // A bundler needs no extension.
 const NAMESPACE_MODULE = /\/namespaces\/(?<name>[^/]+?)(?:\.js)?$/;
 
+/** The namespace a module path names, as `…/namespaces/checkout.js`. */
+export const namespaceOfPath = (path: string): string | undefined =>
+  NAMESPACE_MODULE.exec(path)?.groups?.['name'];
+
+/** The namespace a module specifier names. */
+export const namespaceOf = (source: unknown): string | undefined => {
+  const path = stringValue(source);
+  return path === undefined ? undefined : namespaceOfPath(path);
+};
+
+// A module path in any text, `.mdx` say: `…/namespaces/checkout.js'`.
+const MENTION = /(?<=\/namespaces\/)[\w.-]+?(?=(?:\.js)?["'])/g;
+
+/** The namespaces whose modules a text names. */
+export const mentionedNamespaces = (text: string): Array<string> =>
+  [...text.matchAll(MENTION)].map(([name]) => name);
+
+// A loader whose path is not one plain string: a glob, a context, or `import(path)` built at run time.
+const LOADER =
+  /import\.meta\.(?:glob|webpackContext)|require\.context|\b(?:import|require)\s*\((?!\s*(?<quote>["'])[^"'`$]*\k<quote>\s*\))/;
+
+/** Whether a text the parser could not read loads a module by a path it builds. */
+export const mentionsLoader = (text: string): boolean => LOADER.test(text);
+
 /** Local names of the namespace objects a file imports, to their namespace. */
 export function namespaceImports(program: Node): Map<string, string> {
   const out = new Map<string, string>();
   for (const statement of program['body'] as Array<Node>) {
     const name =
-      statement.type === 'ImportDeclaration'
-        ? stringValue(statement['source'])?.match(NAMESPACE_MODULE)?.groups?.['name']
-        : undefined;
+      statement.type === 'ImportDeclaration' ? namespaceOf(statement['source']) : undefined;
     for (const specifier of name ? (statement['specifiers'] as Array<Node>) : []) {
       const { local } = specifier;
       if (specifier.type === 'ImportSpecifier' && isNode(local)) {
@@ -62,32 +84,4 @@ export function translationsOf(
       : undefined;
   });
   return namespaces.every((ns) => ns !== undefined) ? namespaces : undefined;
-}
-
-export const WRAPPERS = new Set([
-  'TSNonNullExpression',
-  'ParenthesizedExpression',
-  'ChainExpression',
-]);
-
-/** The namespaces of `await x.load([a, b])` or `x.loaded([a, b])`, whatever `x` is. */
-export function loadedBy(
-  init: unknown,
-  imports: ReadonlyMap<string, string>,
-): Array<string> | undefined {
-  let node = init;
-  let awaited = false;
-  while (isNode(node) && (node.type === 'AwaitExpression' || WRAPPERS.has(node.type))) {
-    awaited ||= node.type === 'AwaitExpression';
-    node = node['argument'] ?? node['expression'];
-  }
-  if (!isNode(node) || node.type !== 'CallExpression') {
-    return undefined;
-  }
-  const { callee } = node;
-  const method = isNode(callee) && callee.type === 'MemberExpression' && segmentOf(callee)?.name;
-  const [arg] = node['arguments'] as Array<Node>;
-  return method === 'loaded' || (method === 'load' && awaited)
-    ? namespacesOf(arg, imports)
-    : undefined;
 }

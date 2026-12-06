@@ -14,7 +14,7 @@
     "type-safe",
     "typescript"
   ],
-  "homepage": "https://github.com/parlajs/parla",
+  "homepage": "https://parlajs.github.io/parla/adapters/react/",
   "bugs": {
     "url": "https://github.com/parlajs/parla/issues"
   },
@@ -68,8 +68,5 @@
   "peerDependencies": {
     "@parlajs/core": "workspace:^",
     "react": "^19.0.0"
-  },
-  "engines": {
-    "node": "^22.18 || ^24 || >=26"
   }
 }

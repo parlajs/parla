@@ -5,6 +5,6 @@
 '@parlajs/vue': minor
 ---
 
-feat!: adapters re-export only what apps and generated catalogs use
+feat!: adapters no longer export `WrapRich`
 
-Import `createRuntime`, `Loader`, `MessageModule`, `MessageFactory`, `MessageRuntime`, `RuntimeOptions`, `SelectorValue` and `WrapRich` from `@parlajs/core`.
+Import it from `@parlajs/core`, which an adapter needs only to write its own.

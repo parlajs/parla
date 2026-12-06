@@ -71,13 +71,15 @@ export function buildNamespace(
     names: { iface, exported },
     texts,
     out,
+    keep,
   }: {
     config: ResolvedConfig;
     names: { readonly iface: string; readonly exported: string };
     texts: ReadonlyArray<CatalogText>;
     out: Output;
+    keep: (key: string) => boolean;
   },
-): void {
+): ReadonlyArray<string> {
   const { diagnostics, files } = out;
   if (exported !== ns.name) {
     // two names for one namespace is what tools like codemods and x18n trip over
@@ -96,16 +98,30 @@ export function buildNamespace(
       namespace: ns.name,
       message: `format "${ns.format}" is not in formats (${Object.keys(config.formats).join(', ') || 'empty'})`,
     });
-    return;
+    return [];
   }
   const read = readCatalogs(ns, { config, adapter, texts, diagnostics });
+  for (const key of read.catalogs.get(config.sourceLocale)?.keys() ?? []) {
+    if (key === 'then' || key.endsWith('.then')) {
+      diagnostics.push({
+        level: 'warning',
+        code: 'then-key',
+        namespace: ns.name,
+        locale: config.sourceLocale,
+        key,
+        file: ns.file(config.sourceLocale),
+        message:
+          'makes its group a thenable, which `await` or an async return never settles: rename it',
+      });
+    }
+  }
   const sourceInfo = new Map<string, { info: MessageInfo; source: string }>();
   // The source locale first, so every translation has its source message to compare against.
   const locales = [config.sourceLocale, ...config.locales.filter((l) => l !== config.sourceLocale)];
   for (const locale of locales) {
     files.set(
       path.join('messages', locale, `${ns.name}.js`),
-      compileLocale(locale, { ...read, config, ns, sourceInfo, diagnostics }),
+      compileLocale(locale, { ...read, config, ns, sourceInfo, diagnostics, keep }),
     );
   }
   files.set(
@@ -116,4 +132,5 @@ export function buildNamespace(
     path.join('namespaces', `${ns.name}.d.ts`),
     namespaceDeclaration(config, { namespace: ns.name, iface, exported, messages: sourceInfo }),
   );
+  return [...(read.catalogs.get(config.sourceLocale)?.keys() ?? [])];
 }

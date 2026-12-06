@@ -2,10 +2,10 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { frozenReads } from '@parlajs/compiler/usage';
 import type { CheckContext, FinderContext, Usage } from '@x18n/core';
 import { describe, expect, it } from 'vitest';
 
-import { frozenReads } from '../src/frozen.ts';
 import parla from '../src/index.ts';
 
 const root = fileURLToPath(new URL('../../../.tmp/x18n-frozen', import.meta.url));
@@ -90,11 +90,17 @@ export function Cart() {
     const plugin = parla({ configs: [] });
     const host = { root };
     await plugin.localeFinders?.[0]?.find({ host } as unknown as FinderContext);
-    // A file deleted since the scan is skipped.
-    const usages = ['src/Cart.ts', 'src/Gone.ts'].map(
-      (file) => ({ kind: 'accessor', path: file }) as Usage,
-    );
+    // A file deleted since the scan is skipped, and a usage of another kind is not read.
+    const usages = [
+      ...['src/Cart.ts', 'src/Gone.ts'].map((file) => ({ kind: 'accessor', path: file }) as Usage),
+      { kind: 'call', path: 'src/Other.ts' } as Usage,
+    ];
     const [check] = plugin.checks ?? [];
+    // Before a config names the root, there is nowhere to read from.
+    const [early] = parla({ configs: [] }).checks ?? [];
+    expect([
+      ...(early?.run({ usages: () => usages } as unknown as CheckContext) ?? []),
+    ]).toStrictEqual([]);
     const found = [...(check?.run({ usages: () => usages } as unknown as CheckContext) ?? [])];
     const start = text.indexOf('t.checkout;');
     expect(found).toStrictEqual([

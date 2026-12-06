@@ -102,11 +102,19 @@ Comparisons with other libraries live in `parla-benchmark`, keeping their depend
 - **The config is `parla.config.ts`, imported by Node itself** (type stripping, no loader), or `.mts`
   where the package is not `"type": "module"`; an integer `?t=` mtime busts the module cache for
   watchers, as does `&v=`, which counts the changes to the catalog folders' listings, for a config that
-  lists them from disk: Node never frees a module, so an edited catalog loads no new one. A resolve hook
-  carries the query to what the config imports from its own folder, whose newest mtime `?t=` is.
+  lists them from disk: Node never frees a module, so an edited catalog loads no new one. `&c=`, a
+  number per config file, keeps two configs from sharing a query. A resolve hook carries the query to
+  what the config imports from its own folder, whose newest mtime `?t=` is.
 - **A rebuild compiles only the namespaces that changed**: each is kept by its catalogs' text, its
   format's object and the rest of the config, so a config imported again that makes a format anew
-  compiles them all.
+  compiles them all, and with `usage.prune` by the keys it keeps, so a source edit recompiles only
+  the namespaces it changes those of.
+- **Unused messages are pruned from chunks, never from types**: a key just added would fail `tsc`
+  until code used it. Only `build` prunes, as dev must not drop a key being written, and never in
+  a package others may import. A namespace read where the scan cannot follow is kept whole, and a
+  pruned chunk is marked, so a dev build beside it writes it whole again; `vite build --watch` does
+  not prune, or the two would rewrite it forever. The compiler and the x18n
+  plugin share one usage scanner.
 - **A config's imports are tested in a process of their own**: under vitest, Vite resolves them, not Node.
 
 ## Commands
@@ -119,6 +127,7 @@ pnpm typecheck        # builds, then tsc
 pnpm lint             # oxlint (`lint:fix`, `lint:knip`, `lint:publish`, `lint:lib-check`)
 pnpm format           # oxfmt
 pnpm pack:all         # tarballs in .packs/
+pnpm test:floors      # adapters' tests and lib-check at each peer's floor, in a copy under .tmp/
 pnpm validate         # every CI check, cheapest first (`-k` keeps going)
 pnpm site:dev         # docs site; `site:build` builds it
 ```
@@ -142,7 +151,8 @@ pnpm site:dev         # docs site; `site:build` builds it
 
 - **First line: a conventional commit, no scope** (`feat!: …`). Body: what a consumer must do, or
   nothing.
-- **Pre-1.0, breaking is `minor`.** Dependents need no entry.
+- **Pre-1.0, breaking is `minor`.** Dependents need no entry: every `@parlajs/*` package is in one
+  `fixed` group, so all of them release at one version.
 - **A tooling-only change may skip one**: ask the owner.
 
 ## TypeScript

@@ -1,4 +1,5 @@
 import type { CustomFunctions, FormatAdapter } from '@parlajs/compiler';
+import type { Sites } from '@parlajs/compiler/usage';
 import type { Plugin, Scanner } from '@x18n/core';
 
 export type Usage = Awaited<ReturnType<Scanner['scan']>>['usages'][number];
@@ -12,15 +13,6 @@ export type LocaleFinder = NonNullable<Plugin['localeFinders']>[number];
 export type Host = Parameters<LocaleFinder['find']>[0]['host'];
 
 export type ReadFile = (path: string) => Promise<string | undefined>;
-
-/** What a file loads, and the namespaces its Vue or Svelte `useParla` calls read. */
-export interface Sites {
-  readonly loads: Array<string>;
-  readonly reads: Array<{
-    readonly namespace: string;
-    readonly range: { start: number; end: number };
-  }>;
-}
 
 /** What the configs declare, filled once `configFinder` has loaded them. */
 export interface Declared {

@@ -162,6 +162,12 @@ class MessageCompiler {
       } else {
         rich = true;
         checkName(part.name);
+        const [option] = Object.keys(part.options ?? {});
+        if (option !== undefined) {
+          throw new CompileError(
+            `markup {#${part.name}} takes no options: pass ${option} as a param`,
+          );
+        }
         this.info.markup.add(part.name);
         if (part.kind === 'open') {
           stack.push({ name: part.name, items: [] });
@@ -285,5 +291,10 @@ export function compileMessage(msg: Model.Message, options: CompileOptions = {})
     c.declare(decl);
   }
   const body = msg.type === 'message' ? c.pattern(msg.pattern).code : c.select(msg);
+  // A call passes one value per name: the param would hide the tag's renderer.
+  const both = [...c.info.markup].find((name) => c.info.params.has(name));
+  if (both !== undefined) {
+    throw new CompileError(`"${both}" names both markup and a param: rename one`);
+  }
   return { body, info: c.info };
 }

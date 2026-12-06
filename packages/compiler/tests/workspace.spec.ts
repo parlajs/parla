@@ -12,7 +12,8 @@ import { build } from '../src/build.ts';
 import { configModule } from './fixture-config.ts';
 import { typecheck } from './typecheck.ts';
 
-const root = fileURLToPath(new URL('../../../.tmp/workspace-test', import.meta.url));
+const repo = fileURLToPath(new URL('../../..', import.meta.url));
+const root = path.join(repo, '.tmp/workspace-test');
 
 function put(file: string, content: unknown): void {
   const target = path.join(root, file);
@@ -28,7 +29,7 @@ function link(nodeModules: string, name: string, dir: string): void {
 }
 
 const NAMESPACES = ['common', 'checkout', 'profile', 'admin'];
-const catalog = { locales: ['en', 'it'], sourceLocale: 'en' };
+const catalog = { locales: ['en', 'it'], sourceLocale: 'en', format: 1 };
 
 /** `@utils/i18n` owns every namespace and builds them once, in its own folder. */
 async function owner(dir: string, version: string): Promise<void> {
@@ -176,6 +177,86 @@ void parla.switchLocale('fr');
 `,
     );
     expect(typecheck(root)).toBe('');
+  });
+
+  it('types an app through a wrapper’s emitted declarations', () => {
+    const wrapper = 'packages/wrapper';
+    put(`${wrapper}/package.json`, {
+      name: '@utils/wrapper',
+      type: 'module',
+      exports: { '.': { types: './dist/index.d.ts', default: './dist/index.js' } },
+    });
+    put(
+      `${wrapper}/src/index.ts`,
+      `import { createParla } from '@parlajs/core';
+import { catalog } from '@utils/i18n/catalog.js';
+
+export type { Locale } from '@utils/i18n/catalog.js';
+export const parla = createParla({
+  catalog,
+  functions: { shout: ({ value }) => String(value).toUpperCase() },
+  markup: { strong: (children) => children },
+});
+`,
+    );
+    const dir = path.join(root, wrapper);
+    expect(typecheck(dir, { declarationsTo: 'emitted' })).toBe('');
+    const emitted = readFileSync(
+      path.join(dir, 'emitted', path.relative(repo, dir), 'src/index.d.ts'),
+      'utf8',
+    );
+    expect(emitted).toContain("from '@utils/i18n/catalog.js'");
+    put(`${wrapper}/dist/index.d.ts`, emitted);
+    link('node_modules', '@utils/wrapper', wrapper);
+    put(
+      'consumer/app.ts',
+      `import { checkout } from '@utils/i18n/namespaces/checkout.js';
+import { parla } from '@utils/wrapper';
+
+const t = await parla.load([checkout]);
+export const title: string = t.checkout.title();
+// @ts-expect-error the owner was built for en and it only
+void parla.switchLocale('fr');
+`,
+    );
+    expect(typecheck(root, { include: ['consumer'] })).toBe('');
+  });
+
+  it('types an app that owns namespaces with fewer locales beside the owner’s', async () => {
+    const app = 'apps/web';
+    put(
+      `${app}/parla.config.ts`,
+      configModule({
+        locales: ['en'],
+        runtime: '@parlajs/core',
+        functions: { shout: 'string' },
+        markup: ['strong'],
+        namespaces: { home: { format: 'icu', path: 'locales/{locale}/home.json' } },
+      }),
+    );
+    put(`${app}/locales/en/home.json`, { title: 'home' });
+    const built = await build({ cwd: path.join(root, app) });
+    expect(built.diagnostics).toStrictEqual([]);
+    put(
+      `${app}/src/main.ts`,
+      `import { createParla } from '@parlajs/core';
+import { checkout } from '@utils/i18n/namespaces/checkout.js';
+
+import { catalog } from './parla/catalog.js';
+import { home } from './parla/namespaces/home.js';
+
+const parla = createParla({
+  catalog,
+  functions: { shout: ({ value }) => String(value).toUpperCase() },
+  markup: { strong: (children) => children },
+});
+const t = await parla.load([home, checkout]);
+export const title: string = t.home.title() + t.checkout.title();
+// @ts-expect-error the app was built for en only
+void parla.switchLocale('it');
+`,
+    );
+    expect(typecheck(path.join(root, app))).toBe('');
   });
 
   it('bundles a second copy of the owner twice, and each feature reads its own', async () => {

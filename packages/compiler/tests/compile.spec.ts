@@ -1,9 +1,9 @@
-import { createRuntime } from '@parlajs/core';
 import { icu } from '@parlajs/format-icu';
 import { mf2 } from '@parlajs/format-mf2';
 import type { Model } from 'messageformat';
 import { describe, expect, it } from 'vitest';
 
+import { createRuntime } from '../../core/src/runtime.ts';
 import { compileMessage } from '../src/compile/compile.ts';
 import type { CustomFunctions, MessageInfo } from '../src/compile/info.ts';
 import { ModuleScope } from '../src/compile/scope.ts';
@@ -351,9 +351,19 @@ describe('MF2', () => {
     expect(() => compile('mf2', '{#b}x{/i}')).toThrow('closing markup {/i} has no matching open');
     expect(() => compile('mf2', '{$x :sparkle}')).toThrow(/unknown function :sparkle/);
     expect(() => compile('mf2', '{#b}never closed')).toThrow(/never closed/);
-    expect(() => mf2.parse('{{unclosed')).toThrow('MF2 missing-syntax at 10');
+    // i18next keeps tags and values apart, so a converted catalog may reuse a name.
+    expect(() => compile('icu', '<score>{score}</score>/100')).toThrow(
+      '"score" names both markup and a param: rename one',
+    );
+    expect(() => compile('mf2', '{#b}{$b :number}{/b}')).toThrow(
+      '"b" names both markup and a param',
+    );
+    expect(() => compile('mf2', '{#link href=$url}terms{/link}')).toThrow(
+      'markup {#link} takes no options: pass href as a param',
+    );
+    expect(() => mf2.parse('{{unclosed')).toThrow('MF2 "}}" is missing');
     expect(() => mf2.parse('.input {$x :number}\n.match $x\none {{a}}')).toThrow(
-      'MF2 missing-fallback',
+      'MF2 .match needs a variant',
     );
   });
 

@@ -7,6 +7,8 @@ import type { Reads, Settled } from './reads.ts';
 import { accessorIn, sharedBy, sharedIn } from './shared.ts';
 
 const RETRY_AFTER_MS = 1000;
+// Raised with every change to what generated code calls; `catalogModule` in the compiler writes it.
+const FORMAT = 1;
 
 type Resolved = ReadonlyArray<[name: string, id: number]>;
 type Mutable<Node> = { -readonly [K in keyof Parla<Node>]: Parla<Node>[K] };
@@ -29,9 +31,39 @@ function change<Node>(
   }
 }
 
+const made = new WeakSet<object>();
+
+/**
+ * Warns, once, when `parla` was made by another copy of this package: an adapter calls it with the
+ * instance it is handed. Next.js loads two copies on purpose, each making its own instances.
+ */
+export function checkInstance(parla: object): void {
+  if (!made.has(parla)) {
+    made.add(parla);
+    // oxlint-disable-next-line no-console -- the app works, with two copies to bundle and keep in step
+    console.warn(parlaMessage('this instance comes from another copy of @parlajs/core: dedupe it'));
+  }
+}
+
+function checkFormat(format: number): void {
+  if (format !== FORMAT) {
+    throw new Error(
+      parlaMessage(`catalog.js needs another @parlajs/${format > FORMAT ? 'core' : 'compiler'}`),
+    );
+  }
+}
+
+function knownIn(locales: ReadonlyArray<Locale>, locale: Locale): Locale {
+  if (!locales.includes(locale)) {
+    throw new Error(parlaMessage(`unknown locale "${locale}". Known: ${locales.join(', ')}`));
+  }
+  return locale;
+}
+
 /** Rich text is a `string` unless `wrapRich` says otherwise: every part is then text. */
 export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<Node> {
-  const { locales, sourceLocale } = options.catalog;
+  const { locales, sourceLocale, format } = options.catalog;
+  checkFormat(format);
   const { resolve, loaderOf } = namespaceIds(locales);
   const current: Locale = options.locale ?? sourceLocale;
   const listeners = new Set<() => void>();
@@ -41,12 +73,7 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
   const loaded = new Set<number>();
   let switchToken = 0;
 
-  const known = (locale: Locale): Locale => {
-    if (!locales.includes(locale)) {
-      throw new Error(parlaMessage(`unknown locale "${locale}". Known: ${locales.join(', ')}`));
-    }
-    return locale;
-  };
+  const known = (locale: Locale): Locale => knownIn(locales, locale);
   known(current);
 
   const valueOf = (id: number, locale: string): unknown =>
@@ -178,5 +205,6 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
       };
     },
   };
+  made.add(parla);
   return parla;
 }

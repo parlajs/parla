@@ -12,7 +12,7 @@
     "parla",
     "parser"
   ],
-  "homepage": "https://github.com/parlajs/parla",
+  "homepage": "https://parlajs.github.io/parla/formats/icu/",
   "bugs": {
     "url": "https://github.com/parlajs/parla/issues"
   },
@@ -57,8 +57,5 @@
   "devDependencies": {
     "@types/moo": "0.5.10",
     "vitest": "catalog:default"
-  },
-  "engines": {
-    "node": "^22.18 || ^24 || >=26"
   }
 }

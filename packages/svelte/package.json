@@ -14,7 +14,7 @@
     "type-safe",
     "typescript"
   ],
-  "homepage": "https://github.com/parlajs/parla",
+  "homepage": "https://parlajs.github.io/parla/adapters/svelte/",
   "bugs": {
     "url": "https://github.com/parlajs/parla/issues"
   },
@@ -60,9 +60,6 @@
   },
   "peerDependencies": {
     "@parlajs/core": "workspace:^",
-    "svelte": "^5.36.0"
-  },
-  "engines": {
-    "node": "^22.18 || ^24 || >=26"
+    "svelte": "^5.55.1"
   }
 }
