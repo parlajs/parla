@@ -12,24 +12,7 @@ const FORMAT = 1;
 
 type Resolved = ReadonlyArray<[name: string, id: number]>;
 type Mutable<Node> = { -readonly [K in keyof Parla<Node>]: Parla<Node>[K] };
-type Status = Pick<Parla, 'locale' | 'pending' | 'error'>;
-
-// One notification for whatever changed, as listeners re-render.
-function change<Node>(
-  parla: Mutable<Node>,
-  { next, listeners }: { next: Status; listeners: ReadonlySet<() => void> },
-): void {
-  if (
-    next.locale !== parla.locale ||
-    next.pending !== parla.pending ||
-    next.error !== parla.error
-  ) {
-    Object.assign(parla, next);
-    for (const listener of listeners) {
-      listener();
-    }
-  }
-}
+type Status = Partial<Pick<Parla, 'locale' | 'pending' | 'error'>>;
 
 const made = new WeakSet<object>();
 
@@ -45,39 +28,34 @@ export function checkInstance(parla: object): void {
   }
 }
 
-function checkFormat(format: number): void {
+/** Rich text is a `string` unless `wrapRich` says otherwise: every part is then text. */
+export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<Node> {
+  const { locales, sourceLocale, format } = options.catalog;
   if (format !== FORMAT) {
     throw new Error(
       parlaMessage(`catalog.js needs another @parlajs/${format > FORMAT ? 'core' : 'compiler'}`),
     );
   }
-}
-
-function knownIn(locales: ReadonlyArray<Locale>, locale: Locale): Locale {
-  if (!locales.includes(locale)) {
-    throw new Error(parlaMessage(`unknown locale "${locale}". Known: ${locales.join(', ')}`));
-  }
-  return locale;
-}
-
-/** Rich text is a `string` unless `wrapRich` says otherwise: every part is then text. */
-export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<Node> {
-  const { locales, sourceLocale, format } = options.catalog;
-  checkFormat(format);
   const { resolve, loaderOf } = namespaceIds(locales);
-  const current: Locale = options.locale ?? sourceLocale;
   const listeners = new Set<() => void>();
   const perLocale = sharedBy(options);
   const translations = new Map<string, Promise<object>>();
   const reads = new Map<string, Reads>();
   const loaded = new Set<number>();
-  let switchToken = 0;
+  let lastReport: unknown;
 
-  const known = (locale: Locale): Locale => knownIn(locales, locale);
-  known(current);
+  const known = (locale: Locale): Locale => {
+    if (!locales.includes(locale)) {
+      throw new Error(parlaMessage(`unknown locale "${locale}". Known: ${locales.join(', ')}`));
+    }
+    return locale;
+  };
 
-  const valueOf = (id: number, locale: string): unknown =>
-    perLocale.get(locale)?.values.get(loaderOf(id, locale));
+  // What `t` holds: each namespace's accessor, by name.
+  const valuesOf = (list: Resolved, locale: string): object =>
+    Object.fromEntries(
+      list.map(([name, id]) => [name, perLocale.get(locale)?.values.get(loaderOf(id, locale))]),
+    );
 
   const isLoaded = (id: number, locale: string): boolean =>
     perLocale.get(locale)?.values.has(loaderOf(id, locale)) === true;
@@ -98,7 +76,7 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
   ): Promise<object> => {
     try {
       await Promise.all(list.map(async ([, id]) => accessor(id, locale)));
-      const value = Object.fromEntries(list.map(([name, id]) => [name, valueOf(id, locale)]));
+      const value = valuesOf(list, locale);
       void Object.assign(translations.get(key) as object, { status: 'fulfilled', value });
       for (const [, id] of list) {
         loaded.add(id);
@@ -129,7 +107,7 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
       }
       if (list.every(([, id]) => isLoaded(id, locale))) {
         // Loaded already, e.g. by `switchLocale`: fulfilled from the start, so a switch never suspends.
-        const value = Object.fromEntries(list.map(([name, id]) => [name, valueOf(id, locale)]));
+        const value = valuesOf(list, locale);
         promise = Object.assign(Promise.resolve(value), { status: 'fulfilled', value });
       } else {
         promise = fetchTranslations(list, { locale, key });
@@ -140,8 +118,8 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
   };
 
   // Before the namespaces settle, `load` would download them; after, it builds `t` from what settled.
-  const loadedOf = (list: Resolved, locale: Locale): Settled | undefined =>
-    list.every(([, id]) => loaded.has(id) && isLoaded(id, locale)) ? load(list, locale) : undefined;
+  const settled = (list: Resolved, locale: Locale): boolean =>
+    list.every(([, id]) => loaded.has(id) && isLoaded(id, locale));
 
   // Every namespace loaded so far that `locale` still lacks.
   const missingIn = (locale: Locale): Array<number> =>
@@ -149,7 +127,7 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
 
   // Not a getter: V8 keeps an object that has one, and all it closes over, until a full collection.
   const parla: Mutable<Node> = {
-    locale: current,
+    locale: known(options.locale ?? sourceLocale),
     locales,
     pending: false,
     error: undefined,
@@ -162,41 +140,44 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
       return promise as never;
     },
     loaded(list, locale = parla.locale) {
-      let promise = again(reads.get(locale), list);
-      if (!promise) {
-        promise = loadedOf(resolve(list), known(locale));
-        if (promise) {
-          remember(reads, { list, locale, promise });
-        }
-      }
+      const promise =
+        again(reads.get(locale), list) ??
+        (settled(resolve(list), known(locale)) ? (parla.load(list, locale) as Settled) : undefined);
       return promise?.value as never;
     },
     async switchLocale(locale) {
       known(locale);
-      switchToken += 1;
-      const token = switchToken;
-      // Listeners never run inside the caller's own render.
-      await Promise.resolve();
-      // Only the last switch reports.
-      const report = (next: Status): void => {
-        if (token === switchToken) {
-          change(parla, { next, listeners });
+      // Only the last switch reports, and only a change, as listeners re-render.
+      const report = ({ locale: next = parla.locale, pending = false, error }: Status): void => {
+        if (
+          lastReport === report &&
+          (next !== parla.locale || pending !== parla.pending || error !== parla.error)
+        ) {
+          parla.locale = next;
+          parla.pending = pending;
+          parla.error = error;
+          for (const listener of listeners) {
+            listener();
+          }
         }
       };
+      lastReport = report;
+      // Listeners never run inside the caller's own render.
+      await Promise.resolve();
       let missing = missingIn(locale);
-      report({ locale: parla.locale, pending: missing.length > 0, error: undefined });
       try {
         while (missing.length > 0) {
+          report({ pending: true });
           // oxlint-disable-next-line no-await-in-loop -- a load meanwhile adds to what is missing
           await Promise.all(missing.map(async (id) => accessor(id, locale)));
           // In the same microtask as the switch: a load between the two would be missing after it.
           missing = missingIn(locale);
         }
       } catch (error) {
-        report({ locale: parla.locale, pending: false, error });
+        report({ error });
         throw error;
       }
-      report({ locale, pending: false, error: undefined });
+      report({ locale });
     },
     subscribe(listener) {
       listeners.add(listener);
