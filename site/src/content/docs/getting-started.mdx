@@ -64,8 +64,7 @@ export default defineConfig({ plugins: [parla(), react()] });
 The app:
 
 ```tsx
-import { createParla, matchLocale, ParlaProvider, useParla } from '@parlajs/react';
-import { Suspense } from 'react';
+import { createParla, matchLocale, ParlaLoad, ParlaProvider, useParla } from '@parlajs/react';
 import { createRoot } from 'react-dom/client';
 
 import { catalog } from './parla/catalog.js';
@@ -83,14 +82,14 @@ function Cart() {
 
 createRoot(document.querySelector('#root')!).render(
   <ParlaProvider parla={parla}>
-    <Suspense fallback={null}>
+    <ParlaLoad namespaces={[checkout]} fallback={null}>
       <Cart />
-    </Suspense>
+    </ParlaLoad>
   </ParlaProvider>,
 );
 ```
 
-Add `src/parla/` to `.gitignore`. To render without Suspense, see [React](/adapters/react#loading).
+Add `src/parla/` to `.gitignore`. To load in a route instead, see [React](/adapters/react#route-loaders).
 
 Without Vite, run [`parla build`](/core/cli#without-vite) beside any bundler with `import()`. Elsewhere, use the
 [Solid](/adapters/solid), [Svelte](/adapters/svelte) or [Vue](/adapters/vue) adapter, or

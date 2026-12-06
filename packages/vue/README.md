@@ -7,7 +7,7 @@
 
 See it run in the [showcase](https://parlajs.github.io/parla-showcase/vue/).
 
-Vue bindings for [Parla](https://github.com/parlajs/parla). Re-exports
+Vue bindings for [Parla](https://github.com/parlajs/parla). Re-exports what an app needs from
 [`@parlajs/core`](../core), with rich text as Vue's `VNodeChild`. Requires Vue 3.5.
 
 ```vue
@@ -17,7 +17,7 @@ import { h } from 'vue';
 
 import { checkout } from './parla/namespaces/checkout.js'; // written by `parla build`
 
-const { t } = await useParla([checkout]); // waits in <Suspense>; useParlaLoaded needs none
+const { t } = useParla([checkout]); // loaded by the route's loader or a <ParlaLoad>
 const { locale, switchLocale } = useLocale();
 const terms = () => t.checkout.terms({ link: (c) => h('a', { href: '/terms' }, [c]) });
 </script>

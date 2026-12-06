@@ -1,14 +1,15 @@
 ---
 title: '@parlajs/solid'
 badge: Framework adapter
-description: Solid 2 bindings. Re-exports @parlajs/core with rich text as Solid's `Element`.
+description: Solid 2 bindings, with rich text as Solid's `Element`.
 ---
 
 import PackageManagers from '../../../components/PackageManagers.astro';
 
 <PackageManagers add="@parlajs/solid @parlajs/core" />
 
-Requires Solid 2. Re-exports [`@parlajs/core`](/core/api), with rich text typed as Solid's `Element`.
+Requires Solid 2. Re-exports what an app needs from [`@parlajs/core`](/core/api), with rich text
+typed as Solid's `Element`.
 
 ## Setup
 
@@ -47,13 +48,14 @@ render(
 );
 ```
 
-| Export                    |                                                                  |
-| ------------------------- | ---------------------------------------------------------------- |
-| `createParla(options)`    | Core's, with rich text rendered as Solid elements                |
-| `<ParlaProvider parla>`   | Puts the instance in context, the same for life                  |
-| `useParla(list)`          | `{ t }`, following the locale. Reading `t.ns` waits until loaded |
-| `useLocale()`             | `{ locale, locales, switchLocale }`; the first two are accessors |
-| `Translations<typeof ns>` | The type of `t`, with `Element` rich text                        |
+| Export                            |                                                                                           |
+| --------------------------------- | ----------------------------------------------------------------------------------------- |
+| `createParla(options)`            | Core's, with rich text rendered as Solid elements                                         |
+| `<ParlaProvider parla>`           | Puts the instance in context, the same for life                                           |
+| `useParla(list)`                  | `{ t }`, following the locale. Reading `t.ns` waits until loaded                          |
+| `<ParlaLoad namespaces fallback>` | Loads its namespaces at once, showing `fallback` meanwhile                                |
+| `useLocale()`                     | `{ locale, locales, switchLocale, pending, error }`; all but `switchLocale` are accessors |
+| `Translations<typeof ns>`         | The type of `t`, with `Element` rich text                                                 |
 
 A failed download reaches the nearest `<Errored>`; a failed switch rejects `switchLocale`. The hooks
 throw outside `<ParlaProvider>`.
@@ -69,32 +71,46 @@ function Cart(props: { count: number }) {
 }
 ```
 
-Any component can call `useParla` or take `t` as a prop. A namespace loads once per locale. To load
-before a page renders, `await parla.load([…])` in its route loader.
-
-There is no `useParlaLoaded`: for a placeholder of its own, wrap the component in a `<Loading>`.
+Any component can call `useParla` or take `t` as a prop. A namespace loads once per locale.
 
 `t` follows the locale where it is read: in JSX, a `createMemo` or a function. `const { checkout } = t`
 at the top of a component keeps the first locale; [x18n](/tooling/x18n#checks) warns of it.
 
+## Route loaders
+
+A child that waits after its parent starts downloading late: a waterfall. Load a route's namespaces
+before it renders:
+
+```tsx
+// Solid Router
+{ path: '/cart', preload: () => parla.load([checkout]), component: Cart }
+```
+
+## `<ParlaLoad>`
+
+For a panel or a dialog a route does not cover. It starts every load at once, then renders its
+children, even those that read none; a [switch](#switching-locale) never shows the fallback.
+
+```tsx
+<ParlaLoad namespaces={[checkout, payment]} fallback={<Spinner />}>
+  <Cart />
+</ParlaLoad>
+```
+
 ## Switching locale
 
-`switchLocale` loads first, then [switches](/core/switching-locale): nothing waits again.
+`switchLocale` loads first, then [switches](/core/switching-locale): nothing waits again. `pending()`
+is `true` while it loads; `error()` holds why the last switch failed, until the next starts.
 
 ```tsx
 function Switcher() {
-  const { locale, locales, switchLocale } = useLocale();
-  const [pending, setPending] = createSignal(false);
-  const change = (l: Locale) => {
-    setPending(true);
-    switchLocale(l)
-      .catch(reportError)
-      .finally(() => setPending(false));
-  };
+  const { locale, locales, switchLocale, pending } = useLocale();
   return (
     <For each={locales()}>
       {(l) => (
-        <button disabled={pending() || l === locale()} onClick={() => change(l)}>
+        <button
+          disabled={pending() || l === locale()}
+          onClick={() => switchLocale(l).catch(reportError)}>
           {l}
         </button>
       )}

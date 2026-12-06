@@ -39,10 +39,12 @@ t.checkout.cart.items({ count: 3 }); // "3 articoli"
 | ---------------------- | ------------------------------ | -------------------------------------------------------------------- |
 | `locale`               | `Locale`                       | Current                                                              |
 | `locales`              | `readonly Locale[]`            | The catalog's                                                        |
+| `pending`              | `boolean`                      | Whether a switch is downloading its locale                           |
+| `error`                | `unknown`                      | Why the last switch failed, until the next one starts                |
 | `load(list)`           | `Promise<Loaded<L, Node>>`     | See [Loading](/core/loading)                                         |
 | `loaded(list)`         | `Loaded<L, Node> \| undefined` | `t` if loaded for the current locale; never downloads                |
 | `switchLocale(locale)` | `Promise<void>`                | Loads, then switches; see [Switching locale](/core/switching-locale) |
-| `subscribe(listener)`  | `() => void`, to unsubscribe   | Called after each switch                                             |
+| `subscribe(listener)`  | `() => void`, to unsubscribe   | Called after each change to `locale`, `pending` or `error`           |
 
 `load`'s promise carries `status` and `value` once settled, so React's `use()` reads it without
 suspending.

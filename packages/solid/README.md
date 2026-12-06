@@ -7,7 +7,7 @@
 
 See it run in the [showcase](https://parlajs.github.io/parla-showcase/solid/).
 
-Solid bindings for [Parla](https://github.com/parlajs/parla). Re-exports
+Solid bindings for [Parla](https://github.com/parlajs/parla). Re-exports what an app needs from
 [`@parlajs/core`](../core), with rich text as Solid's `Element`. Requires Solid 2.
 
 ```tsx
