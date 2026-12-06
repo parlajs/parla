@@ -23,7 +23,6 @@ export {
   type SelectorValue,
   type Text,
 } from '@parlajs/core';
-export { setParla } from './context.ts';
 export {
   createParla,
   type Loaded,
@@ -33,6 +32,7 @@ export {
   type WrapRich,
 } from './parla.ts';
 export { ParlaLoad } from './load.ts';
+export { ParlaProvider } from './provider.ts';
 export { Rich } from './rich.ts';
 export { useLocale } from './useLocale.ts';
 export { useParla } from './useParla.ts';

@@ -159,6 +159,6 @@ describe('@parlajs/svelte', () => {
 
   it('explains a missing provider', () => {
     show({ child: Title });
-    expect(text('em')).toMatch(/setParla/);
+    expect(text('em')).toMatch(/ParlaProvider/);
   });
 });

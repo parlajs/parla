@@ -59,11 +59,11 @@ export function App(): Array<Element> {
     peers: ['svelte'],
     node: 'Rich',
     from: '@parlajs/svelte',
-    usage: `import { ParlaLoad, Rich as RichText, setParla, useLocale, useParla } from '@parlajs/svelte';
+    usage: `import { ParlaLoad, ParlaProvider, Rich as RichText, useLocale, useParla } from '@parlajs/svelte';
 export const Load = ParlaLoad;
 import type { Component } from 'svelte';
 export const rich: Component<{ readonly value: Rich }> = RichText;
-export const provide = (): void => setParla(parla);
+export const Provider = ParlaProvider;
 export function App(): Array<Rich> {
   const { locale, locales, switchLocale } = useLocale();
   void switchLocale(locales[0] ?? locale);
