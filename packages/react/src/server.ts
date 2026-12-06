@@ -17,27 +17,20 @@ import type { ReactNode } from 'react';
 
 // Named rather than `export *`, which would clash with this module's own exports.
 export {
-  createRuntime,
   direction,
   matchLocale,
   parseAcceptLanguage,
   type Catalog,
   type FunctionName,
   type FunctionRegistry,
-  type Loader,
   type Locale,
   type LocaleRegistry,
   type MarkupName,
   type MarkupRegistry,
-  type MessageFactory,
   type MessageFunction,
   type MessageFunctionInput,
-  type MessageModule,
-  type MessageRuntime,
-  type RuntimeOptions,
   type Namespace,
   type NamespaceKind,
-  type SelectorValue,
   type Text,
 } from '@parlajs/core';
 
@@ -46,7 +39,7 @@ export type Parla = CoreParla<ReactNode>;
 export type ParlaOptions = CoreParlaOptions<ReactNode>;
 export type Translations<NS extends Namespace> = CoreTranslations<NS, ReactNode>;
 export type Loaded<L extends ReadonlyArray<Namespace>> = CoreLoaded<L, ReactNode>;
-export type WrapRich = CoreWrapRich<ReactNode>;
+type WrapRich = CoreWrapRich<ReactNode>;
 
 /** Children passed as arguments, so React does not ask for keys. */
 const wrapRich: WrapRich = (parts) => createElement(Fragment, null, ...parts);

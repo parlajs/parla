@@ -544,9 +544,9 @@ describe('one namespace, two node types', () => {
       `import { createElement } from 'react';
 import type { ReactNode } from 'react';
 import { createParla as createCore, escapeHtml } from '@parlajs/core';
-import type { Translations } from '@parlajs/core';
+import type { Translations, WrapRich } from '@parlajs/core';
 import { createParla as createReact } from '@parlajs/react';
-import type { Translations as ReactTranslations, WrapRich } from '@parlajs/react';
+import type { Translations as ReactTranslations } from '@parlajs/react';
 import { catalog } from './parla/catalog.js';
 import { app } from './parla/namespaces/app.js';
 import type { AppMessages, AppText } from './parla/namespaces/app.js';
@@ -597,7 +597,7 @@ createReact({ catalog, markup: { strong: () => new Date() } });
 // @ts-expect-error a string instance's wrapRich returns a string
 createCore<string>({ catalog, markup: { strong: (c) => c }, wrapRich: (parts) => parts });
 // @ts-expect-error a React wrapRich returns a ReactNode
-export const wrap: WrapRich = () => new Date();
+export const wrap: WrapRich<ReactNode> = () => new Date();
 `,
     );
     expect(typecheck(dir)).toBe('');

@@ -1,3 +1,4 @@
+import type { Loader } from '@parlajs/core';
 import { render } from '@solidjs/web';
 import type { JSX } from '@solidjs/web';
 import { createMemo, createSignal, Errored, flush, Loading, Show } from 'solid-js';
@@ -5,14 +6,7 @@ import type { Element } from 'solid-js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createParla, ParlaLoad, ParlaProvider, useLocale, useParla } from '../src/index.ts';
-import type {
-  Catalog,
-  Loader,
-  Namespace,
-  NamespaceKind,
-  Parla,
-  Translations,
-} from '../src/index.ts';
+import type { Catalog, Namespace, NamespaceKind, Parla, Translations } from '../src/index.ts';
 
 // What `parla build` would generate for these namespaces.
 interface ShopMessages<Node> {

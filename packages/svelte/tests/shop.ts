@@ -1,4 +1,6 @@
-import type { Loader, Namespace, NamespaceKind } from '../src/index.ts';
+import type { Loader } from '@parlajs/core';
+
+import type { Namespace, NamespaceKind } from '../src/index.ts';
 
 interface ShopMessages<Node> {
   title: () => string;

@@ -1,17 +1,11 @@
+import type { Loader } from '@parlajs/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp, defineComponent, h, nextTick, Suspense } from 'vue';
 import type { App, Component, PropType, VNode } from 'vue';
 import { renderToString } from 'vue/server-renderer';
 
 import { createParla, ParlaLoad, ParlaProvider, useLocale, useParla } from '../src/index.ts';
-import type {
-  Catalog,
-  Loader,
-  Namespace,
-  NamespaceKind,
-  Parla,
-  Translations,
-} from '../src/index.ts';
+import type { Catalog, Namespace, NamespaceKind, Parla, Translations } from '../src/index.ts';
 
 interface ShopMessages<Node> {
   title: () => string;

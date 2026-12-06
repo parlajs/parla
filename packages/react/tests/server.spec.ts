@@ -42,7 +42,7 @@ describe('the react-server condition', () => {
     );
     expect(run.stderr).toBe('');
     expect(JSON.parse(run.stdout)).toStrictEqual({
-      exports: ['createParla', 'createRuntime', 'direction', 'matchLocale', 'parseAcceptLanguage'],
+      exports: ['createParla', 'direction', 'matchLocale', 'parseAcceptLanguage'],
       rich: true,
       bold: 'b',
       plain: 'Plain',

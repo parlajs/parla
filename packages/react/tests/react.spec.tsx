@@ -1,3 +1,4 @@
+import type { Loader } from '@parlajs/core';
 import { act, cleanup, render, renderHook, screen } from '@testing-library/react';
 import { Component, startTransition, StrictMode, Suspense, useLayoutEffect, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -5,14 +6,7 @@ import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createParla, ParlaLoad, ParlaProvider, useLocale, useParla } from '../src/index.ts';
-import type {
-  Catalog,
-  Loader,
-  Namespace,
-  NamespaceKind,
-  Parla,
-  Translations,
-} from '../src/index.ts';
+import type { Catalog, Namespace, NamespaceKind, Parla, Translations } from '../src/index.ts';
 
 // What `parla build` would generate for these namespaces.
 interface ShopMessages<Node> {
