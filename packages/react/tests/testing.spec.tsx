@@ -77,7 +77,7 @@ describe('the testing page', () => {
   });
 
   it('hands a download made to fail to the error boundary', async () => {
-    vi.spyOn(console, 'error').mockReturnValue();
+    const onCaughtError = vi.fn<(error: unknown) => void>();
     vi.spyOn(checkout.load, 'en').mockRejectedValue(new Error('offline'));
     const own = createParla({ catalog });
     await act(async () => {
@@ -89,14 +89,17 @@ describe('the testing page', () => {
             </Suspense>
           </Boundary>
         </ParlaProvider>,
+        { onCaughtError },
       );
       await expect(own.load([checkout])).rejects.toThrow('offline');
     });
     expect(screen.getByRole('alert').textContent).toBe('offline');
+    expect(onCaughtError.mock.calls.map(([error]) => String(error))).toStrictEqual([
+      'Error: offline',
+    ]);
   });
 
-  it('stays on the fallback, warning, when a synchronous render suspends', async () => {
-    const error = vi.spyOn(console, 'error').mockReturnValue();
+  it('shows the fallback of a synchronous render, then the namespace an awaited act loads', async () => {
     const own = createParla({ catalog: { ...catalog } });
     render(
       <ParlaProvider parla={own}>
@@ -105,10 +108,10 @@ describe('the testing page', () => {
         </Suspense>
       </ParlaProvider>,
     );
-    await act(async () => own.load([checkout]));
     expect(screen.getByText('loading')).toBeDefined();
-    expect(String(error.mock.calls[0]?.[0])).toMatch(
-      /^A component suspended inside an `act` scope/,
-    );
+    await act(async () => {
+      await own.load([checkout]);
+    });
+    expect(heading()).toBe('2 items');
   });
 });

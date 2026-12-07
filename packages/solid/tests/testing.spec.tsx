@@ -87,6 +87,7 @@ describe('the testing page', () => {
         <Cart count={2} />
       </ParlaProvider>
     ));
+    expect(warn).toHaveBeenCalledTimes(1);
     expect(String(warn.mock.calls[0]?.[0])).toMatch(/^\[ASYNC_OUTSIDE_LOADING_BOUNDARY\]/);
     await expect(screen.findByRole('heading')).resolves.toHaveProperty('textContent', '2 items');
   });

@@ -10,7 +10,7 @@ Testing Library, load them all once:
 // test/parla.tsx
 import { createParla, ParlaProvider } from '@parlajs/react';
 import type { Namespace } from '@parlajs/react';
-import { Fragment } from 'react';
+import { createElement, Fragment } from 'react';
 import type { JSXElementConstructor, ReactNode } from 'react';
 
 import { catalog } from '../src/parla/catalog.js';
@@ -28,11 +28,7 @@ type Wrapper = JSXElementConstructor<{ children: ReactNode }>;
 /** `<ParlaProvider>`, around a test's own wrapper. */
 export const withParla = (Inner: Wrapper = Fragment): Wrapper =>
   function Wrapped({ children }) {
-    return (
-      <ParlaProvider parla={parla}>
-        <Inner>{children}</Inner>
-      </ParlaProvider>
-    );
+    return <ParlaProvider parla={parla}>{createElement(Inner, null, children)}</ParlaProvider>;
   };
 ```
 
@@ -84,21 +80,16 @@ await own.switchLocale('it');
 Instances of one catalog share what they downloaded, so the instance shows no fallback: give it a
 catalog of its own, `createParla({ catalog: { ...catalog } })`, to see one. To see a failure, make a
 loader fail: `vi.spyOn(checkout.load, 'en').mockRejectedValue(new Error('offline'))`. React logs the
-error a boundary catches: mock `console.error`.
+error a boundary catches unless `render` gets an `onCaughtError`, which the test can then assert.
 
 ## Suspending in `act`
 
-`render` is a synchronous `act`: a component that suspends in it stays on its fallback, and React logs
-
-```txt
-A component suspended inside an `act` scope, but the `act` call was not awaited.
-```
-
-Render it, and resolve its loads, in an awaited one:
+`render` is a synchronous `act`: a component that suspends in it shows its fallback. End its loads
+in an awaited one to see it render:
 
 ```tsx
+render(ui);
 await act(async () => {
-  render(ui);
   await own.load([checkout]);
 });
 ```

@@ -76,6 +76,7 @@ describe('the testing page', () => {
     ).toThrow(
       '[parla] "checkout" is not loaded for "en": load it in the route\'s loader, or in a <ParlaLoad> above this component',
     );
+    expect(warn).toHaveBeenCalledTimes(1);
     expect(warn.mock.calls[0]?.[0]).toMatch(
       /^\[Vue warn\]: Property "t" was accessed during render/,
     );
