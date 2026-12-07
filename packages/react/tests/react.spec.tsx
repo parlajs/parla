@@ -150,6 +150,31 @@ function messagesOf(onCaughtError: Mock<(error: unknown) => void>): Array<string
   return onCaughtError.mock.calls.map(([error]) => (error as Error).message);
 }
 
+// Starts a transition in a layout effect, as routers do.
+function ExtraRoute(): ReactNode {
+  const { t } = useParla([extra]);
+  const [page, setPage] = useState('pending');
+  useLayoutEffect(() => {
+    startTransition(() => {
+      setPage('ready');
+    });
+  }, []);
+  return (
+    <h1>
+      {t.extra.hello()} {page}
+    </h1>
+  );
+}
+
+// Past React's 5 ms slice, so the boundaries around it render in separate tasks.
+function Busy(): ReactNode {
+  const end = performance.now() + 30;
+  while (performance.now() < end) {
+    // waits
+  }
+  return null;
+}
+
 function wrapperFor(parla: Parla): (props: { children: ReactNode }) => ReactNode {
   return function Wrapper({ children }) {
     return <ParlaProvider parla={parla}>{children}</ParlaProvider>;
@@ -318,6 +343,69 @@ describe('@parlajs/react', () => {
     await act(async () => {
       await parla.load([extra]);
     });
+  });
+
+  it('lets a synchronous act finish reading a list a tree suspended on, then left', async () => {
+    const parla = createParla({ catalog: { ...catalog } });
+    const left = await act(async () => {
+      const view = render(<ParlaLoad namespaces={[extra]} fallback="loading" />, {
+        wrapper: wrapperFor(parla),
+      });
+      await Promise.resolve();
+      return view;
+    });
+    left.unmount();
+    await act(async () => {
+      await parla.load([extra]);
+    });
+    render(<ExtraRoute />, { wrapper: wrapperFor(parla) });
+    expect(screen.getByRole('heading').textContent).toBe('Hello ready');
+  });
+
+  it('suspends boundaries on one list without a warning, however long their siblings render', async () => {
+    const parla = createParla({ catalog: { ...catalog } });
+    const slow: Namespace<'extra', ExtraKind, 'en' | 'it'> = {
+      name: 'extra',
+      load: {
+        en: async () => {
+          await new Promise((resolve) => {
+            setTimeout(resolve, 200);
+          });
+          return { default: () => ({ hello: () => 'Hello' }) };
+        },
+        it: extra.load.it,
+      },
+    };
+    function SlowHello(): ReactNode {
+      const { t } = useParla([slow]);
+      return <b>{t.extra.hello()}</b>;
+    }
+    const global = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+    global.IS_REACT_ACT_ENVIRONMENT = false;
+    const container = document.createElement('div');
+    document.body.append(container);
+    const root = createRoot(container);
+    try {
+      root.render(
+        <ParlaProvider parla={parla}>
+          <Suspense fallback="a">
+            <SlowHello />
+          </Suspense>
+          <Suspense fallback="b">
+            <Busy />
+            <Busy />
+            <SlowHello />
+          </Suspense>
+        </ParlaProvider>,
+      );
+      await vi.waitFor(() => {
+        expect(container.querySelectorAll('b')).toHaveLength(2);
+      });
+    } finally {
+      root.unmount();
+      container.remove();
+      global.IS_REACT_ACT_ENVIRONMENT = true;
+    }
   });
 
   it('ParlaLoad shows its fallback until all its namespaces load, and never at a switch', async () => {
