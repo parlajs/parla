@@ -1,11 +1,7 @@
 import type { Namespace } from '@parlajs/core';
-import { use } from 'react';
 
 import { useParlaInstance } from './provider.ts';
 import type { Loaded } from './server.ts';
-
-// React checks only the render that last suspended: the next one of it must call `use` too.
-let suspended: Promise<object> | undefined;
 
 /**
  * Messages for the namespaces, keyed by namespace. Suspends until they load for the current
@@ -16,24 +12,18 @@ export function useParla<const L extends ReadonlyArray<Namespace>>(
 ): { readonly t: Loaded<L> } {
   const parla = useParlaInstance();
   const t = parla.loaded(namespaces);
-  // No `use` once loaded: in a synchronous `act`, it stops React before updates from effects.
-  if (t && !suspended) {
+  if (t) {
     return { t };
   }
-  const promise = parla.load(namespaces);
-  if (!t) {
-    // oxlint-disable-next-line react/globals -- mirrors React's own record of the last suspension
-    suspended = promise;
-  } else if (promise === suspended) {
-    // Not at once: siblings that suspended on it render next.
-    queueMicrotask(() => {
-      if (suspended === promise) {
-        // oxlint-disable-next-line react/globals -- in a microtask, not in render
-        suspended = undefined;
-      }
-    });
-  } else {
-    return { t };
+  // Thrown, not `use`d: after a `use`, React warns unless the next render calls one too.
+  const promise = parla.load(namespaces) as Promise<Loaded<L>> & {
+    status?: string;
+    value?: Loaded<L>;
+    reason?: unknown;
+  };
+  // Settled already, as another instance of the catalog downloaded it.
+  if (promise.status === 'fulfilled' && promise.value) {
+    return { t: promise.value };
   }
-  return { t: use(promise) };
+  throw promise.status === 'rejected' ? promise.reason : promise;
 }
