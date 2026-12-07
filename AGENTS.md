@@ -156,7 +156,9 @@ pnpm site:dev         # docs site; `site:build` builds it
 - **First line: a conventional commit, no scope** (`feat!: …`). Body: what a consumer must do, or
   nothing.
 - **Pre-1.0, breaking is `minor`.** Each package releases on its own version, so an entry names only
-  the packages it changes: a dependent gets a `patch` only once a release leaves its range.
+  the packages it changes, but a breaking one names its dependents as `minor` too (core's the
+  adapters, the compiler's `@parlajs/x18n-plugin`): Changesets gives them only a `patch`, which
+  reaches apps still on the old version.
 - **A tooling-only change may skip one**: ask the owner.
 
 ## TypeScript
