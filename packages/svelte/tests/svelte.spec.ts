@@ -2,7 +2,7 @@ import { flushSync, mount, tick, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createParla } from '../src/index.ts';
-import type { Catalog, Parla } from '../src/index.ts';
+import type { Catalog } from '../src/index.ts';
 
 import Gate from './Gate.svelte';
 import Held from './Held.svelte';
@@ -155,19 +155,18 @@ describe('@parlajs/svelte', () => {
   });
 
   it('unsubscribes when unmounted', async () => {
-    const core = createParla({ catalog });
-    await core.load([shop]);
+    const parla = createParla({ catalog });
+    await parla.load([shop]);
     const left = vi.fn<() => void>();
-    const parla: Parla = {
-      ...core,
-      subscribe: (listener) => {
-        const unsubscribe = core.subscribe(listener);
-        return () => {
-          left();
-          unsubscribe();
-        };
-      },
-    };
+    // A spy, not a copy: core warns of an instance it did not make.
+    const { subscribe } = parla;
+    vi.spyOn(parla, 'subscribe').mockImplementation((listener) => {
+      const unsubscribe = subscribe(listener);
+      return (): void => {
+        left();
+        unsubscribe();
+      };
+    });
     show({ parla, child: Title });
     expect(left).not.toHaveBeenCalled();
     await Promise.all(mounted.splice(0).map(async (app) => unmount(app)));

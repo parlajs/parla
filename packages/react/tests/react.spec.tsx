@@ -284,8 +284,37 @@ describe('@parlajs/react', () => {
     expect(consoleError).not.toHaveBeenCalled();
   });
 
+  it('lets a synchronous act finish while another tree waits for its namespaces', async () => {
+    const parla = createParla({ catalog: { ...catalog } });
+    await parla.load([shop]);
+    function Route(): ReactNode {
+      const { t } = useParla([shop]);
+      const [page, setPage] = useState('pending');
+      useLayoutEffect(() => {
+        startTransition(() => {
+          setPage('ready');
+        });
+      }, []);
+      return (
+        <h1>
+          {t.shop.title()} {page}
+        </h1>
+      );
+    }
+    // Awaited: a synchronous one stops once something suspends.
+    await act(async () => {
+      render(<ParlaLoad namespaces={[extra]} fallback="loading" />, { wrapper: wrapperFor(parla) });
+      await Promise.resolve();
+    });
+    expect(screen.queryByText('loading')).not.toBeNull();
+    render(<Route />, { wrapper: wrapperFor(parla) });
+    expect(screen.getByRole('heading').textContent).toBe('Shop ready');
+    await nextTask();
+  });
+
   it('ParlaLoad shows its fallback until all its namespaces load, and never at a switch', async () => {
     // A catalog of its own: instances of one catalog share what they loaded.
+    const consoleError = vi.spyOn(console, 'error');
     const parla = createParla({ catalog: { ...catalog } });
     const fallback = vi.fn<() => ReactNode>(() => 'loading');
     function Fallback(): ReactNode {
@@ -315,6 +344,7 @@ describe('@parlajs/react', () => {
         expect(screen.getByRole('heading').textContent).toBe('Ciao Negozio');
       });
       expect(fallback).not.toHaveBeenCalled();
+      expect(consoleError).not.toHaveBeenCalled();
     } finally {
       root.unmount();
       container.remove();

@@ -256,19 +256,18 @@ describe('@parlajs/vue', () => {
   });
 
   it('unsubscribes when unmounted', async () => {
-    const core = createParla({ catalog });
-    await core.load([shop]);
+    const parla = createParla({ catalog });
+    await parla.load([shop]);
     const left = vi.fn<() => void>();
-    const parla: Parla = {
-      ...core,
-      subscribe: (listener) => {
-        const unsubscribe = core.subscribe(listener);
-        return () => {
-          left();
-          unsubscribe();
-        };
-      },
-    };
+    // A spy, not a copy: core warns of an instance it did not make.
+    const { subscribe } = parla;
+    vi.spyOn(parla, 'subscribe').mockImplementation((listener) => {
+      const unsubscribe = subscribe(listener);
+      return (): void => {
+        left();
+        unsubscribe();
+      };
+    });
     const app = appOf(parla, Heading, { gate: false });
     app.mount(document.body);
     expect(left).not.toHaveBeenCalled();
@@ -285,17 +284,14 @@ describe('@parlajs/vue', () => {
   });
 
   it('leaves no listener after rendering on a server', async () => {
-    const core = createParla({ catalog });
+    const parla = createParla({ catalog });
     const listeners = new Set<() => void>();
-    const parla: Parla = {
-      ...core,
-      subscribe: (listener) => {
-        listeners.add(listener);
-        return () => {
-          listeners.delete(listener);
-        };
-      },
-    };
+    vi.spyOn(parla, 'subscribe').mockImplementation((listener) => {
+      listeners.add(listener);
+      return (): void => {
+        listeners.delete(listener);
+      };
+    });
     for (let i = 0; i < 3; i += 1) {
       // oxlint-disable-next-line no-await-in-loop -- one request after another
       await renderToString(appOf(parla, Shop));
@@ -305,6 +301,7 @@ describe('@parlajs/vue', () => {
   });
 
   it('shows a locale switched to while a Suspense around the provider waits', async () => {
+    vi.spyOn(console, 'info').mockReturnValue();
     const parla = createParla({ catalog });
     await parla.load([shop]);
     const data = Promise.withResolvers<string>();
