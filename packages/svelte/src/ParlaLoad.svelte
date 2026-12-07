@@ -7,14 +7,16 @@
   const source = useSource();
   // The first list, for life.
   const list = untrack(() => namespaces);
-  const loaded = source.parla.loaded(list, source.locale) !== undefined;
+  // Settled already where another instance of the catalog downloaded them.
+  const loading = source.parla.load(list, source.locale);
+  const loaded = loading.status === 'fulfilled';
   let ready = $state(loaded);
   let failure = $state();
   if (!loaded) {
     // oxlint-disable-next-line unicorn/prefer-top-level-await -- one would need Svelte's `experimental.async`
     void (async () => {
       try {
-        await source.parla.load(list, source.locale);
+        await loading;
         ready = true;
       } catch (error) {
         failure = { error };
