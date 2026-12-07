@@ -1,6 +1,7 @@
 import { unified } from '@astrojs/markdown-remark';
 import react from '@astrojs/react';
 import starlight from '@astrojs/starlight';
+import type { StarlightPlugin } from '@astrojs/starlight/types';
 import { parla } from '@parlajs/compiler/vite';
 import { defineConfig } from 'astro/config';
 import starlightBlog from 'starlight-blog';
@@ -8,6 +9,22 @@ import starlightLinksValidator from 'starlight-links-validator';
 
 import { baseLinks } from './src/baseLinks.ts';
 import { base, description, repo, sidebar, site } from './src/site.ts';
+
+// After starlight-blog, which warns at an override set before it: these render its components.
+const blogOverrides: StarlightPlugin = {
+  name: 'parla-blog-overrides',
+  hooks: {
+    'config:setup': ({ config, updateConfig }) => {
+      updateConfig({
+        components: {
+          ...config.components,
+          MarkdownContent: './src/components/MarkdownContent.astro',
+          ThemeSelect: './src/components/ThemeSelect.astro',
+        },
+      });
+    },
+  },
+};
 
 export default defineConfig({
   site,
@@ -43,17 +60,16 @@ export default defineConfig({
           frames: { shadowColor: 'transparent', editorTabBarBackground: 'var(--sl-color-gray-7)' },
         },
       },
-      components: {
-        MarkdownContent: './src/components/MarkdownContent.astro',
-        PageTitle: './src/components/PageTitle.astro',
-        ThemeSelect: './src/components/ThemeSelect.astro',
-      },
+      components: { PageTitle: './src/components/PageTitle.astro' },
+      // Starlight's looks up a `404` entry, which Astro 7 warns about when it is missing.
+      disable404Route: true,
       customCss: ['./src/styles/theme.css', './src/styles/site.css'],
       plugins: [
         starlightLinksValidator({ components: [['FeatureCard', 'href']] }),
         starlightBlog({
           authors: { marco: { name: 'Marco Pasqualetti', url: 'https://github.com/marcalexiei' } },
         }),
+        blogOverrides,
       ],
       sidebar,
     }),

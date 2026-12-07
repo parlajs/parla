@@ -18,7 +18,12 @@ export default defineConfig({
     },
     'packages/*': {},
     site: {
-      entry: ['parla.config.ts', 'src/content/docs/**/*.mdx'],
+      entry: [
+        'parla.config.ts',
+        'src/content/docs/**/*.mdx',
+        // set by a Starlight plugin's hook, where knip does not look
+        'src/components/{MarkdownContent,ThemeSelect}.astro',
+      ],
     },
     'packages/format-icu': {
       // the types of `@messageformat/parser` import `moo`; `skipLibCheck: false` needs them
