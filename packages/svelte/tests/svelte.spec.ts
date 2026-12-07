@@ -119,7 +119,6 @@ describe('@parlajs/svelte', () => {
   });
 
   it('ParlaLoad hands a failed download to the boundary', async () => {
-    vi.spyOn(console, 'error').mockReturnValue();
     show({ parla: createParla({ catalog }), child: Gate, namespace: broken });
     await vi.waitFor(() => {
       expect(text('em')).toBe('offline');
@@ -127,7 +126,6 @@ describe('@parlajs/svelte', () => {
   });
 
   it('useParla names what nothing loaded, in the boundary', () => {
-    vi.spyOn(console, 'error').mockReturnValue();
     show({ parla: createParla({ catalog: { ...catalog } }), child: Shop });
     expect(text('em')).toBe(
       '[parla] "shop" is not loaded for "en": load it in the route\'s loader, or in a <ParlaLoad> above this component',
@@ -135,7 +133,6 @@ describe('@parlajs/svelte', () => {
   });
 
   it('useParla names every namespace nothing loaded', () => {
-    vi.spyOn(console, 'error').mockReturnValue();
     show({ parla: createParla({ catalog: { ...catalog } }), child: Parent });
     expect(text('em')).toBe(
       '[parla] "shop", "extra" are not loaded for "en": load them in the route\'s loader, or in a <ParlaLoad> above this component',

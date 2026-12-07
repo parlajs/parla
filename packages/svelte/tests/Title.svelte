@@ -1,9 +1,8 @@
 <script>
   import { useLocale, useParla } from '../src/index.ts';
+  import { shop } from './shop.ts';
 
-  let { namespace } = $props();
-  // svelte-ignore state_referenced_locally -- loads the namespace it was mounted with
-  const { t } = useParla([namespace]);
+  const { t } = useParla([shop]);
   const locales = useLocale();
 </script>
 

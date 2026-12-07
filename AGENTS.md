@@ -176,8 +176,9 @@ TypeScript **7.x**, `oxlint-tsgolint` on the same major; strict flags in `tsconf
 - **A test that passes without its code is a bug**: break the code, watch it fail.
 - **Type tests run `tsc` over fixtures with `@ts-expect-error`** (`build.spec.ts`).
 - **Fixtures go under `.tmp/`**, wiped by the spec that writes them.
-- **An adapter spec fails on console output it does not mock** (`scripts/vitest-console.ts`):
-  Vitest hides what a passing test prints, so a framework's dev warning would go unseen.
+- **An adapter spec fails on console output it does not assert** (`scripts/vitest-console.ts`):
+  a warning means something is wrong, so fix its cause; never mute one. Vitest hides what a
+  passing test prints.
 - **Raise a coverage floor after adding tests; lower one only with the owner.**
 - **React specs resolve loads inside `await act(async …)`**; `findBy*` alone leaves a suspended
   tree unretried.

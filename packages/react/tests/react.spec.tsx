@@ -3,6 +3,7 @@ import { Component, startTransition, StrictMode, Suspense, useLayoutEffect, useS
 import type { ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Mock } from 'vitest';
 
 import { createParla, ParlaLoad, ParlaProvider, useLocale, useParla } from '../src/index.ts';
 import type { Catalog, Namespace, NamespaceKind, Parla, Translations } from '../src/index.ts';
@@ -142,6 +143,11 @@ class Boundary extends Component<{ children: ReactNode }, { error?: Error }> {
   override render(): ReactNode {
     return this.state.error ? <span>{this.state.error.message}</span> : this.props.children;
   }
+}
+
+// What the boundaries caught: React logs a caught error unless the root handles it.
+function messagesOf(onCaughtError: Mock<(error: unknown) => void>): Array<string> {
+  return onCaughtError.mock.calls.map(([error]) => (error as Error).message);
 }
 
 function wrapperFor(parla: Parla): (props: { children: ReactNode }) => ReactNode {
@@ -355,8 +361,8 @@ describe('@parlajs/react', () => {
   });
 
   it('ParlaLoad hands a failed download to the error boundary', async () => {
-    vi.spyOn(console, 'error').mockReturnValue();
     const parla = createParla({ catalog });
+    const onCaughtError = vi.fn<(error: unknown) => void>();
     await act(async () => {
       render(
         <ParlaProvider parla={parla}>
@@ -366,15 +372,17 @@ describe('@parlajs/react', () => {
             </ParlaLoad>
           </Boundary>
         </ParlaProvider>,
+        { onCaughtError },
       );
       await expect(parla.load([broken])).rejects.toThrow('offline');
     });
     await expect(screen.findByText('offline')).resolves.toBeDefined();
+    expect(messagesOf(onCaughtError)).toStrictEqual(['offline']);
   });
 
   it('hands a failed download to the error boundary', async () => {
-    vi.spyOn(console, 'error').mockReturnValue();
     const parla = createParla({ catalog });
+    const onCaughtError = vi.fn<(error: unknown) => void>();
     await act(async () => {
       render(
         <ParlaProvider parla={parla}>
@@ -384,14 +392,16 @@ describe('@parlajs/react', () => {
             </Suspense>
           </Boundary>
         </ParlaProvider>,
+        { onCaughtError },
       );
       await expect(parla.load([broken])).rejects.toThrow('offline');
     });
     await expect(screen.findByText('offline')).resolves.toBeDefined();
+    expect(messagesOf(onCaughtError)).toStrictEqual(['offline']);
   });
 
   it('hands a namespace built for other locales to the error boundary', () => {
-    vi.spyOn(console, 'error').mockReturnValue();
+    const onCaughtError = vi.fn<(error: unknown) => void>();
     act(() => {
       render(
         <ParlaProvider parla={createParla({ catalog })}>
@@ -399,9 +409,13 @@ describe('@parlajs/react', () => {
             <English />
           </Boundary>
         </ParlaProvider>,
+        { onCaughtError },
       );
     });
     expect(screen.getByText(/namespace "english" was built for en, not it/)).toBeDefined();
+    expect(messagesOf(onCaughtError)).toStrictEqual([
+      '[parla] namespace "english" was built for en, not it',
+    ]);
   });
 
   it('useLocale reports a pending switch, then why it failed', async () => {
@@ -436,7 +450,6 @@ describe('@parlajs/react', () => {
   });
 
   it('explains a missing provider', () => {
-    vi.spyOn(console, 'error').mockReturnValue();
     expect(() => render(<Offline />)).toThrow(/ParlaProvider/);
   });
 });

@@ -16,7 +16,7 @@ afterEach(() => {
   const lines = printed.splice(0);
   if (lines.length > 0) {
     throw new Error(
-      `Unexpected console output; mock it if the test expects it:\n${lines.join('\n')}`,
+      `Unexpected console output: fix its cause, or assert it where it is expected:\n${lines.join('\n')}`,
     );
   }
 });

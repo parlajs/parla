@@ -307,7 +307,6 @@ describe('@parlajs/solid', () => {
   });
 
   it('hands a failed download to <Errored>, and loads again on reset a second later', async () => {
-    vi.spyOn(console, 'error').mockReturnValue();
     let online = false;
     const en: Loader = async () => (online ? extra.load.en() : offline());
     const flaky: typeof extra = { name: 'extra', load: { en, it: en } };
@@ -349,7 +348,6 @@ describe('@parlajs/solid', () => {
   });
 
   it('hands a namespace built for other locales to <Errored>', () => {
-    vi.spyOn(console, 'error').mockReturnValue();
     mount(createParla({ catalog }), () => <English />);
     expect(text('em')).toMatch(/namespace "english" was built for en, not it/);
   });
@@ -428,7 +426,6 @@ describe('@parlajs/solid', () => {
   });
 
   it('explains a missing provider', () => {
-    vi.spyOn(console, 'error').mockReturnValue();
     roots.push(
       render(
         () => (

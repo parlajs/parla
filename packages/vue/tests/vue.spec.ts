@@ -301,7 +301,7 @@ describe('@parlajs/vue', () => {
   });
 
   it('shows a locale switched to while a Suspense around the provider waits', async () => {
-    vi.spyOn(console, 'info').mockReturnValue();
+    const info = vi.spyOn(console, 'info').mockReturnValue();
     const parla = createParla({ catalog });
     await parla.load([shop]);
     const data = Promise.withResolvers<string>();
@@ -323,6 +323,10 @@ describe('@parlajs/vue', () => {
     await vi.waitFor(() => {
       expect(text('h1')).toBe('Negozio');
     });
+    // Vue's own notice, once per process, for any app that uses Suspense.
+    expect(info.mock.calls).toStrictEqual([
+      ['<Suspense> is an experimental feature and its API will likely change.'],
+    ]);
   });
 
   it('useLocale reports a pending switch, then why it failed', async () => {
@@ -356,9 +360,23 @@ describe('@parlajs/vue', () => {
   });
 
   it('explains a missing provider', () => {
-    vi.spyOn(console, 'warn').mockReturnValue();
-    expect(() => {
-      createApp(Heading).mount(document.createElement('div'));
-    }).toThrow(/ParlaProvider/);
+    const errors: Array<unknown> = [];
+    const app = createApp(
+      // `render`, not setup's: one that fails returns none.
+      defineComponent({
+        setup: () => {
+          useParla([shop]);
+        },
+        render: (): null => null,
+      }),
+    );
+    apps.push(app);
+    // Vue warns of an error nothing handles.
+    app.config.errorHandler = (error): void => {
+      errors.push(error);
+    };
+    app.mount(document.createElement('div'));
+    expect(errors).toHaveLength(1);
+    expect(String(errors[0])).toMatch(/ParlaProvider/);
   });
 });
