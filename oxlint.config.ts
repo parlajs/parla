@@ -101,6 +101,8 @@ export default defineConfig({
         'vitest/max-expects': 'off',
         // The rule counts the `?.` and `??` that `noUncheckedIndexedAccess` forces.
         'vitest/no-conditional-in-test': 'off',
+        // Vue Test Utils' own way to unmount after each test: it registers the hook itself.
+        'vitest/require-hook': ['error', { allowedFunctionCalls: ['enableAutoUnmount'] }],
       },
     },
     {

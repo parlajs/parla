@@ -52,6 +52,7 @@
   },
   "devDependencies": {
     "@parlajs/core": "workspace:^",
+    "@vue/test-utils": "2.6.0",
     "happy-dom": "catalog:default",
     "vitest": "catalog:default",
     "vue": "3.5.46"
