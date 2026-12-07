@@ -1,0 +1,68 @@
+---
+title: 'Testing'
+description: Component tests with every namespace loaded and one ParlaProvider.
+---
+
+`useParla` needs `<ParlaProvider>`, and never waits once its namespaces are loaded. With Vitest (`environment: 'happy-dom'`) and
+`@solidjs/testing-library@next`, as its 1.0 for Solid 2 is not yet `latest`, load them all once:
+
+```tsx
+// test/parla.tsx
+import { createParla, ParlaProvider } from '@parlajs/solid';
+import type { Namespace } from '@parlajs/solid';
+import type { Component, Element } from 'solid-js';
+
+import { catalog } from '../src/parla/catalog.js';
+
+const modules = import.meta.glob<Record<string, Namespace>>('../src/parla/namespaces/*.js', {
+  eager: true,
+});
+
+const parla = createParla({ catalog });
+await parla.load(Object.values(modules).flatMap((mod) => Object.values(mod)));
+
+type Wrapper = Component<{ children: Element }>;
+
+/** `<ParlaProvider>`, around a test's own wrapper. */
+export const withParla =
+  (Inner: Wrapper = (props) => props.children): Wrapper =>
+  (props) => (
+    <ParlaProvider parla={parla}>
+      <Inner>{props.children}</Inner>
+    </ParlaProvider>
+  );
+```
+
+```tsx
+render(() => <Cart count={2} />, { wrapper: withParla() });
+renderHook(() => useParla([checkout]), { wrapper: withParla() });
+```
+
+## An instance of the test's own
+
+A test that switches locale creates its own instance:
+
+```tsx
+const own = createParla({ catalog });
+render(() => (
+  <ParlaProvider parla={own}>
+    <Cart count={2} />
+  </ParlaProvider>
+));
+await own.switchLocale('it');
+```
+
+Instances of one catalog share what they downloaded, so the instance never waits: give it a catalog of
+its own, `createParla({ catalog: { ...catalog } })`, to see `<Loading>`'s fallback, then
+`await screen.findBy…`. To see a failure, make a loader fail:
+`vi.spyOn(checkout.load, 'en').mockRejectedValue(new Error('offline'))`. It reaches `<Errored>`.
+
+## Outside `<Loading>`
+
+A namespace read before it loads, with no `<Loading>` above, defers the whole render, and Solid warns:
+
+```txt
+[ASYNC_OUTSIDE_LOADING_BOUNDARY] An async value was read outside a Loading boundary.
+```
+
+Load it first, or render a `<Loading>` around the component.
