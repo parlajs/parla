@@ -53,6 +53,7 @@
   },
   "devDependencies": {
     "@parlajs/core": "workspace:^",
+    "@solidjs/testing-library": "1.0.0-rc.2",
     "@solidjs/vite-plugin": "3.0.1",
     "@solidjs/web": "2.0.4",
     "happy-dom": "catalog:default",

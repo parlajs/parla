@@ -1,0 +1,72 @@
+---
+title: 'Testing'
+description: Component tests with every namespace loaded and one ParlaProvider.
+---
+
+`useParla` needs `<ParlaProvider>`, and its namespaces loaded. With Vitest and
+`@testing-library/svelte`, whose `svelteTesting()` plugin goes in the Vitest config, load them all once:
+
+```ts
+// test/parla.ts
+import { createParla } from '@parlajs/svelte';
+import type { Namespace } from '@parlajs/svelte';
+
+import { catalog } from '../src/parla/catalog.js';
+
+const modules = import.meta.glob<Record<string, Namespace>>('../src/parla/namespaces/*.js', {
+  eager: true,
+});
+
+export const parla = createParla({ catalog });
+await parla.load(Object.values(modules).flatMap((mod) => Object.values(mod)));
+```
+
+Testing Library renders one component, so one puts the tested one in `<ParlaProvider>`:
+
+```svelte
+<!-- test/WithParla.svelte -->
+<script lang="ts" generics="Props extends Record<string, unknown>">
+  import { ParlaProvider } from '@parlajs/svelte';
+  import type { Parla } from '@parlajs/svelte';
+  import type { Component } from 'svelte';
+
+  import { parla as loaded } from './parla.js';
+
+  let {
+    component: Inner,
+    props,
+    parla = loaded,
+  }: { component: Component<Props>; props: Props; parla?: Parla } = $props();
+</script>
+
+<ParlaProvider {parla}><Inner {...props} /></ParlaProvider>
+```
+
+```ts
+render(WithParla, { props: { component: Cart, props: { count: 2 } } });
+```
+
+## An instance of the test's own
+
+A test that switches locale passes its own instance, loaded first:
+
+```ts
+const own = createParla({ catalog });
+await own.load([checkout]);
+render(WithParla, { props: { parla: own, component: Cart, props: { count: 2 } } });
+await own.switchLocale('it');
+```
+
+Instances of one catalog share what they downloaded, so that `load` is instant, and a `<ParlaLoad>`
+never renders `pending`: give the instance a catalog of its own, `createParla({ catalog: { ...catalog } })`,
+to see it, then `await screen.findBy…`. To see a failure, make a loader fail:
+`vi.spyOn(checkout.load, 'en').mockRejectedValue(new Error('offline'))`. It reaches the nearest
+`<svelte:boundary>`.
+
+## Not loaded
+
+`render` throws for a namespace the instance has not loaded:
+
+```txt
+[parla] "checkout" is not loaded for "en": load it in the route's loader, or in a <ParlaLoad> above this component
+```

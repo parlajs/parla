@@ -70,8 +70,15 @@
 }
 
 /* A mask takes the text's colour, in light and dark. Icons: Simple Icons, CC0. */
-:is(h1, .sidebar-content a)[data-framework]::before,
-.sidebar-content summary:has(~ ul > li > a[href$='/adapters/react/']) .group-label::before {
+h1[data-framework]::before,
+.sidebar-content
+  summary:has(
+    ~ ul > li > a[href$='/adapters/react/'],
+    ~ ul > li > a[href$='/adapters/solid/'],
+    ~ ul > li > a[href$='/adapters/svelte/'],
+    ~ ul > li > a[href$='/adapters/vue/']
+  )
+  .group-label::before {
   content: '';
   display: inline-block;
   flex-shrink: 0;
@@ -83,13 +90,21 @@
   mask: var(--framework-icon) center / contain no-repeat;
 }
 
-.sidebar-content a[data-framework] {
-  justify-content: flex-start;
-}
-
-/* A sidebar group takes no attrs, so React's is found by its own first link */
+/* A sidebar group takes no attrs, so a framework's is found by its own first link */
 .sidebar-content summary:has(~ ul > li > a[href$='/adapters/react/']) .group-label {
   --framework-icon: url('../icons/react.svg');
+}
+
+.sidebar-content summary:has(~ ul > li > a[href$='/adapters/solid/']) .group-label {
+  --framework-icon: url('../icons/solid.svg');
+}
+
+.sidebar-content summary:has(~ ul > li > a[href$='/adapters/svelte/']) .group-label {
+  --framework-icon: url('../icons/svelte.svg');
+}
+
+.sidebar-content summary:has(~ ul > li > a[href$='/adapters/vue/']) .group-label {
+  --framework-icon: url('../icons/vue.svg');
 }
 
 [data-framework='react'] {

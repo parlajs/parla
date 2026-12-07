@@ -20,7 +20,7 @@ const modules = import.meta.glob<Record<string, Namespace>>('../src/parla/namesp
   eager: true,
 });
 
-export const parla = createParla({ catalog, functions, markup });
+const parla = createParla({ catalog, functions, markup });
 await parla.load(Object.values(modules).flatMap((mod) => Object.values(mod)));
 
 type Wrapper = JSXElementConstructor<{ children: ReactNode }>;
@@ -37,7 +37,7 @@ export const withParla = (Inner: Wrapper = Fragment): Wrapper =>
 ```
 
 ```tsx
-render(<Cart />, { wrapper: withParla() });
+render(<Cart count={2} />, { wrapper: withParla() });
 ```
 
 ## Every `render` at once
@@ -46,21 +46,59 @@ For specs that call `render` themselves, wrap it in a `setupFiles` entry:
 
 ```ts
 // test/setup.ts
-import type * as Rtl from '@testing-library/react';
+import type { RenderHookOptions, RenderOptions } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { vi } from 'vitest';
 
-vi.mock('@testing-library/react', async (importOriginal) => {
-  const rtl = await importOriginal<typeof Rtl>();
+vi.mock(import('@testing-library/react'), async (importOriginal) => {
+  const rtl = await importOriginal();
   const { withParla } = await import('./parla.js');
   return {
     ...rtl,
-    render: (ui: ReactNode, options: Rtl.RenderOptions = {}) =>
-      rtl.render(ui, { ...options, wrapper: withParla(options.wrapper) }),
-    renderHook: (hook: () => unknown, options: Rtl.RenderHookOptions<unknown> = {}) =>
-      rtl.renderHook(hook, { ...options, wrapper: withParla(options.wrapper) }),
+    // Casts: a function that wraps them cannot repeat their overloads.
+    render: ((ui: ReactNode, options?: RenderOptions) =>
+      rtl.render(ui, { ...options, wrapper: withParla(options?.wrapper) })) as typeof rtl.render,
+    renderHook: ((hook: () => unknown, options?: RenderHookOptions<unknown>) =>
+      rtl.renderHook(hook, {
+        ...options,
+        wrapper: withParla(options?.wrapper),
+      })) as typeof rtl.renderHook,
   };
 });
 ```
 
-A test that switches locale creates its own instance and renders its own `<ParlaProvider>`.
+## An instance of the test's own
+
+A test that switches locale creates its own instance:
+
+```tsx
+const own = createParla({ catalog });
+render(
+  <ParlaProvider parla={own}>
+    <Cart count={2} />
+  </ParlaProvider>,
+);
+await own.switchLocale('it');
+```
+
+Instances of one catalog share what they downloaded, so the instance shows no fallback: give it a
+catalog of its own, `createParla({ catalog: { ...catalog } })`, to see one. To see a failure, make a
+loader fail: `vi.spyOn(checkout.load, 'en').mockRejectedValue(new Error('offline'))`. React logs the
+error a boundary catches: mock `console.error`.
+
+## Suspending in `act`
+
+`render` is a synchronous `act`: a component that suspends in it stays on its fallback, and React logs
+
+```txt
+A component suspended inside an `act` scope, but the `act` call was not awaited.
+```
+
+Render it, and resolve its loads, in an awaited one:
+
+```tsx
+await act(async () => {
+  render(ui);
+  await own.load([checkout]);
+});
+```

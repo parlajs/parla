@@ -1,0 +1,77 @@
+---
+title: 'Testing'
+description: Component tests with every namespace loaded and one ParlaProvider.
+---
+
+`useParla` needs `<ParlaProvider>`, and its namespaces loaded. With Vitest and Vue Test Utils, load
+them all once:
+
+```ts
+// test/parla.ts
+import { createParla, ParlaProvider } from '@parlajs/vue';
+import type { Namespace, Parla } from '@parlajs/vue';
+import { mount } from '@vue/test-utils';
+import type { GlobalMountOptions } from '@vue/test-utils';
+import { h } from 'vue';
+import type { Component } from 'vue';
+
+import { catalog } from '../src/parla/catalog.js';
+
+const modules = import.meta.glob<Record<string, Namespace>>('../src/parla/namespaces/*.js', {
+  eager: true,
+});
+
+const parla = createParla({ catalog });
+await parla.load(Object.values(modules).flatMap((mod) => Object.values(mod)));
+
+interface Options {
+  readonly props?: Record<string, unknown>;
+  readonly global?: GlobalMountOptions;
+  /** A test's own instance. */
+  readonly parla?: Parla;
+}
+
+/** Mounts `component` in a `<ParlaProvider>`. */
+export const mountWithParla = (component: Component, options: Options = {}) =>
+  mount(ParlaProvider, {
+    props: { parla: options.parla ?? parla },
+    slots: { default: () => h(component, options.props) },
+    global: options.global ?? {},
+  });
+```
+
+```ts
+const wrapper = mountWithParla(Cart, { props: { count: 2 } });
+```
+
+## An instance of the test's own
+
+A test that switches locale passes its own instance, loaded first:
+
+```ts
+const own = createParla({ catalog });
+await own.load([checkout]);
+const wrapper = mountWithParla(Cart, { parla: own, props: { count: 2 } });
+await own.switchLocale('it');
+```
+
+Instances of one catalog share what they downloaded, so that `load` is instant, and a `<ParlaLoad>`
+never shows its fallback: give the instance a catalog of its own,
+`createParla({ catalog: { ...catalog } })`, to see it. To see a failure, make a loader fail:
+`vi.spyOn(checkout.load, 'en').mockRejectedValue(new Error('offline'))`. It reaches the
+`errorHandler` in `global: { config: { errorHandler } }`.
+
+## Warnings
+
+`mount` throws for a namespace the instance has not loaded, after Vue warns
+`Property "t" was accessed during render but is not defined on instance`:
+
+```txt
+[parla] "checkout" is not loaded for "en": load it in the route's loader, or in a <ParlaLoad> above this component
+```
+
+A component with an async `setup` needs a `<Suspense>`, which logs through `console.info`:
+
+```txt
+<Suspense> is an experimental feature and its API will likely change.
+```
