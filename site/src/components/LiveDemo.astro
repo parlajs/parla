@@ -6,7 +6,7 @@ import { showcase } from '../site.ts';
 // oxlint-disable-next-line no-undef -- Astro's own global
 const { entry } = Astro.locals.starlightRoute;
 // Not on subpages, such as React's testing
-const framework = /^adapters\/(?<name>react|solid|svelte|vue)$/.exec(entry.id)?.groups?.['name'];
+const framework = /^adapters\/(?<name>react|solid|svelte|vue)\/overview$/.exec(entry.id)?.groups?.['name'];
 ---
 
 {

@@ -12,7 +12,7 @@ await parla.switchLocale('it');
 
 `switchLocale(next)` loads every loaded namespace for `next`, then switches and notifies listeners. The
 old text stays until then: no flash. Meanwhile `parla.pending` is `true`; a failed switch leaves its
-reason in `parla.error`. Live, through the [React adapter](/adapters/react#switching-locale):
+reason in `parla.error`. Live, through the [React adapter](/adapters/react/overview#switching-locale):
 
 <HomeDemo client:visible />
 

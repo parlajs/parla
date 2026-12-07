@@ -12,6 +12,17 @@ import { base, description, repo, sidebar, site } from './src/site.ts';
 export default defineConfig({
   site,
   base,
+  // Old pages' links: each framework's pages sit in its own folder.
+  redirects: {
+    ...Object.fromEntries(
+      ['react', 'solid', 'svelte', 'vue'].map((name) => [
+        `/adapters/${name}`,
+        `${base}/adapters/${name}/overview/`,
+      ]),
+    ),
+    '/adapters/react-testing': `${base}/adapters/react/testing/`,
+    '/adapters/nextjs': `${base}/adapters/react/nextjs/`,
+  },
   markdown: { processor: unified({ rehypePlugins: [[baseLinks, { base }]] }) },
   integrations: [
     react(),

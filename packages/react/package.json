@@ -14,7 +14,7 @@
     "type-safe",
     "typescript"
   ],
-  "homepage": "https://parlajs.github.io/parla/adapters/react/",
+  "homepage": "https://parlajs.github.io/parla/adapters/react/overview/",
   "bugs": {
     "url": "https://github.com/parlajs/parla/issues"
   },

@@ -28,7 +28,7 @@ function Cart() {
 
 Wrap the app in `<ParlaProvider parla={createParla({ catalog })}>` and a `<Loading>`.
 
-Docs: [`@parlajs/solid`](https://parlajs.github.io/parla/adapters/solid/).
+Docs: [`@parlajs/solid`](https://parlajs.github.io/parla/adapters/solid/overview/).
 
 ## License
 

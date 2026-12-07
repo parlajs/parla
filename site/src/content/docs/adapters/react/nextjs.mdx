@@ -3,7 +3,7 @@ title: 'Next.js'
 description: The App Router, with the request's locale on the server and in the browser.
 ---
 
-import PackageManagers from '../../../components/PackageManagers.astro';
+import PackageManagers from '../../../../components/PackageManagers.astro';
 
 <PackageManagers
   add="@parlajs/react @parlajs/core"
@@ -87,7 +87,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
 }
 ```
 
-Client components then call [`useParla` and `useLocale`](/adapters/react) as anywhere.
+Client components then call [`useParla` and `useLocale`](/adapters/react/overview) as anywhere.
 
 ## Server Components
 

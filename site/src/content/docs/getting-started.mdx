@@ -102,18 +102,18 @@ that type-checks first runs `parla build`:
 { "scripts": { "build": "parla build && tsc -b && vite build" } }
 ```
 
-To load in a route instead, see [React](/adapters/react#route-loaders).
+To load in a route instead, see [React](/adapters/react/overview#route-loaders).
 
 Without Vite, run [`parla build`](/core/cli#without-vite) beside any bundler with `import()`. Elsewhere, use the
-[Solid](/adapters/solid), [Svelte](/adapters/svelte) or [Vue](/adapters/vue) adapter, or
+[Solid](/adapters/solid/overview), [Svelte](/adapters/svelte/overview) or [Vue](/adapters/vue/overview) adapter, or
 [`@parlajs/core`](/core/loading).
 
 ## Layers
 
-| Layer                          | Package                                                                                                               | Does                                    |
-| ------------------------------ | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
-| [Format adapter](/formats/icu) | `@parlajs/format-icu`, `@parlajs/format-mf2`                                                                          | Parses a syntax into the MF2 data model |
-| [Compiler](/core/cli)          | `@parlajs/compiler`                                                                                                   | Builds catalogs into typed namespaces   |
-| [Core](/core/api)              | `@parlajs/core`                                                                                                       | Runtime: locale state, loading, `Intl`  |
-| Framework adapter              | [`@parlajs/react`](/adapters/react), [`solid`](/adapters/solid), [`svelte`](/adapters/svelte), [`vue`](/adapters/vue) | `useParla`, `useLocale`                 |
-| [Tooling](/tooling/x18n)       | `@parlajs/x18n-plugin`                                                                                                | Optional: catalogs and usages for x18n  |
+| Layer                          | Package                                                                                                                                                   | Does                                    |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| [Format adapter](/formats/icu) | `@parlajs/format-icu`, `@parlajs/format-mf2`                                                                                                              | Parses a syntax into the MF2 data model |
+| [Compiler](/core/cli)          | `@parlajs/compiler`                                                                                                                                       | Builds catalogs into typed namespaces   |
+| [Core](/core/api)              | `@parlajs/core`                                                                                                                                           | Runtime: locale state, loading, `Intl`  |
+| Framework adapter              | [`@parlajs/react`](/adapters/react/overview), [`solid`](/adapters/solid/overview), [`svelte`](/adapters/svelte/overview), [`vue`](/adapters/vue/overview) | `useParla`, `useLocale`                 |
+| [Tooling](/tooling/x18n)       | `@parlajs/x18n-plugin`                                                                                                                                    | Optional: catalogs and usages for x18n  |
