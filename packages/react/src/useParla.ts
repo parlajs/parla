@@ -4,17 +4,8 @@ import { use } from 'react';
 import { useParlaInstance } from './provider.ts';
 import type { Loaded } from './server.ts';
 
-// React warns unless the render after a suspension calls `use` again.
-const suspended = new Set<Promise<unknown>>();
-
-// A failed load renders no `t` to delete it.
-async function forgetIfRejected(promise: Promise<unknown>): Promise<void> {
-  try {
-    await promise;
-  } catch {
-    suspended.delete(promise);
-  }
-}
+// React checks only the render that last suspended: the next one of it must call `use` too.
+let suspended: Promise<object> | undefined;
 
 /**
  * Messages for the namespaces, keyed by namespace. Suspends until they load for the current
@@ -26,19 +17,20 @@ export function useParla<const L extends ReadonlyArray<Namespace>>(
   const parla = useParlaInstance();
   const t = parla.loaded(namespaces);
   // No `use` once loaded: in a synchronous `act`, it stops React before updates from effects.
-  if (t !== undefined && suspended.size === 0) {
+  if (t && !suspended) {
     return { t };
   }
   const promise = parla.load(namespaces);
-  if (t === undefined) {
-    if (!suspended.has(promise)) {
-      suspended.add(promise);
-      void forgetIfRejected(promise);
-    }
-  } else if (suspended.has(promise)) {
+  if (!t) {
+    // oxlint-disable-next-line react/globals -- mirrors React's own record of the last suspension
+    suspended = promise;
+  } else if (promise === suspended) {
     // Not at once: siblings that suspended on it render next.
     queueMicrotask(() => {
-      suspended.delete(promise);
+      if (suspended === promise) {
+        // oxlint-disable-next-line react/globals -- in a microtask, not in render
+        suspended = undefined;
+      }
     });
   } else {
     return { t };

@@ -309,7 +309,9 @@ describe('@parlajs/react', () => {
     expect(screen.queryByText('loading')).not.toBeNull();
     render(<Route />, { wrapper: wrapperFor(parla) });
     expect(screen.getByRole('heading').textContent).toBe('Shop ready');
-    await nextTask();
+    await act(async () => {
+      await parla.load([extra]);
+    });
   });
 
   it('ParlaLoad shows its fallback until all its namespaces load, and never at a switch', async () => {

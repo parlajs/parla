@@ -5,6 +5,7 @@ export default defineProject({
   plugins: [svelte({ configFile: false, compilerOptions: { experimental: { async: true } } })],
   test: {
     environment: 'happy-dom',
+    setupFiles: ['../../scripts/vitest-console.ts'],
     include: ['./tests/*.spec.ts'],
   },
   // Keep the condition in sync with `tsconfig.base.json#customConditions`.
