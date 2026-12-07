@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Ask a question
+    url: https://github.com/parlajs/parla/discussions/new?category=q-a
+    about: How to use Parla, in Discussions.
+  - name: Suggest an idea
+    url: https://github.com/parlajs/parla/discussions/new?category=ideas
+    about: Propose a feature in Discussions.
