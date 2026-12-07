@@ -2,7 +2,7 @@ import type { Namespace } from '@parlajs/core';
 import { defineComponent, onBeforeMount, onServerPrefetch, shallowRef } from 'vue';
 import type { PropType, VNodeChild } from 'vue';
 
-import { useInstance } from './provider.ts';
+import { useInstance } from './install.ts';
 
 /**
  * Loads the namespaces, all at once, showing the `fallback` slot meanwhile; a server waits for them,
@@ -15,11 +15,13 @@ export const ParlaLoad = defineComponent({
   },
   setup(props, { slots }) {
     const parla = useInstance();
-    const ready = shallowRef(parla.value.loaded(props.namespaces) !== undefined);
+    // Settled already where another instance of the catalog downloaded them.
+    const loading = parla.value.load(props.namespaces) as Promise<unknown> & { status?: string };
+    const ready = shallowRef(loading.status === 'fulfilled');
     if (!ready.value) {
-      // A rejection reaches `onErrorCaptured` and `errorHandler`, or fails the server render.
+      // A rejection reaches `onErrorCaptured` and `errorHandler`; a server then renders the fallback.
       const load = async (): Promise<void> => {
-        await parla.value.load(props.namespaces);
+        await loading;
         ready.value = true;
       };
       onServerPrefetch(load);

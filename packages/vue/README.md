@@ -28,7 +28,7 @@ const terms = () => t.checkout.terms({ link: (c) => h('a', { href: '/terms' }, [
 </template>
 ```
 
-Wrap the app in `<ParlaProvider :parla>`, with `createParla({ catalog })`.
+Install the instance as a plugin: `createApp(App).use(createParla({ catalog }))`.
 
 Docs: [`@parlajs/vue`](https://parlajs.github.io/parla/adapters/vue/overview/).
 

@@ -1,19 +1,15 @@
 ---
 title: 'Testing'
-description: Component tests with every namespace loaded and one ParlaProvider.
+description: Component tests with every namespace loaded, through Vue Test Utils' plugins.
 ---
 
-`useParla` needs `<ParlaProvider>`, and its namespaces loaded. With Vitest (`environment: 'happy-dom'`) and Vue Test Utils, load
-them all once:
+`useParla` needs the plugin, and its namespaces loaded. With Vitest (`environment: 'happy-dom'`) and
+Vue Test Utils, load them all once:
 
 ```ts
 // test/parla.ts
-import { createParla, ParlaProvider } from '@parlajs/vue';
-import type { Namespace, Parla } from '@parlajs/vue';
-import { mount } from '@vue/test-utils';
-import type { GlobalMountOptions } from '@vue/test-utils';
-import { h } from 'vue';
-import type { Component } from 'vue';
+import { createParla } from '@parlajs/vue';
+import type { Namespace } from '@parlajs/vue';
 
 import { catalog } from '../src/parla/catalog.js';
 
@@ -21,37 +17,24 @@ const modules = import.meta.glob<Record<string, Namespace>>('../src/parla/namesp
   eager: true,
 });
 
-const parla = createParla({ catalog });
+export const parla = createParla({ catalog });
 await parla.load(Object.values(modules).flatMap((mod) => Object.values(mod)));
-
-interface Options {
-  readonly props?: Record<string, unknown>;
-  readonly global?: GlobalMountOptions;
-  /** A test's own instance. */
-  readonly parla?: Parla;
-}
-
-/** Mounts `component` in a `<ParlaProvider>`, and returns its own wrapper. */
-export const mountWithParla = (component: Component, options: Options = {}) =>
-  mount(ParlaProvider, {
-    props: { parla: options.parla ?? parla },
-    slots: { default: () => h(component, options.props) },
-    global: options.global ?? {},
-  }).findComponent(component);
 ```
 
+Then install it as any plugin:
+
 ```ts
-const wrapper = mountWithParla(Cart, { props: { count: 2 } });
+const wrapper = mount(Cart, { props: { count: 2 }, global: { plugins: [parla] } });
 ```
 
 ## An instance of the test's own
 
-A test that switches locale passes its own instance, loaded first:
+A test that switches locale installs its own instance, loaded first:
 
 ```ts
 const own = createParla({ catalog });
 await own.load([checkout]);
-const wrapper = mountWithParla(Cart, { parla: own, props: { count: 2 } });
+const wrapper = mount(Cart, { props: { count: 2 }, global: { plugins: [own] } });
 await own.switchLocale('it');
 ```
 

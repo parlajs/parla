@@ -46,8 +46,10 @@ Comparisons with other libraries live in `parla-benchmark`, keeping their depend
   the list as a tuple, without its union elements; a child takes `Translations<typeof ns>` and a wider
   `t` satisfies it. No `ready` flags, no unchecked getters.
 - **Core's API works in every framework**: a change to it passes the specs of all four adapters.
-- **Every adapter exports one shape**: `createParla`, `ParlaProvider`, `ParlaLoad`, `useParla`,
-  `useLocale`, and of core only what apps and generated catalogs import.
+- **Each adapter follows its framework's guides**, though the adapters then differ: Vue's instance is a
+  plugin, `app.use(parla)`, as Pinia's is; the others take a `ParlaProvider`, Svelte's too, as a
+  `setContext` from SvelteKit's `data` warns (`state_referenced_locally`). Each exports `createParla`,
+  `ParlaLoad`, `useParla`, `useLocale`, and of core only what apps and generated catalogs import.
 - **A route's loader or `<ParlaLoad>` loads; `useParla` reads**: Vue's and Svelte's throws, naming what
   to load, as waiting needs `<Suspense>` or `experimental.async`; React's suspends and Solid's waits.
 - **React's `useParla` throws its promise, never `use`s it**: after a `use` suspends, React warns unless

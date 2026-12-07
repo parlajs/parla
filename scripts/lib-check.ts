@@ -75,9 +75,10 @@ export function App(): Array<Rich> {
     peers: ['vue'],
     node: 'VNodeChild',
     from: 'vue',
-    usage: `import { ParlaLoad, ParlaProvider, useLocale, useParla } from '@parlajs/vue';
+    usage: `import { ParlaLoad, useLocale, useParla } from '@parlajs/vue';
+import { createApp } from 'vue';
 export const Load = ParlaLoad;
-export const Provider = ParlaProvider;
+export const vueApp = createApp({}).use(parla);
 export function App(): Array<VNodeChild> {
   const { locale, locales, switchLocale } = useLocale();
   void switchLocale(locales.value[0] ?? locale.value);
