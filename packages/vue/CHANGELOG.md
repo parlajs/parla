@@ -1,5 +1,21 @@
 # @parlajs/vue
 
+## 0.3.0
+
+### Minor Changes
+
+- [#234](https://github.com/parlajs/parla/pull/234) [`04e7d62`](https://github.com/parlajs/parla/commit/04e7d622c3bd983ddbe3e4290621b2e912009526) - feat!: the Vue instance is a plugin, as Vue's guides have it
+
+  Replace `<ParlaProvider :parla>` with `app.use(parla)`; in tests, `mount(…, { global: { plugins: [parla] } })`.
+
+### Patch Changes
+
+- [#227](https://github.com/parlajs/parla/pull/227) [`26c66c2`](https://github.com/parlajs/parla/commit/26c66c254e209bbdb9e287dada65f7412f323259) - docs: each adapter's pages live under `adapters/<framework>/`
+
+- [#234](https://github.com/parlajs/parla/pull/234) [`04e7d62`](https://github.com/parlajs/parla/commit/04e7d622c3bd983ddbe3e4290621b2e912009526) - fix: ParlaLoad shows no fallback for namespaces another instance of the catalog downloaded
+- Updated dependencies [[`26c66c2`](https://github.com/parlajs/parla/commit/26c66c254e209bbdb9e287dada65f7412f323259), [`79cbbce`](https://github.com/parlajs/parla/commit/79cbbce0af1e3c83677df097b3134eca840453e1), [`9fdc0d6`](https://github.com/parlajs/parla/commit/9fdc0d62547824442e3ea5ac5bcb9d8c6ccf42cc), [`d9eafe6`](https://github.com/parlajs/parla/commit/d9eafe635409581fc38a9a2ca3cbbbf5680df145), [`f3af371`](https://github.com/parlajs/parla/commit/f3af371ae69a3ec9a2563daf08bde41587dbc41d), [`04e7d62`](https://github.com/parlajs/parla/commit/04e7d622c3bd983ddbe3e4290621b2e912009526), [`c1c5c14`](https://github.com/parlajs/parla/commit/c1c5c142eeee5595bebeffc6ba82eba710a1d3a1)]:
+  - @parlajs/core@0.2.1
+
 ## 0.2.0
 
 ### Minor Changes
