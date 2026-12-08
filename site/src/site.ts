@@ -75,7 +75,10 @@ export const sidebar = [
       },
       {
         label: 'Svelte',
-        items: [{ label: 'Overview', slug: 'adapters/svelte/overview' }],
+        items: [
+          { label: 'Overview', slug: 'adapters/svelte/overview' },
+          { label: 'Testing', slug: 'adapters/svelte/testing' },
+        ],
       },
       {
         label: 'Vue',
