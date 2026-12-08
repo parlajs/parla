@@ -1,7 +1,7 @@
 <script lang="ts">
   import { ParlaLoad } from '../../src/index.ts';
   import Cart from './Cart.svelte';
-  import { checkout } from './namespaces.ts';
+  import { checkout } from '../app/src/parla/namespaces/checkout.js';
 </script>
 
 <svelte:boundary>

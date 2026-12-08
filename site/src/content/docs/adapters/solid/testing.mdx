@@ -6,50 +6,20 @@ description: Component tests with every namespace loaded and one ParlaProvider.
 `useParla` needs `<ParlaProvider>`, and never waits once its namespaces are loaded. With Vitest (`environment: 'happy-dom'`) and
 `@solidjs/testing-library@next`, as its 1.0 for Solid 2 is not yet `latest`, load them all once:
 
-```tsx
-// test/parla.tsx
-import { createParla, ParlaProvider } from '@parlajs/solid';
-import type { Namespace } from '@parlajs/solid';
-import type { Component, Element } from 'solid-js';
+```tsx title="test/parla.tsx" reference="packages/solid/tests/app/test/parla.tsx"
 
-import { catalog } from '../src/parla/catalog.js';
-
-const modules = import.meta.glob<Record<string, Namespace>>('../src/parla/namespaces/*.js', {
-  eager: true,
-});
-
-const parla = createParla({ catalog });
-await parla.load(Object.values(modules).flatMap((mod) => Object.values(mod)));
-
-type Wrapper = Component<{ children: Element }>;
-
-/** `<ParlaProvider>`, around a test's own wrapper. */
-export const withParla =
-  (Inner: Wrapper = (props) => props.children): Wrapper =>
-  (props) => (
-    <ParlaProvider parla={parla}>
-      <Inner>{props.children}</Inner>
-    </ParlaProvider>
-  );
 ```
 
-```tsx
-render(() => <Cart count={2} />, { wrapper: withParla() });
-renderHook(() => useParla([checkout]), { wrapper: withParla() });
+```tsx reference="packages/solid/tests/testing.spec.tsx#wrapper"
+
 ```
 
 ## An instance of the test's own
 
 A test that switches locale creates its own instance:
 
-```tsx
-const own = createParla({ catalog });
-render(() => (
-  <ParlaProvider parla={own}>
-    <Cart count={2} />
-  </ParlaProvider>
-));
-await own.switchLocale('it');
+```tsx reference="packages/solid/tests/testing.spec.tsx#own"
+
 ```
 
 Instances of one catalog share what they downloaded, so the instance never waits: give it a catalog of

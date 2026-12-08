@@ -1,0 +1,11 @@
+import { createParla } from '@parlajs/vue';
+import type { Namespace } from '@parlajs/vue';
+
+import { catalog } from '../src/parla/catalog.js';
+
+const modules = import.meta.glob<Record<string, Namespace>>('../src/parla/namespaces/*.js', {
+  eager: true,
+});
+
+export const parla = createParla({ catalog });
+await parla.load(Object.values(modules).flatMap((mod) => Object.values(mod)));

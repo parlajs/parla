@@ -1,12 +1,15 @@
-// The testing page's `test/parla.tsx`, with its namespace listed rather than globbed.
+import { createParla, ParlaProvider } from '@parlajs/solid';
+import type { Namespace } from '@parlajs/solid';
 import type { Component, Element } from 'solid-js';
 
-import { createParla, ParlaProvider } from '../../src/index.ts';
+import { catalog } from '../src/parla/catalog.js';
 
-import { catalog, checkout } from './namespaces.ts';
+const modules = import.meta.glob<Record<string, Namespace>>('../src/parla/namespaces/*.js', {
+  eager: true,
+});
 
 const parla = createParla({ catalog });
-await parla.load([checkout]);
+await parla.load(Object.values(modules).flatMap((mod) => Object.values(mod)));
 
 type Wrapper = Component<{ children: Element }>;
 

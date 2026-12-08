@@ -6,75 +6,33 @@ description: Component tests with every namespace loaded and one ParlaProvider.
 The hooks need `<ParlaProvider>`, and never suspend once their namespaces are loaded. With Vitest (`environment: 'happy-dom'`) and
 Testing Library, load them all once:
 
-```tsx
-// test/parla.tsx
-import { createParla, ParlaProvider } from '@parlajs/react';
-import type { Namespace } from '@parlajs/react';
-import { createElement, Fragment } from 'react';
-import type { JSXElementConstructor, ReactNode } from 'react';
+```tsx title="test/parla.tsx" reference="packages/react/tests/app/test/parla.tsx"
 
-import { catalog } from '../src/parla/catalog.js';
-import { functions, markup } from '../src/parlaOptions.js'; // the app's own, if the config declares any
-
-const modules = import.meta.glob<Record<string, Namespace>>('../src/parla/namespaces/*.js', {
-  eager: true,
-});
-
-const parla = createParla({ catalog, functions, markup });
-await parla.load(Object.values(modules).flatMap((mod) => Object.values(mod)));
-
-type Wrapper = JSXElementConstructor<{ children: ReactNode }>;
-
-/** `<ParlaProvider>`, around a test's own wrapper. */
-export const withParla = (Inner: Wrapper = Fragment): Wrapper =>
-  function Wrapped({ children }) {
-    return <ParlaProvider parla={parla}>{createElement(Inner, null, children)}</ParlaProvider>;
-  };
 ```
 
-```tsx
-render(<Cart count={2} />, { wrapper: withParla() });
+`createParla` takes the app's `functions` and `markup` too, if its config declares any.
+
+`withParla` takes the test's own wrapper, if any:
+
+```tsx reference="packages/react/tests/testing.spec.tsx#wrapper"
+
 ```
 
 ## Every `render` at once
 
-As Testing Library suggests for providers, `test/parla.tsx` can export `render` and `renderHook`
-already wrapped, for specs to import in place of its own:
+As Testing Library suggests for providers, specs can import `render` and `renderHook` from
+`test/parla.tsx` in place of its own:
 
-```tsx
-// test/parla.tsx
-import { render as rtlRender, renderHook as rtlRenderHook } from '@testing-library/react';
-import type {
-  RenderHookOptions,
-  RenderHookResult,
-  RenderOptions,
-  RenderResult,
-} from '@testing-library/react';
+```tsx reference="packages/react/tests/testing-render.spec.tsx#render"
 
-export const render = (ui: ReactNode, options: RenderOptions = {}): RenderResult =>
-  rtlRender(ui, { ...options, wrapper: withParla(options.wrapper) });
-
-export const renderHook = <Result, Props>(
-  hook: (props: Props) => Result,
-  options: RenderHookOptions<Props> = {},
-): RenderHookResult<Result, Props> =>
-  rtlRenderHook(hook, { ...options, wrapper: withParla(options.wrapper) });
 ```
 
 ## An instance of the test's own
 
 A test that switches locale creates its own instance:
 
-```tsx
-const own = createParla({ catalog });
-render(
-  <ParlaProvider parla={own}>
-    <Cart count={2} />
-  </ParlaProvider>,
-);
-await act(async () => {
-  await own.switchLocale('it');
-});
+```tsx reference="packages/react/tests/testing.spec.tsx#own"
+
 ```
 
 Instances of one catalog share what they downloaded, so the instance shows no fallback: give it a
@@ -87,9 +45,6 @@ error a boundary catches unless `render` gets an `onCaughtError`, which the test
 `render` is a synchronous `act`: a component that suspends in it shows its fallback. End its loads
 in an awaited one to see it render:
 
-```tsx
-render(ui);
-await act(async () => {
-  await own.load([checkout]);
-});
+```tsx reference="packages/react/tests/testing.spec.tsx#suspending"
+
 ```

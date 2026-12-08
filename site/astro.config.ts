@@ -1,3 +1,5 @@
+import { fileURLToPath } from 'node:url';
+
 import { unified } from '@astrojs/markdown-remark';
 import react from '@astrojs/react';
 import starlight from '@astrojs/starlight';
@@ -8,6 +10,7 @@ import starlightBlog from 'starlight-blog';
 import starlightLinksValidator from 'starlight-links-validator';
 
 import { baseLinks } from './src/baseLinks.ts';
+import { codeRegion } from './src/codeRegion.ts';
 import { base, description, repo, sidebar, site } from './src/site.ts';
 
 // After starlight-blog, which warns at an override set before it: these render its components.
@@ -40,7 +43,12 @@ export default defineConfig({
     '/adapters/react-testing': `${base}/adapters/react/testing/`,
     '/adapters/nextjs': `${base}/adapters/react/nextjs/`,
   },
-  markdown: { processor: unified({ rehypePlugins: [[baseLinks, { base }]] }) },
+  markdown: {
+    processor: unified({
+      remarkPlugins: [codeRegion(fileURLToPath(new URL('..', import.meta.url)))],
+      rehypePlugins: [[baseLinks, { base }]],
+    }),
+  },
   integrations: [
     react(),
     starlight({

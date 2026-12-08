@@ -4,8 +4,9 @@ import { defineComponent, h, Suspense } from 'vue';
 
 import { createParla, ParlaLoad, useParla } from '../src/index.ts';
 
-import { catalog, checkout } from './testing/namespaces.ts';
-import { parla } from './testing/parla.ts';
+import { catalog } from './app/src/parla/catalog.js';
+import { checkout } from './app/src/parla/namespaces/checkout.js';
+import { parla } from './app/test/parla.ts';
 
 // A template, as an SFC's.
 const Cart = defineComponent({
@@ -33,16 +34,20 @@ describe('the testing page', () => {
 
   it('renders with every namespace loaded', () => {
     const warn = vi.spyOn(console, 'warn');
+    // region: plugin
     const wrapper = mount(Cart, { props: { count: 2 }, global: { plugins: [parla] } });
+    // endregion: plugin
     expect(wrapper.get('h1').text()).toBe('2 items');
     expect(warn).not.toHaveBeenCalled();
   });
 
   it('switches locale on an instance of its own, loaded first', async () => {
+    // region: own
     const own = createParla({ catalog });
     await own.load([checkout]);
     const wrapper = mount(Cart, { props: { count: 2 }, global: { plugins: [own] } });
     await own.switchLocale('it');
+    // endregion: own
     expect(wrapper.get('h1').text()).toBe('2 articoli');
   });
 
