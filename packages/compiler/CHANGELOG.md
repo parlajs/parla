@@ -1,5 +1,11 @@
 # @parlajs/compiler
 
+## 0.2.1
+
+### Patch Changes
+
+- [#227](https://github.com/parlajs/parla/pull/227) [`26c66c2`](https://github.com/parlajs/parla/commit/26c66c254e209bbdb9e287dada65f7412f323259) - docs: each adapter's pages live under `adapters/<framework>/`
+
 ## 0.2.0
 
 ### Minor Changes
