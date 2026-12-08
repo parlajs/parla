@@ -3,6 +3,7 @@
  * ships it. Node imports this module too, so it imports no Astro.
  */
 
+import { referencedCode } from './codeRegion.ts';
 import { base, sidebar, site } from './site.ts';
 
 /** A docs page, from its frontmatter and MDX body. */
@@ -15,6 +16,12 @@ export interface Page {
 
 /** Where a link to a shipped page goes, given its slug and `#hash`. */
 type Href = (slug: string, hash: string) => string;
+
+interface Context {
+  readonly href: Href;
+  /** The repo's folder, which a fence's `reference` starts from. */
+  readonly root: string;
+}
 
 interface Item {
   readonly slug?: string;
@@ -106,10 +113,18 @@ function prose(line: string, href: Href): Array<string> {
 }
 
 /** A page as Markdown: its title and description, then the body without MDX. */
-export function toMarkdown({ title, description, body }: Page, href: Href): string {
+export function toMarkdown({ title, description, body }: Page, { href, root }: Context): string {
+  // A fence with a `reference` shows that code, as the site does.
+  const shown = body.replaceAll(
+    /^```(?<lang>\S*)[ \t]+(?<meta>.*\breference=".*)\n[\s\S]*?^```$/gm,
+    (...[, lang = '', meta = '']: Array<string>) => {
+      const code = referencedCode(meta, root);
+      return [`\`\`\`${[lang, code.meta].filter(Boolean).join(' ')}`, code.value, '```'].join('\n');
+    },
+  );
   let fenced = false;
   const lines: Array<string> = [];
-  for (const line of body.split('\n')) {
+  for (const line of shown.split('\n')) {
     const fence = line.trimStart().startsWith('```');
     fenced = fence ? !fenced : fenced;
     lines.push(...(fence || fenced ? [line] : prose(line, href)));

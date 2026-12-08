@@ -6,36 +6,22 @@ description: Component tests with every namespace loaded and one ParlaProvider.
 `useParla` needs `<ParlaProvider>`, and its namespaces loaded. With Vitest (`environment: 'happy-dom'`) and
 `@testing-library/svelte`, whose `svelteTesting()` plugin goes in the Vitest config, load them all once:
 
-```ts
-// test/parla.ts
-import { createParla } from '@parlajs/svelte';
-import type { Namespace } from '@parlajs/svelte';
+```ts title="test/parla.ts" reference="packages/svelte/tests/app/test/parla.ts"
 
-import { catalog } from '../src/parla/catalog.js';
-
-const modules = import.meta.glob<Record<string, Namespace>>('../src/parla/namespaces/*.js', {
-  eager: true,
-});
-
-export const parla = createParla({ catalog });
-await parla.load(Object.values(modules).flatMap((mod) => Object.values(mod)));
 ```
 
 Testing Library's `wrapper` puts the tested component in `<ParlaProvider>`:
 
-```ts
-render(Cart, { count: 2 }, { wrapper: ParlaProvider, wrapperProps: { parla } });
+```ts reference="packages/svelte/tests/testing.spec.ts#wrapper"
+
 ```
 
 ## An instance of the test's own
 
 A test that switches locale passes its own instance, loaded first:
 
-```ts
-const own = createParla({ catalog });
-await own.load([checkout]);
-render(Cart, { count: 2 }, { wrapper: ParlaProvider, wrapperProps: { parla: own } });
-await own.switchLocale('it');
+```ts reference="packages/svelte/tests/testing.spec.ts#own"
+
 ```
 
 Instances of one catalog share what they downloaded, so that `load` is instant, and a `<ParlaLoad>`

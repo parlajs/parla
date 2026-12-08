@@ -1,3 +1,7 @@
+import { fileURLToPath } from 'node:url';
+
+import { root } from 'astro:config/server';
+
 import { pageSlugs, parsePage, toMarkdown } from './markdown.ts';
 import type { Page } from './markdown.ts';
 import { base, site } from './site.ts';
@@ -9,6 +13,9 @@ const sources = import.meta.glob<string>('./content/docs/**/*.mdx', {
   eager: true,
 });
 
+// Where a fence's `reference` starts: this module runs bundled, away from its file.
+const repo = fileURLToPath(new URL('..', root));
+
 export const markdownUrl = (slug: string, hash = ''): string => `${site}${base}/${slug}.md${hash}`;
 
 /** The sidebar's pages, in its order, with their Markdown. */
@@ -19,7 +26,7 @@ export function markdownPages(): Array<Page & { readonly markdown: string }> {
       throw new Error(`No docs page "${slug}"`);
     }
     const page = parsePage(slug, sources[file]);
-    return { ...page, markdown: toMarkdown(page, markdownUrl) };
+    return { ...page, markdown: toMarkdown(page, { href: markdownUrl, root: repo }) };
   });
 }
 

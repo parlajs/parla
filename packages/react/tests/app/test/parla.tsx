@@ -1,4 +1,5 @@
-// The testing page's `test/parla.tsx`, with its namespace listed rather than globbed.
+import { createParla, ParlaProvider } from '@parlajs/react';
+import type { Namespace } from '@parlajs/react';
 import { render as rtlRender, renderHook as rtlRenderHook } from '@testing-library/react';
 import type {
   RenderHookOptions,
@@ -9,12 +10,14 @@ import type {
 import { createElement, Fragment } from 'react';
 import type { JSXElementConstructor, ReactNode } from 'react';
 
-import { createParla, ParlaProvider } from '../../src/index.ts';
+import { catalog } from '../src/parla/catalog.js';
 
-import { catalog, checkout } from './namespaces.ts';
+const modules = import.meta.glob<Record<string, Namespace>>('../src/parla/namespaces/*.js', {
+  eager: true,
+});
 
 const parla = createParla({ catalog });
-await parla.load([checkout]);
+await parla.load(Object.values(modules).flatMap((mod) => Object.values(mod)));
 
 type Wrapper = JSXElementConstructor<{ children: ReactNode }>;
 

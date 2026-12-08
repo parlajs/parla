@@ -23,5 +23,5 @@ for (const page of pages) {
   const list = page.slug === 'agents' ? `\n## Pages\n\n${pageList(others, href)}\n` : '';
   const target = path.join(out, `${page.slug}.md`);
   mkdirSync(path.dirname(target), { recursive: true });
-  writeFileSync(target, `${toMarkdown(page, href)}${list}`);
+  writeFileSync(target, `${toMarkdown(page, { href, root: repo })}${list}`);
 }

@@ -5,8 +5,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createParla, ParlaProvider, useParla } from '../src/index.ts';
 
-import { catalog, checkout } from './testing/namespaces.ts';
-import { withParla } from './testing/parla.tsx';
+import { catalog } from './app/src/parla/catalog.js';
+import { checkout } from './app/src/parla/namespaces/checkout.js';
+import { withParla } from './app/test/parla.tsx';
 
 function Cart(props: { count: number }): JSX.Element {
   const { t } = useParla([checkout]);
@@ -28,16 +29,19 @@ describe('the testing page', () => {
 
   it('renders a component and a hook with every namespace loaded', () => {
     const warn = vi.spyOn(console, 'warn');
+    // region: wrapper
     render(() => <Cart count={2} />, { wrapper: withParla(Section) });
     expect(heading()).toBe('2 items');
     expect(document.querySelector('section > h1')).not.toBeNull();
     const { result } = renderHook(() => useParla([checkout]), { wrapper: withParla() });
+    // endregion: wrapper
     expect(result.t.checkout.cart.items({ count: 1 })).toBe('1 items');
     expect(warn).not.toHaveBeenCalled();
   });
 
   it('switches locale on an instance of its own', async () => {
     const warn = vi.spyOn(console, 'warn');
+    // region: own
     const own = createParla({ catalog });
     render(() => (
       <ParlaProvider parla={own}>
@@ -45,6 +49,7 @@ describe('the testing page', () => {
       </ParlaProvider>
     ));
     await own.switchLocale('it');
+    // endregion: own
     expect(heading()).toBe('2 articoli');
     expect(warn).not.toHaveBeenCalled();
   });

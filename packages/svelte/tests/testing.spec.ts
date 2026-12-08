@@ -3,10 +3,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createParla, ParlaProvider } from '../src/index.ts';
 
+import { catalog } from './app/src/parla/catalog.js';
+import { checkout } from './app/src/parla/namespaces/checkout.js';
+import { parla } from './app/test/parla.ts';
 import Cart from './testing/Cart.svelte';
 import Dialog from './testing/Dialog.svelte';
-import { catalog, checkout } from './testing/namespaces.ts';
-import { parla } from './testing/parla.ts';
 
 const heading = (): string | null => screen.getByRole('heading').textContent;
 
@@ -19,16 +20,20 @@ describe('the testing page', () => {
 
   it('renders with every namespace loaded', () => {
     const warn = vi.spyOn(console, 'warn');
+    // region: wrapper
     render(Cart, { count: 2 }, { wrapper: ParlaProvider, wrapperProps: { parla } });
+    // endregion: wrapper
     expect(heading()).toBe('2 items');
     expect(warn).not.toHaveBeenCalled();
   });
 
   it('switches locale on an instance of its own, loaded first', async () => {
+    // region: own
     const own = createParla({ catalog });
     await own.load([checkout]);
     render(Cart, { count: 2 }, { wrapper: ParlaProvider, wrapperProps: { parla: own } });
     await own.switchLocale('it');
+    // endregion: own
     expect(heading()).toBe('2 articoli');
   });
 

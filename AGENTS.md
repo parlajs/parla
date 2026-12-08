@@ -7,6 +7,7 @@ Rules for agents in this repo. Pending work lives in `.claude/scratch/` (untrack
 - **A change to `packages/*` carries a changeset, unasked.**
 - **Run `pnpm validate` before handing work over**: it is every CI check.
 - **Never hand-edit generated output** (`src/parla/`, `.tmp/`, `packages/core/docs/`): change its source and rebuild.
+  The adapters' `tests/app/src/parla/` is a hand-written fixture.
 - **Keep these rules true**: fix one in the change that breaks it.
 - **Keep text short**: docs, comments and changesets; cut what code or a table shows.
 
@@ -151,6 +152,9 @@ pnpm site:dev         # docs site; `site:build` builds it
   broken link or anchor.
 - **`site/src/markdown.ts` turns each sidebar page into Markdown**, for `@parlajs/core`'s `docs/` and
   the site's `.md` pages: a new component needs a rule there.
+- **An example a spec runs is shown from the spec**: a fence's `reference="packages/…#name"`
+  (`remark-code-region`) shows that file, or its `// region: name` without `expect` lines. Each
+  adapter's `tests/app/` is shaped as an app.
 - **`site/tsconfig.json` keeps Astro's `skipLibCheck`**: Astro's dependencies fail lib check on TS 7.
 
 ## Changesets

@@ -6,36 +6,22 @@ description: Component tests with every namespace loaded, through Vue Test Utils
 `useParla` needs the plugin, and its namespaces loaded. With Vitest (`environment: 'happy-dom'`) and
 Vue Test Utils, load them all once:
 
-```ts
-// test/parla.ts
-import { createParla } from '@parlajs/vue';
-import type { Namespace } from '@parlajs/vue';
+```ts title="test/parla.ts" reference="packages/vue/tests/app/test/parla.ts"
 
-import { catalog } from '../src/parla/catalog.js';
-
-const modules = import.meta.glob<Record<string, Namespace>>('../src/parla/namespaces/*.js', {
-  eager: true,
-});
-
-export const parla = createParla({ catalog });
-await parla.load(Object.values(modules).flatMap((mod) => Object.values(mod)));
 ```
 
 Then install it as any plugin:
 
-```ts
-const wrapper = mount(Cart, { props: { count: 2 }, global: { plugins: [parla] } });
+```ts reference="packages/vue/tests/testing.spec.ts#plugin"
+
 ```
 
 ## An instance of the test's own
 
 A test that switches locale installs its own instance, loaded first:
 
-```ts
-const own = createParla({ catalog });
-await own.load([checkout]);
-const wrapper = mount(Cart, { props: { count: 2 }, global: { plugins: [own] } });
-await own.switchLocale('it');
+```ts reference="packages/vue/tests/testing.spec.ts#own"
+
 ```
 
 Instances of one catalog share what they downloaded, so that `load` is instant, and a `<ParlaLoad>`

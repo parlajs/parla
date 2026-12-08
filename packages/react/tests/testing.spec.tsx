@@ -5,8 +5,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createParla, ParlaProvider, useParla } from '../src/index.ts';
 
-import { catalog, checkout } from './testing/namespaces.ts';
-import { withParla } from './testing/parla.tsx';
+import { catalog } from './app/src/parla/catalog.js';
+import { checkout } from './app/src/parla/namespaces/checkout.js';
+import { withParla } from './app/test/parla.tsx';
 
 function Cart({ count }: { count: number }): ReactNode {
   const { t } = useParla([checkout]);
@@ -40,7 +41,9 @@ describe('the testing page', () => {
 
   it('renders with every namespace loaded, around a wrapper of its own', () => {
     const error = vi.spyOn(console, 'error');
+    // region: wrapper
     render(<Cart count={2} />, { wrapper: withParla(Section) });
+    // endregion: wrapper
     expect(heading()).toBe('2 items');
     expect(document.querySelector('section > h1')).not.toBeNull();
     expect(error).not.toHaveBeenCalled();
@@ -60,6 +63,7 @@ describe('the testing page', () => {
 
   it('switches locale on an instance of its own', async () => {
     const error = vi.spyOn(console, 'error');
+    // region: own
     const own = createParla({ catalog });
     render(
       <ParlaProvider parla={own}>
@@ -69,6 +73,7 @@ describe('the testing page', () => {
     await act(async () => {
       await own.switchLocale('it');
     });
+    // endregion: own
     expect(heading()).toBe('2 articoli');
     expect(error).not.toHaveBeenCalled();
   });
@@ -114,6 +119,7 @@ describe('the testing page', () => {
   });
 
   it('shows the fallback of a synchronous render, then the namespace an awaited act loads', async () => {
+    // region: suspending
     const own = createParla({ catalog: { ...catalog } });
     render(
       <ParlaProvider parla={own}>
@@ -126,6 +132,7 @@ describe('the testing page', () => {
     await act(async () => {
       await own.load([checkout]);
     });
+    // endregion: suspending
     expect(heading()).toBe('2 items');
   });
 });

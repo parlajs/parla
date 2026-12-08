@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -94,7 +94,8 @@ See [loading](/core/loading#without-suspense) and [home](/).
 </Tabs>
 `,
     );
-    expect(toMarkdown(page, (slug, hash) => `<${slug}>${hash}`)).toBe(`# A demo's page
+    expect(toMarkdown(page, { href: (slug, hash) => `<${slug}>${hash}`, root: repo }))
+      .toBe(`# A demo's page
 
 One "quoted" page
 
@@ -114,6 +115,39 @@ ICU:
 
 \`\`\`tsx
 <Demo />
+\`\`\`
+`);
+  });
+
+  it("fills a fence from its reference's region, without its expects", () => {
+    const root = path.join(repo, '.tmp', 'docs-reference');
+    rmSync(root, { recursive: true, force: true });
+    mkdirSync(root, { recursive: true });
+    writeFileSync(
+      path.join(root, 'demo.spec.ts'),
+      `it('runs', () => {
+  const a = 1;
+  // region: shown
+  const b = a + 1;
+  expect(b).toBe(2);
+  // endregion: shown
+});
+`,
+    );
+    const page = parsePage(
+      'core/demo',
+      `---
+title: Demo
+---
+
+\`\`\`ts title="demo.ts" reference="demo.spec.ts#shown"
+\`\`\`
+`,
+    );
+    expect(toMarkdown(page, { href: (slug) => slug, root })).toBe(`# Demo
+
+\`\`\`ts title="demo.ts"
+const b = a + 1;
 \`\`\`
 `);
   });
