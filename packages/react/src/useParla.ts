@@ -1,5 +1,4 @@
 import type { Namespace } from '@parlajs/core';
-import { use } from 'react';
 
 import { useParlaInstance } from './provider.ts';
 import type { Loaded } from './server.ts';
@@ -12,6 +11,19 @@ export function useParla<const L extends ReadonlyArray<Namespace>>(
   namespaces: L,
 ): { readonly t: Loaded<L> } {
   const parla = useParlaInstance();
-  // No `use` once loaded: in a synchronous `act`, it stops React before updates from effects.
-  return { t: parla.loaded(namespaces) ?? use(parla.load(namespaces)) };
+  const t = parla.loaded(namespaces);
+  if (t) {
+    return { t };
+  }
+  // Thrown, not `use`d: after a `use`, React warns unless the next render calls one too.
+  const promise = parla.load(namespaces) as Promise<Loaded<L>> & {
+    status?: string;
+    value?: Loaded<L>;
+    reason?: unknown;
+  };
+  // Settled already, as another instance of the catalog downloaded it.
+  if (promise.status === 'fulfilled' && promise.value) {
+    return { t: promise.value };
+  }
+  throw promise.status === 'rejected' ? promise.reason : promise;
 }

@@ -50,6 +50,8 @@ Comparisons with other libraries live in `parla-benchmark`, keeping their depend
   `useLocale`, and of core only what apps and generated catalogs import.
 - **A route's loader or `<ParlaLoad>` loads; `useParla` reads**: Vue's and Svelte's throws, naming what
   to load, as waiting needs `<Suspense>` or `experimental.async`; React's suspends and Solid's waits.
+- **React's `useParla` throws its promise, never `use`s it**: after a `use` suspends, React warns unless
+  the next render calls `use` again, which stops a synchronous `act` once namespaces are loaded.
 - **A switch shows no fallback**: `switchLocale` loads first, and `pending`/`error` report it.
 - **An adapter whose framework may hold an update back passes `load` and `loaded` the locale on
   screen**, from its own state: `parla.locale` is ahead of it meanwhile. React's store cannot be held.
@@ -176,6 +178,9 @@ TypeScript **7.x**, `oxlint-tsgolint` on the same major; strict flags in `tsconf
 - **A test that passes without its code is a bug**: break the code, watch it fail.
 - **Type tests run `tsc` over fixtures with `@ts-expect-error`** (`build.spec.ts`).
 - **Fixtures go under `.tmp/`**, wiped by the spec that writes them.
+- **An adapter spec fails on console output it does not assert** (`scripts/vitest-console.ts`):
+  a warning means something is wrong, so fix its cause; never mute one. Vitest hides what a
+  passing test prints.
 - **Raise a coverage floor after adding tests; lower one only with the owner.**
 - **React specs resolve loads inside `await act(async …)`**; `findBy*` alone leaves a suspended
   tree unretried.

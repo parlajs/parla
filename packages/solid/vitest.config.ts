@@ -5,6 +5,7 @@ export default defineProject({
   plugins: [solid()],
   test: {
     environment: 'happy-dom',
+    setupFiles: ['../../scripts/vitest-console.ts'],
     include: ['./tests/*.spec.{ts,tsx}'],
   },
   // Keep the condition in sync with `tsconfig.base.json#customConditions`.

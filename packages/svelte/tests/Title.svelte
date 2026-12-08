@@ -1,8 +1,8 @@
 <script>
   import { useLocale, useParla } from '../src/index.ts';
+  import { shop } from './shop.ts';
 
-  let { namespace } = $props();
-  const { t } = useParla([namespace]);
+  const { t } = useParla([shop]);
   const locales = useLocale();
 </script>
 

@@ -307,7 +307,6 @@ describe('@parlajs/solid', () => {
   });
 
   it('hands a failed download to <Errored>, and loads again on reset a second later', async () => {
-    vi.spyOn(console, 'error').mockReturnValue();
     let online = false;
     const en: Loader = async () => (online ? extra.load.en() : offline());
     const flaky: typeof extra = { name: 'extra', load: { en, it: en } };
@@ -349,7 +348,6 @@ describe('@parlajs/solid', () => {
   });
 
   it('hands a namespace built for other locales to <Errored>', () => {
-    vi.spyOn(console, 'error').mockReturnValue();
     mount(createParla({ catalog }), () => <English />);
     expect(text('em')).toMatch(/namespace "english" was built for en, not it/);
   });
@@ -359,17 +357,16 @@ describe('@parlajs/solid', () => {
     await first.load([extra]);
     await second.load([extra]);
     const left = vi.fn<() => void>();
-    const parla: Parla = {
-      ...first,
-      subscribe: (listener) => {
-        const unsubscribe = first.subscribe(listener);
-        return () => {
-          left();
-          unsubscribe();
-        };
-      },
-    };
-    const [instance, setInstance] = createSignal(parla);
+    // A spy, not a copy: core warns of an instance it did not make.
+    const { subscribe } = first;
+    vi.spyOn(first, 'subscribe').mockImplementation((listener) => {
+      const unsubscribe = subscribe(listener);
+      return (): void => {
+        left();
+        unsubscribe();
+      };
+    });
+    const [instance, setInstance] = createSignal(first);
     const [shown, setShown] = createSignal(true);
     function Probe(): JSX.Element {
       const { t } = useParla([extra]);
@@ -394,7 +391,7 @@ describe('@parlajs/solid', () => {
     flush();
     expect(text('b')).toBe('Ciao');
     expect(left).toHaveBeenCalledTimes(1);
-    setInstance(parla);
+    setInstance(first);
     flush();
     expect(text('b')).toBe('Hello');
     setShown(false);
@@ -429,7 +426,6 @@ describe('@parlajs/solid', () => {
   });
 
   it('explains a missing provider', () => {
-    vi.spyOn(console, 'error').mockReturnValue();
     roots.push(
       render(
         () => (
