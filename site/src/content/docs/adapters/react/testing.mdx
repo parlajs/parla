@@ -3,14 +3,14 @@ title: 'Testing'
 description: Component tests with every namespace loaded and one ParlaProvider.
 ---
 
-The hooks need `<ParlaProvider>`, and never suspend once their namespaces are loaded. With Vitest and
+The hooks need `<ParlaProvider>`, and never suspend once their namespaces are loaded. With Vitest (`environment: 'happy-dom'`) and
 Testing Library, load them all once:
 
 ```tsx
 // test/parla.tsx
 import { createParla, ParlaProvider } from '@parlajs/react';
 import type { Namespace } from '@parlajs/react';
-import { Fragment } from 'react';
+import { createElement, Fragment } from 'react';
 import type { JSXElementConstructor, ReactNode } from 'react';
 
 import { catalog } from '../src/parla/catalog.js';
@@ -20,7 +20,7 @@ const modules = import.meta.glob<Record<string, Namespace>>('../src/parla/namesp
   eager: true,
 });
 
-export const parla = createParla({ catalog, functions, markup });
+const parla = createParla({ catalog, functions, markup });
 await parla.load(Object.values(modules).flatMap((mod) => Object.values(mod)));
 
 type Wrapper = JSXElementConstructor<{ children: ReactNode }>;
@@ -28,39 +28,68 @@ type Wrapper = JSXElementConstructor<{ children: ReactNode }>;
 /** `<ParlaProvider>`, around a test's own wrapper. */
 export const withParla = (Inner: Wrapper = Fragment): Wrapper =>
   function Wrapped({ children }) {
-    return (
-      <ParlaProvider parla={parla}>
-        <Inner>{children}</Inner>
-      </ParlaProvider>
-    );
+    return <ParlaProvider parla={parla}>{createElement(Inner, null, children)}</ParlaProvider>;
   };
 ```
 
 ```tsx
-render(<Cart />, { wrapper: withParla() });
+render(<Cart count={2} />, { wrapper: withParla() });
 ```
 
 ## Every `render` at once
 
-For specs that call `render` themselves, wrap it in a `setupFiles` entry:
+As Testing Library suggests for providers, `test/parla.tsx` can export `render` and `renderHook`
+already wrapped, for specs to import in place of its own:
 
-```ts
-// test/setup.ts
-import type * as Rtl from '@testing-library/react';
-import type { ReactNode } from 'react';
-import { vi } from 'vitest';
+```tsx
+// test/parla.tsx
+import { render as rtlRender, renderHook as rtlRenderHook } from '@testing-library/react';
+import type {
+  RenderHookOptions,
+  RenderHookResult,
+  RenderOptions,
+  RenderResult,
+} from '@testing-library/react';
 
-vi.mock('@testing-library/react', async (importOriginal) => {
-  const rtl = await importOriginal<typeof Rtl>();
-  const { withParla } = await import('./parla.js');
-  return {
-    ...rtl,
-    render: (ui: ReactNode, options: Rtl.RenderOptions = {}) =>
-      rtl.render(ui, { ...options, wrapper: withParla(options.wrapper) }),
-    renderHook: (hook: () => unknown, options: Rtl.RenderHookOptions<unknown> = {}) =>
-      rtl.renderHook(hook, { ...options, wrapper: withParla(options.wrapper) }),
-  };
+export const render = (ui: ReactNode, options: RenderOptions = {}): RenderResult =>
+  rtlRender(ui, { ...options, wrapper: withParla(options.wrapper) });
+
+export const renderHook = <Result, Props>(
+  hook: (props: Props) => Result,
+  options: RenderHookOptions<Props> = {},
+): RenderHookResult<Result, Props> =>
+  rtlRenderHook(hook, { ...options, wrapper: withParla(options.wrapper) });
+```
+
+## An instance of the test's own
+
+A test that switches locale creates its own instance:
+
+```tsx
+const own = createParla({ catalog });
+render(
+  <ParlaProvider parla={own}>
+    <Cart count={2} />
+  </ParlaProvider>,
+);
+await act(async () => {
+  await own.switchLocale('it');
 });
 ```
 
-A test that switches locale creates its own instance and renders its own `<ParlaProvider>`.
+Instances of one catalog share what they downloaded, so the instance shows no fallback: give it a
+catalog of its own, `createParla({ catalog: { ...catalog } })`, to see one. To see a failure, make a
+loader fail: `vi.spyOn(checkout.load, 'en').mockRejectedValue(new Error('offline'))`. React logs the
+error a boundary catches unless `render` gets an `onCaughtError`, which the test can then assert.
+
+## Suspending in `act`
+
+`render` is a synchronous `act`: a component that suspends in it shows its fallback. End its loads
+in an awaited one to see it render:
+
+```tsx
+render(ui);
+await act(async () => {
+  await own.load([checkout]);
+});
+```
