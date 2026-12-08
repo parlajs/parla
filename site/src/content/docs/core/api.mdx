@@ -57,7 +57,7 @@ suspending.
 | `parseAcceptLanguage(header)`                          | An `Accept-Language` header's 32 first tags by weight, for `matchLocale`                  |
 | `direction(locale)`                                    | `'ltr'` or `'rtl'`, for `<html dir>`                                                      |
 | `escapeHtml(text)`                                     | Escapes `&`, `<`, `>`, `"` and `'`, for `escape`                                          |
-| `checkInstance(parla)`                                 | Warns once if another copy of `@parlajs/core` made `parla`; adapters call it              |
+| `checkInstance(parla)`                                 | Warns once if another copy of `@parlajs/core` made `parla`; a provider calls it           |
 | `Translations<typeof ns>`                              | The type of `t` for `ns`, or a union of them; `Node` is `string`                          |
 | `Loaded<L>`                                            | The `t` that `load` returns for a list of namespaces                                      |
 | `Namespace<Name, Kind, L>`                             | A namespace object: `{ name, load }`                                                      |

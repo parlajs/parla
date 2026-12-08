@@ -2,7 +2,7 @@ import type { Locale } from '@parlajs/core';
 import { computed } from 'vue';
 import type { ComputedRef } from 'vue';
 
-import { useInstance } from './provider.ts';
+import { useInstance } from './install.ts';
 
 /** The current locale, the supported ones, a switch that loads first, and how the last one went. */
 export function useLocale(): {

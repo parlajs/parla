@@ -2,8 +2,8 @@ import type { Namespace } from '@parlajs/core';
 import { computed } from 'vue';
 
 import { follow, loadedIn } from './follow.ts';
+import { useInstance } from './install.ts';
 import type { Loaded } from './parla.ts';
-import { useInstance } from './provider.ts';
 
 /**
  * Messages for the namespaces, keyed by namespace, following the locale. They must be loaded already,

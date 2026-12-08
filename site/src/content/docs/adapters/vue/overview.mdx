@@ -23,35 +23,31 @@ import { defineConfig } from 'vite';
 export default defineConfig({ plugins: [parla(), vue()] });
 ```
 
-The root component:
+The instance is a plugin:
 
-```vue
-<script setup lang="ts">
-import { createParla, ParlaProvider } from '@parlajs/vue';
+```ts
+// main.ts
+import { createParla } from '@parlajs/vue';
+import { createApp } from 'vue';
 
 import App from './App.vue';
 import { catalog } from './parla/catalog.js';
 
 const parla = createParla({ catalog });
-</script>
-
-<template>
-  <ParlaProvider :parla><App /></ParlaProvider>
-</template>
+createApp(App).use(parla).mount('#app');
 ```
 
 A failed download reaches `onErrorCaptured` and `app.config.errorHandler`: set the latter in `main.ts`.
 
 | Export                    |                                                                                  |
 | ------------------------- | -------------------------------------------------------------------------------- |
-| `createParla(options)`    | Core's, with rich text rendered as vnodes                                        |
-| `<ParlaProvider :parla>`  | Provides the instance, the same for life                                         |
+| `createParla(options)`    | Core's, with rich text rendered as vnodes, and a plugin: `app.use(parla)`        |
 | `useParla(list)`          | `{ t }`, following the locale. Throws unless loaded                              |
 | `<ParlaLoad :namespaces>` | Loads its namespaces, showing its `fallback` slot meanwhile; renders on a server |
 | `useLocale()`             | `{ locale, locales, switchLocale, pending, error }`, as computed refs            |
 | `Translations<typeof ns>` | The type of `t`, with `VNodeChild` rich text                                     |
 
-A failed switch rejects `switchLocale`. The functions throw outside `<ParlaProvider>`.
+A failed switch rejects `switchLocale`. The functions throw in an app without the plugin.
 
 ## Loading
 

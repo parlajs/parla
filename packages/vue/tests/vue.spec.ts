@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createApp, defineComponent, h, nextTick, reactive, Suspense } from 'vue';
+import type { Mock } from 'vitest';
+import { createApp, defineComponent, h, nextTick, Suspense } from 'vue';
 import type { App, Component, PropType, VNode } from 'vue';
 import { renderToString } from 'vue/server-renderer';
 
-import { createParla, ParlaLoad, ParlaProvider, useLocale, useParla } from '../src/index.ts';
+import { createParla, ParlaLoad, useLocale, useParla } from '../src/index.ts';
 import type { Catalog, Namespace, NamespaceKind, Parla, Translations } from '../src/index.ts';
 
 type Loader = Namespace['load'][string];
@@ -83,10 +84,8 @@ function gated(
 ): { app: App; parla: Parla } {
   const parla = createParla({ catalog: { ...catalog } });
   const app = createApp(() =>
-    h(ParlaProvider, { parla }, () =>
-      h(ParlaLoad, { namespaces: [namespace] }, { default: () => h(Heading), fallback }),
-    ),
-  );
+    h(ParlaLoad, { namespaces: [namespace] }, { default: () => h(Heading), fallback }),
+  ).use(parla);
   apps.push(app);
   return { app, parla };
 }
@@ -96,18 +95,30 @@ const text = (selector: string): string | null | undefined =>
 // Loads `shop` in a `<ParlaLoad>`, or renders `child` bare.
 function appOf(parla: Parla, child: Component, { gate = true } = {}): App {
   const app = createApp(() =>
-    h(ParlaProvider, { parla }, () =>
-      gate
-        ? h(
-            ParlaLoad,
-            { namespaces: [shop] },
-            { default: () => h(child), fallback: () => h('u', 'loading') },
-          )
-        : h(child),
-    ),
-  );
+    gate
+      ? h(
+          ParlaLoad,
+          { namespaces: [shop] },
+          { default: () => h(child), fallback: () => h('u', 'loading') },
+        )
+      : h(child),
+  ).use(parla);
   apps.push(app);
   return app;
+}
+
+// Called on each unsubscribe. A spy, not a copy: core warns of an instance it did not make.
+function spyOnLeave(parla: Parla): Mock<() => void> {
+  const left = vi.fn<() => void>();
+  const { subscribe } = parla;
+  vi.spyOn(parla, 'subscribe').mockImplementation((listener) => {
+    const unsubscribe = subscribe(listener);
+    return (): void => {
+      left();
+      unsubscribe();
+    };
+  });
+  return left;
 }
 
 describe('@parlajs/vue', () => {
@@ -117,19 +128,6 @@ describe('@parlajs/vue', () => {
     }
     document.body.replaceChildren();
     vi.restoreAllMocks();
-  });
-
-  it('warns when handed an instance another copy of core made', () => {
-    const warn = vi.spyOn(console, 'warn').mockReturnValue();
-    const Empty = defineComponent({ setup: () => (): null => null });
-    appOf(createParla({ catalog }), Empty).mount(document.createElement('div'));
-    // As `data()` or `reactive({ parla })` hands it on.
-    appOf(reactive(createParla({ catalog })), Empty).mount(document.createElement('div'));
-    expect(warn).not.toHaveBeenCalled();
-    appOf({ ...createParla({ catalog }) }, Empty).mount(document.createElement('div'));
-    expect(warn.mock.calls).toStrictEqual([
-      ['[parla] this instance comes from another copy of @parlajs/core: dedupe it'],
-    ]);
   });
 
   it('renders once ParlaLoad loads, with rich text, then switches locale in place', async () => {
@@ -258,22 +256,43 @@ describe('@parlajs/vue', () => {
   it('unsubscribes when unmounted', async () => {
     const parla = createParla({ catalog });
     await parla.load([shop]);
-    const left = vi.fn<() => void>();
-    // A spy, not a copy: core warns of an instance it did not make.
-    const { subscribe } = parla;
-    vi.spyOn(parla, 'subscribe').mockImplementation((listener) => {
-      const unsubscribe = subscribe(listener);
-      return (): void => {
-        left();
-        unsubscribe();
-      };
-    });
-    const app = appOf(parla, Heading, { gate: false });
+    const left = spyOnLeave(parla);
+    // Two composables in `Shop`, one subscription for the app.
+    const app = appOf(parla, Shop, { gate: false });
     app.mount(document.body);
+    expect(parla.subscribe).toHaveBeenCalledTimes(1);
     expect(left).not.toHaveBeenCalled();
     app.unmount();
     apps.length = 0;
     expect(left).toHaveBeenCalledTimes(1);
+  });
+
+  it('subscribes when installed after mount, and leaves at unmount', () => {
+    const parla = createParla({ catalog });
+    const left = spyOnLeave(parla);
+    const app = createApp(() => h('i'));
+    app.mount(document.body);
+    app.use(parla);
+    expect(parla.subscribe).toHaveBeenCalledTimes(1);
+    app.unmount();
+    expect(left).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves no listener when mount throws', () => {
+    const warn = vi.spyOn(console, 'warn').mockReturnValue();
+    const parla = createParla({ catalog });
+    const left = spyOnLeave(parla);
+    const Broken = defineComponent({
+      setup() {
+        throw new Error('broken');
+      },
+    });
+    const app = createApp(Broken).use(parla);
+    expect(() => app.mount(document.body)).toThrow('broken');
+    expect(left).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0]?.[0]).toMatch(
+      /^\[Vue warn\]: Unhandled error during execution of setup function/,
+    );
   });
 
   it('renders on a server through ParlaLoad, without Suspense', async () => {
@@ -300,7 +319,7 @@ describe('@parlajs/vue', () => {
     expect(listeners.size).toBe(0);
   });
 
-  it('shows a locale switched to while a Suspense around the provider waits', async () => {
+  it('shows a locale switched to while a Suspense waits', async () => {
     const info = vi.spyOn(console, 'info').mockReturnValue();
     const parla = createParla({ catalog });
     await parla.load([shop]);
@@ -312,10 +331,8 @@ describe('@parlajs/vue', () => {
       },
     });
     const app = createApp(() =>
-      h(Suspense, null, {
-        default: () => h(ParlaProvider, { parla }, () => [h(Heading), h(Slow)]),
-      }),
-    );
+      h(Suspense, null, { default: () => h('div', [h(Heading), h(Slow)]) }),
+    ).use(parla);
     apps.push(app);
     app.mount(document.body);
     await parla.switchLocale('it');
@@ -327,6 +344,43 @@ describe('@parlajs/vue', () => {
     expect(info.mock.calls).toStrictEqual([
       ['<Suspense> is an experimental feature and its API will likely change.'],
     ]);
+  });
+
+  it('useLocale under runWithContext, as a store or a guard calls it, follows a switch', async () => {
+    const parla = createParla({ catalog });
+    let store: ReturnType<typeof useLocale> | undefined;
+    // A root that reads the store's locale, and no Parla function of its own.
+    const app = createApp(() => h('i', store?.locale.value)).use(parla);
+    apps.push(app);
+    store = app.runWithContext(() => useLocale());
+    app.mount(document.body);
+    expect(text('i')).toBe('en');
+    await parla.switchLocale('it');
+    await nextTick();
+    expect(text('i')).toBe('it');
+  });
+
+  it('shows a switch made before mount, to what a store read before it', async () => {
+    const parla = createParla({ catalog });
+    await parla.load([shop]);
+    let store: ReturnType<typeof useLocale> & ReturnType<typeof useParla<[typeof shop]>>;
+    const app = createApp(() => h('i', `${store.locale.value} ${store.t.shop.title()}`)).use(parla);
+    apps.push(app);
+    store = app.runWithContext(() => ({ ...useLocale(), ...useParla([shop]) }));
+    expect(`${store.locale.value} ${store.t.shop.title()}`).toBe('en Shop');
+    await parla.switchLocale('it');
+    app.mount(document.body);
+    expect(text('i')).toBe('it Negozio');
+  });
+
+  it('follows a switch in a functional component', async () => {
+    const parla = createParla({ catalog });
+    await parla.load([shop]);
+    const Functional = (): VNode => h('h1', useParla([shop]).t.shop.title());
+    appOf(parla, Functional, { gate: false }).mount(document.body);
+    await parla.switchLocale('it');
+    await nextTick();
+    expect(text('h1')).toBe('Negozio');
   });
 
   it('useLocale reports a pending switch, then why it failed', async () => {
@@ -359,7 +413,7 @@ describe('@parlajs/vue', () => {
     expect(text('s')).toBe('offline');
   });
 
-  it('explains a missing provider', () => {
+  it('explains a missing plugin', () => {
     const errors: Array<unknown> = [];
     const app = createApp(
       // `render`, not setup's: one that fails returns none.
@@ -376,7 +430,6 @@ describe('@parlajs/vue', () => {
       errors.push(error);
     };
     app.mount(document.createElement('div'));
-    expect(errors).toHaveLength(1);
-    expect(String(errors[0])).toMatch(/ParlaProvider/);
+    expect(errors).toStrictEqual([new Error('[parla] install it in the app: app.use(parla)')]);
   });
 });
