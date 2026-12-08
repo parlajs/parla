@@ -82,7 +82,10 @@ export const sidebar = [
       },
       {
         label: 'Vue',
-        items: [{ label: 'Overview', slug: 'adapters/vue/overview' }],
+        items: [
+          { label: 'Overview', slug: 'adapters/vue/overview' },
+          { label: 'Testing', slug: 'adapters/vue/testing' },
+        ],
       },
       {
         label: 'Writing an adapter',
