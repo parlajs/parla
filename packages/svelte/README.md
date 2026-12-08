@@ -26,7 +26,7 @@ Svelte bindings for [Parla](https://github.com/parlajs/parla). Re-exports what a
 
 Wrap the app in `<ParlaProvider parla={createParla({ catalog })}>`.
 
-Docs: [`@parlajs/svelte`](https://parlajs.github.io/parla/adapters/svelte/).
+Docs: [`@parlajs/svelte`](https://parlajs.github.io/parla/adapters/svelte/overview/).
 
 ## License
 

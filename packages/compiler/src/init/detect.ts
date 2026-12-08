@@ -20,7 +20,7 @@ const adapter = (name: string, plugin: string): Framework => ({
   adapter: `@parlajs/${name.toLowerCase()}`,
   plugin,
   load: 'useParla([common])',
-  docs: `${DOCS}/adapters/${name.toLowerCase()}/`,
+  docs: `${DOCS}/adapters/${name.toLowerCase()}/overview/`,
 });
 
 const FRAMEWORKS: ReadonlyArray<readonly [string, Framework]> = [
@@ -99,7 +99,7 @@ export function detectProject(cwd: string): Project | undefined {
   const next = dependencies.has('next');
   return {
     dependencies,
-    framework: next ? { ...framework, docs: `${DOCS}/adapters/nextjs/` } : framework,
+    framework: next ? { ...framework, docs: `${DOCS}/adapters/react/nextjs/` } : framework,
     vite: dependencies.has('vite'),
     next,
     build: pkg.scripts?.['build'],

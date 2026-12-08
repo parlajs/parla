@@ -61,14 +61,23 @@ export const sidebar = [
       {
         label: 'React',
         items: [
-          { label: 'Overview', slug: 'adapters/react' },
-          { label: 'Testing', slug: 'adapters/react-testing' },
-          { label: 'Next.js', slug: 'adapters/nextjs' },
+          { label: 'Overview', slug: 'adapters/react/overview' },
+          { label: 'Testing', slug: 'adapters/react/testing' },
+          { label: 'Next.js', slug: 'adapters/react/nextjs' },
         ],
       },
-      { label: 'Solid', slug: 'adapters/solid', attrs: { 'data-framework': 'solid' } },
-      { label: 'Svelte', slug: 'adapters/svelte', attrs: { 'data-framework': 'svelte' } },
-      { label: 'Vue', slug: 'adapters/vue', attrs: { 'data-framework': 'vue' } },
+      {
+        label: 'Solid',
+        items: [{ label: 'Overview', slug: 'adapters/solid/overview' }],
+      },
+      {
+        label: 'Svelte',
+        items: [{ label: 'Overview', slug: 'adapters/svelte/overview' }],
+      },
+      {
+        label: 'Vue',
+        items: [{ label: 'Overview', slug: 'adapters/vue/overview' }],
+      },
       {
         label: 'Writing an adapter',
         slug: 'adapters/writing-an-adapter',

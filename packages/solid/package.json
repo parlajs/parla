@@ -15,7 +15,7 @@
     "type-safe",
     "typescript"
   ],
-  "homepage": "https://parlajs.github.io/parla/adapters/solid/",
+  "homepage": "https://parlajs.github.io/parla/adapters/solid/overview/",
   "bugs": {
     "url": "https://github.com/parlajs/parla/issues"
   },

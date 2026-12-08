@@ -79,7 +79,7 @@ describe('parla init', () => {
       '',
       "  import { common } from './parla/namespaces/common.js';",
       "  useParla([common]) → t.common.hello({ name: 'Ada' })",
-      '  https://parlajs.github.io/parla/adapters/react/',
+      '  https://parlajs.github.io/parla/adapters/react/overview/',
     ]);
     expect(read('parla.config.ts')).toBe(`import { defineConfig } from '@parlajs/compiler';
 import { mf2 } from '@parlajs/format-mf2';
@@ -154,7 +154,7 @@ export default defineConfig({
       '',
       "  import { common } from './parla/namespaces/common.js';",
       "  useParla([common]) → t.common.hello({ name: 'Ada' })",
-      '  https://parlajs.github.io/parla/adapters/nextjs/',
+      '  https://parlajs.github.io/parla/adapters/react/nextjs/',
     ]);
   });
 

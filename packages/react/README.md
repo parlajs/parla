@@ -28,7 +28,7 @@ function Cart() {
 
 Wrap the app in `<ParlaProvider parla={createParla({ catalog })}>`.
 
-Docs: [`@parlajs/react`](https://parlajs.github.io/parla/adapters/react/).
+Docs: [`@parlajs/react`](https://parlajs.github.io/parla/adapters/react/overview/).
 
 ## License
 
