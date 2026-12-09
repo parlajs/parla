@@ -81,14 +81,21 @@ One API, per-locale lazy loading, ICU and MessageFormat 2.
 
 <div className="home-try">
 
-```tsx
+```ts
+import { createParla } from '@parlajs/core';
+
+import { catalog } from './parla/catalog.js';
 import { home } from './parla/namespaces/home.js';
 
-const { t } = useParla([home]);
+const parla = createParla({
+  catalog,
+  markup: { strong: (c) => `<b>${c}</b>` },
+});
+const t = await parla.load([home]);
 
 t.home.greeting({ name: 'Ada' });
 t.home.cart.items({ count: 3 }); // count: number
-t.home.terms({ link: (c) => <a href="/terms">{c}</a> });
+t.home.terms({ link: (c) => `<a href="/terms">${c}</a>` });
 ```
 
 <HomeDemo client:visible />
