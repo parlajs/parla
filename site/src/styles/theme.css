@@ -24,6 +24,9 @@
 
   --sl-color-bg-nav: var(--sl-color-black);
   --sl-color-bg-sidebar: var(--sl-color-black);
+
+  /* The showcase's sky, which marks the section in both sites' header links. */
+  --parla-sky: #38bdf8;
 }
 
 :root[data-theme='light'] {
@@ -40,6 +43,8 @@
   --sl-color-accent-low: oklch(93.3% 0 0);
   --sl-color-accent: #000;
   --sl-color-accent-high: #000;
+
+  --parla-sky: #0284c7;
 }
 
 .sidebar-content a[aria-current='page'],
