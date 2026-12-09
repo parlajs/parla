@@ -60,6 +60,7 @@ export const sidebar = [
     items: [
       {
         label: 'React',
+        collapsed: true,
         items: [
           { label: 'Overview', slug: 'adapters/react/overview' },
           { label: 'Testing', slug: 'adapters/react/testing' },
@@ -68,6 +69,7 @@ export const sidebar = [
       },
       {
         label: 'Solid',
+        collapsed: true,
         items: [
           { label: 'Overview', slug: 'adapters/solid/overview' },
           { label: 'Testing', slug: 'adapters/solid/testing' },
@@ -75,6 +77,7 @@ export const sidebar = [
       },
       {
         label: 'Svelte',
+        collapsed: true,
         items: [
           { label: 'Overview', slug: 'adapters/svelte/overview' },
           { label: 'Testing', slug: 'adapters/svelte/testing' },
@@ -82,6 +85,7 @@ export const sidebar = [
       },
       {
         label: 'Vue',
+        collapsed: true,
         items: [
           { label: 'Overview', slug: 'adapters/vue/overview' },
           { label: 'Testing', slug: 'adapters/vue/testing' },
