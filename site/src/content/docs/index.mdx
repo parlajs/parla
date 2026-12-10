@@ -11,6 +11,7 @@ lastUpdated: false
 import { Aside } from '@astrojs/starlight/components';
 
 import FeatureCard from '../../components/FeatureCard.astro';
+import HomeLogo from '../../components/HomeLogo.astro';
 import { HomeDemo } from '../../examples/HomeDemo.tsx';
 import { HeroArt } from '../../home/HeroArt.tsx';
 import { showcase } from '../../site.ts';
@@ -21,16 +22,7 @@ import { showcase } from '../../site.ts';
 
 <div className="home-pitch">
 
-<img
-  src={`${import.meta.env.BASE_URL}/logo.svg`}
-  alt="Parla"
-  className="home-logo dark:sl-hidden"
-/>
-<img
-  src={`${import.meta.env.BASE_URL}/logo-dark.svg`}
-  alt="Parla"
-  className="home-logo light:sl-hidden"
-/>
+<HomeLogo />
 
 <div className="home-tagline">
 
