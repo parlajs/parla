@@ -87,8 +87,15 @@ function install(tag: string): Array<string> {
 
 /** A line of prose: components become Markdown, or nothing; links go through `href`. */
 function prose(line: string, href: Href): Array<string> {
-  if (/^import .+ from '.+';?$/.test(line) || /^<\/?Tabs\b.*>$|^<\/TabItem>$/.test(line)) {
+  if (
+    /^import .+ from '.+';?$/.test(line) ||
+    /^<\/?(?:Tabs\b.*|CellTips|details)>$|^<\/TabItem>$/.test(line)
+  ) {
     return [];
+  }
+  // A collapsed `<details>` is open in Markdown, under its summary as a heading.
+  if (line.startsWith('<summary>')) {
+    return [line.replace(/^<summary>(?<text>.*)<\/summary>$/, '## $<text>')];
   }
   if (line.startsWith('<PackageManagers')) {
     return install(line);
