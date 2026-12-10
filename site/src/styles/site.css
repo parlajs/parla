@@ -1,7 +1,11 @@
-/* The home's logo is its title. */
-:root:has(.home) h1#_top {
+/* The home's logo is its title: its panel takes no room. */
+:root:has(.home) .content-panel:has(h1#_top) {
   position: absolute;
   clip-path: inset(50%);
+}
+
+:root:has(.home) .content-panel {
+  border-top: 0;
 }
 
 .home-logo {
