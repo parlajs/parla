@@ -8,10 +8,15 @@ const { pathname } = Astro.url;
 // The showcase's bar lists the same three, so either site marks the reader's section
 const blog = `${base}/blog/`;
 const section = pathname.startsWith(blog) ? 'blog' : 'docs';
+// The home is the logo's: it marks no section.
+const home = pathname.replace(/\/$/, '') === base;
 ---
 
 <nav class="site-links" aria-label="Parla">
-  <a href={`${base}/`} aria-current={section === 'docs' ? 'true' : undefined} data-label="Docs">
+  <a
+    href={`${base}/overview/`}
+    aria-current={section === 'docs' && !home ? 'true' : undefined}
+    data-label="Docs">
     Docs
   </a>
   <a href={showcase} data-label="Showcase">Showcase</a>
