@@ -8,7 +8,8 @@
 .parla-demo-locales {
   display: flex;
   gap: 0.375rem;
-  margin-bottom: 0.75rem;
+  /* Room for the buttons' tails, which would touch the row below. */
+  margin-bottom: calc(0.75rem + 7px);
 }
 
 .parla-demo button,
@@ -26,6 +27,39 @@
 .parla-demo button[aria-pressed='true'] {
   border-color: currentColor;
   font-weight: 600;
+}
+
+/* A locale speaks: the logo's bubble, a tail in the border's colour filled with the page's. */
+.parla-demo-locales button {
+  /* Opaque, as the border it overlaps would show through twice. */
+  --tail: color-mix(in oklab, currentColor 25%, var(--sl-color-bg));
+  position: relative;
+  border-end-start-radius: 0;
+}
+.parla-demo-locales button[aria-pressed='true'] {
+  --tail: currentColor;
+}
+.parla-demo-locales button::before,
+.parla-demo-locales button::after {
+  content: '';
+  position: absolute;
+  clip-path: polygon(0 0, 100% 0, 0 100%);
+}
+.parla-demo-locales button::before {
+  top: 100%;
+  left: -1px;
+  width: 10.5px;
+  height: 7px;
+  background: var(--tail);
+}
+/* Opens the border into the tail; an edge on the border's half pixel would leave a seam. */
+.parla-demo-locales button::after {
+  top: calc(100% - 2px);
+  left: 0;
+  width: 7.7px;
+  height: 7.1px;
+  background: var(--sl-color-bg);
+  clip-path: polygon(0 0, 100% 0, 100% 2px, 0 100%);
 }
 
 .parla-demo-row {
