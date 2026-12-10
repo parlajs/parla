@@ -1,0 +1,122 @@
+---
+/**
+ * Wraps a summary table, its legend (`✓ built in · ◐ …`) and a details table of the same shape:
+ * each summary icon gets the matching detail as a tooltip.
+ */
+
+const all = (html: string, pattern: RegExp): Array<string> =>
+  [...html.matchAll(pattern)].map(({ groups: { inner = '' } = {} }) => inner);
+
+const rows = (table: string): Array<Array<string>> =>
+  all(table, /<tr>(?<inner>[\s\S]*?)<\/tr>/g).map((row) =>
+    all(row, /<t[dh][^>]*>(?<inner>[\s\S]*?)<\/t[dh]>/g),
+  );
+
+// oxlint-disable-next-line no-undef -- Astro's own global
+const html = await Astro.slots.render('default');
+const [summary = '', details = ''] = all(html, /(?<inner><table>[\s\S]*?<\/table>)/g);
+const [head = [], ...body] = rows(summary);
+const [detailHead = [], ...detailBody] = rows(details);
+if (head.join('|') !== detailHead.join('|') || body.length !== detailBody.length) {
+  throw new Error('<CellTips>: the details table must match the summary in columns and rows');
+}
+
+const [legendHtml = '', legendText = ''] = /<p>(?<text>[^<]*·[^<]*)<\/p>/.exec(html) ?? [];
+const legend = new Map(
+  legendText
+    .split(' · ')
+    .map((entry) => [entry.slice(0, entry.indexOf(' ')), entry.slice(entry.indexOf(' ') + 1)]),
+);
+// A list, so entries wrap whole and screen readers count them.
+const legendList = `<ul class="cell-tip-legend" role="list">${[...legend]
+  .map(([icon, label]) => `<li>${icon} ${label}</li>`)
+  .join('')}</ul>`;
+
+const tip = (row: number, column: number, icon: string): string => {
+  const label = legend.get(icon);
+  if (label === undefined) {
+    throw new Error(`<CellTips>: the legend lacks "${icon}"`);
+  }
+  const id = `cell-tip-${String(row)}-${String(column)}`;
+  return `<button type="button" class="cell-tip-icon" aria-label="${label}" aria-describedby="${id}" style="anchor-name: --${id}">${icon}</button><span role="tooltip" id="${id}" class="cell-tip" style="position-anchor: --${id}">${detailBody[row]?.[column] ?? ''}</span>`;
+};
+
+let row = -1;
+const tipped = summary.replace(/<tbody>[\s\S]*<\/tbody>/, (tbody) =>
+  tbody.replaceAll(/<tr>[\s\S]*?<\/tr>/g, (tr) => {
+    row += 1;
+    let column = -1;
+    return tr.replaceAll(
+      /(?<open><td[^>]*>)(?<icon>[\s\S]*?)<\/td>/g,
+      (cell, open: string, icon: string) => {
+        column += 1;
+        return column === 0 ? cell : `${open}${tip(row, column, icon)}</td>`;
+      },
+    );
+  }),
+);
+---
+
+<Fragment set:html={html.replace(summary, tipped).replace(legendHtml, legendList)} />
+
+<script>
+  import { dismissOnEscape } from './cellTips.ts';
+
+  dismissOnEscape();
+</script>
+
+<style is:global>
+  .sl-markdown-content .cell-tip-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.5rem;
+    padding: 0;
+    list-style: none;
+  }
+
+  .sl-markdown-content .cell-tip-legend > li {
+    margin: 0;
+  }
+
+  .cell-tip-icon {
+    padding: 0.125rem 0.375rem;
+    border: 0;
+    border-radius: 0.25rem;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: help;
+  }
+
+  .cell-tip-icon:hover {
+    background: var(--sl-color-gray-6);
+  }
+
+  .cell-tip {
+    display: none;
+    /* Not `fixed`: Firefox misplaces one anchored in a scrolled table. */
+    position: absolute;
+    position-area: bottom;
+    position-try-fallbacks: flip-block;
+    z-index: var(--sl-z-index-menu);
+    width: max-content;
+    max-width: min(18rem, calc(100vw - 2rem));
+    padding: 0.375rem 0.625rem;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 0.375rem;
+    background: var(--sl-color-black);
+    box-shadow: var(--sl-shadow-md);
+    color: var(--sl-color-white);
+    font-size: var(--sl-text-sm);
+    line-height: 1.4;
+    text-align: start;
+  }
+
+  /* Without anchor positioning, the table's scroll box would clip a tooltip. */
+  @supports (anchor-name: --a) {
+    .cell-tip-icon:is(:hover, :focus):not([data-dismissed]) + .cell-tip,
+    .cell-tip:hover {
+      display: block;
+    }
+  }
+</style>
