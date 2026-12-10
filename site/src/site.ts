@@ -4,7 +4,20 @@ export const base = '/parla';
 export const description =
   'Type-safe i18n: one API, per-locale lazy loading, ICU and MessageFormat 2.';
 export const repo = 'https://github.com/parlajs/parla';
-export const showcase = 'https://parlajs.github.io/parla-showcase/';
+// Node reads this file too, where `import.meta` has no `env`.
+const dev = (import.meta as { env?: { DEV?: boolean } }).env?.DEV === true;
+// `astro dev` links the showcase's dev server, whose pages link back here.
+export const showcase = dev
+  ? 'http://localhost:5173/'
+  : 'https://parlajs.github.io/parla-showcase/';
+
+// In dev each app has its own server, as the showcase's `adapters.ts` sets; built, a folder of the index.
+const showcasePorts = { react: 5174, solid: 5175, svelte: 5176, vue: 5177 };
+
+export type ShowcaseApp = keyof typeof showcasePorts;
+
+export const showcaseApp = (framework: ShowcaseApp): string =>
+  dev ? `http://localhost:${showcasePorts[framework]}/` : `${showcase}${framework}/`;
 
 // `slug` fails the build for a page that does not exist
 export const sidebar = [
