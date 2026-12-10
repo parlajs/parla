@@ -4,7 +4,7 @@ import type { MessageInfo } from '../compile/info.ts';
 import type { FormatAdapter, ResolvedConfig, ResolvedNamespace } from '../config/config.ts';
 import type { Diagnostic } from '../diagnostics.ts';
 
-import { inherits } from './checks.ts';
+import { allowsGaps } from './checks.ts';
 import { compileLocale } from './locale.ts';
 import { namespaceDeclaration, namespaceModule } from './modules.ts';
 import { readCatalog } from './read.ts';
@@ -29,10 +29,12 @@ function readCatalogs(
     adapter,
     texts,
     diagnostics,
+    gaps,
   }: {
     config: ResolvedConfig;
     adapter: FormatAdapter;
     texts: ReadonlyArray<CatalogText>;
+    gaps: boolean;
   } & Pick<Output, 'diagnostics'>,
 ): Read {
   const catalogs = new Map<string, Map<string, Entry>>();
@@ -47,7 +49,7 @@ function readCatalogs(
         diagnostics.push({ ...d, namespace: ns.name, locale });
       },
     });
-    if (!read.exists && (locale === config.sourceLocale || !inherits(config, locale))) {
+    if (!read.exists && (locale === config.sourceLocale || !allowsGaps(config, { locale, gaps }))) {
       reported.add(locale);
       diagnostics.push({
         level: locale === config.sourceLocale ? 'error' : 'warning',
@@ -72,12 +74,14 @@ export function buildNamespace(
     texts,
     out,
     keep,
+    gaps,
   }: {
     config: ResolvedConfig;
     names: { readonly iface: string; readonly exported: string };
     texts: ReadonlyArray<CatalogText>;
     out: Output;
     keep: (key: string) => boolean;
+    gaps: boolean;
   },
 ): ReadonlyArray<string> {
   const { diagnostics, files } = out;
@@ -100,7 +104,7 @@ export function buildNamespace(
     });
     return [];
   }
-  const read = readCatalogs(ns, { config, adapter, texts, diagnostics });
+  const read = readCatalogs(ns, { config, adapter, texts, diagnostics, gaps });
   for (const key of read.catalogs.get(config.sourceLocale)?.keys() ?? []) {
     if (key === 'then' || key.endsWith('.then')) {
       diagnostics.push({
@@ -121,7 +125,7 @@ export function buildNamespace(
   for (const locale of locales) {
     files.set(
       path.join('messages', locale, `${ns.name}.js`),
-      compileLocale(locale, { ...read, config, ns, sourceInfo, diagnostics, keep }),
+      compileLocale(locale, { ...read, config, ns, sourceInfo, diagnostics, keep, gaps }),
     );
   }
   files.set(

@@ -36,6 +36,8 @@ A missing message or file warns, as a [diagnostic](/core/cli#diagnostics), excep
 
 An empty translation, `""`, is a translation: it renders blank and does not fall back.
 `parla check --strict` fails on warnings too, for CI once every locale is complete.
+`parla check --gaps` reports the gaps of a locale `fallbacks` lists too, naming the locale its text
+comes from, but not of a base's child that borrows only from its bases and the source.
 
 A borrowed message keeps its own language's plural rules: English in a Japanese page says "1 item".
 Its numbers and dates are the page's.

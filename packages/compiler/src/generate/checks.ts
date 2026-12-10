@@ -1,11 +1,27 @@
 import type { MessageInfo, ParamKind } from '../compile/info.ts';
 import type { ResolvedConfig } from '../config/config.ts';
-import { parents } from '../config/fallbacks.ts';
+import { fallbackChain, parents } from '../config/fallbacks.ts';
 import { paramType } from '../types/signature.ts';
 
-/** A locale with a parent (a fallback or its base) leaves gaps by design; the parent reports its own. */
-export function inherits(config: ResolvedConfig, locale: string): boolean {
-  return parents(config, locale).some((l) => l !== locale && config.locales.includes(l));
+/**
+ * A locale with a parent leaves gaps by design, as the parent reports its own; with `gaps`, only a
+ * base's child that borrows from its bases alone does, holding a few overrides.
+ */
+export function allowsGaps(
+  config: ResolvedConfig,
+  { locale, gaps }: { locale: string; gaps: boolean },
+): boolean {
+  const inherits = parents(config, locale).some((l) => l !== locale && config.locales.includes(l));
+  if (!gaps || !inherits) {
+    return inherits;
+  }
+  const isBase = (l: string): boolean => locale.startsWith(`${l}-`);
+  const chain = fallbackChain(config, locale);
+  // The source has every key, so nothing after it lends text; one outside `locales` lends only formats.
+  const lenders = chain
+    .slice(0, chain.indexOf(config.sourceLocale))
+    .filter((l) => config.locales.includes(l));
+  return config.locales.some((l) => isBase(l)) && lenders.every((l) => isBase(l));
 }
 
 const selectKeys = (kinds: ReadonlyArray<ParamKind>): Array<string> =>

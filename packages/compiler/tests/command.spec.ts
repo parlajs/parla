@@ -34,6 +34,38 @@ function fixture(): void {
   put('locales/it/app.json', { a: 'A', old: 'Vecchio' });
 }
 
+/** es, es-AR and fr fall back, each lacking `b`, es the `more` file too; es-MX lacks all. */
+function gapsFixture(): void {
+  rmSync(tmp, { recursive: true, force: true });
+  put(
+    'parla.config.ts',
+    configModule({
+      locales: ['en', 'it', 'es', 'es-MX', 'es-AR', 'fr'],
+      // es-MX borrows from its base alone: pt, not in locales, lends only formats; it, after en, none
+      fallbacks: {
+        es: ['it'],
+        'es-MX': ['pt', 'es', 'en', 'it'],
+        'es-AR': ['it', 'es'],
+        fr: ['en'],
+      },
+      namespaces: {
+        app: { format: 'icu', path: 'locales/{locale}/app.json' },
+        more: { format: 'icu', path: 'locales/{locale}/more.json' },
+      },
+    }),
+  );
+  for (const locale of ['en', 'it']) {
+    put(`locales/${locale}/app.json`, { a: 'A', b: 'B' });
+    put(`locales/${locale}/more.json`, { hi: 'Hi' });
+  }
+  put('locales/es/app.json', { a: 'A' });
+  put('locales/es-MX/app.json', {});
+  put('locales/es-AR/app.json', { a: 'A' });
+  put('locales/es-AR/more.json', { hi: 'Hola' });
+  put('locales/fr/app.json', { a: 'A' });
+  put('locales/fr/more.json', { hi: 'Salut' });
+}
+
 const MISSING =
   'warning [missing-translation] app › it › b, c: untranslated, using "en" (locales/it/app.json)';
 const UNKNOWN =
@@ -122,6 +154,43 @@ describe('parla', () => {
     put('locales/it/app.json', { a: 'A', b: 'B', c: 'C' });
     const clean = await parla('check', '--strict');
     expect(clean.run.code).toBe(0);
+  });
+
+  describe('--gaps', () => {
+    it("leaves a fallback locale's gaps alone without it", async () => {
+      gapsFixture();
+      const { run, out } = await parla('check', '--strict');
+      expect(run.code).toBe(0);
+      expect(out.slice(0, -1)).toStrictEqual([]);
+    });
+
+    it("reports a fallback locale's gaps, naming the fallback, and leaves a base's child alone", async () => {
+      gapsFixture();
+      const { run, out } = await parla('check', '--gaps');
+      expect(run.code).toBe(0);
+      expect(out.slice(0, -1)).toStrictEqual([
+        'warning [missing-translation] app › es › b: untranslated, using "it" (locales/es/app.json)',
+        'warning [missing-translation] app › es-AR › b: untranslated, using "it" (locales/es-AR/app.json)',
+        'warning [missing-translation] app › fr › b: untranslated, using "en" (locales/fr/app.json)',
+        'warning [missing-file] more › es: no such file: create it (locales/es/more.json)',
+      ]);
+    });
+
+    it('fails with --strict', async () => {
+      gapsFixture();
+      const { run, out } = await parla('check', '--strict', '--gaps');
+      expect(run.code).toBe(1);
+      expect(summary(out.at(-1))).toBe(
+        'parla check: 2 namespaces × 6 locales · 0 errors · 4 warnings',
+      );
+    });
+
+    it('works only with check', async () => {
+      fixture();
+      const { run, err } = await parla('build', '--gaps');
+      expect(run.code).toBe(1);
+      expect(err).toStrictEqual(['parla: --gaps works only with check']);
+    });
   });
 
   it('prints every diagnostic as JSON, one per key', async () => {

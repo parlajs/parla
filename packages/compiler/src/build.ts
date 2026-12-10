@@ -14,6 +14,8 @@ export interface BuildOptions {
   write?: boolean | undefined;
   /** Scan the sources `usage` lists, and prune if it says so; a watcher keeps every key. */
   usage?: boolean | undefined;
+  /** `check --gaps`: report a fallback locale's gaps, unless only its bases lend it text. */
+  gaps?: boolean | undefined;
 }
 
 export interface BuildResult {
@@ -29,7 +31,7 @@ export async function build(options: BuildOptions = {}): Promise<BuildResult> {
   const out: Output = { diagnostics: [], files: new Map() };
   const used =
     options.usage === true && config.usage ? await usedKeys(config.usage, config) : undefined;
-  buildNamespaces(config, { out, used });
+  buildNamespaces(config, { out, used, gaps: options.gaps === true });
   const { written, removed } =
     (options.write ?? true) ? writeOutput(config, out.files) : { written: [], removed: [] };
   return { config, diagnostics: out.diagnostics, written, removed };
