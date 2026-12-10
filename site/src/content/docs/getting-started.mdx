@@ -99,7 +99,11 @@ Add `src/parla/` to `.gitignore`. A clean checkout has none until Vite runs, so 
 that type-checks first runs `parla build`:
 
 ```json
-{ "scripts": { "build": "parla build && tsc -b && vite build" } }
+{
+  "scripts": {
+    "build": "parla build && tsc -b && vite build"
+  }
+}
 ```
 
 To load in a route instead, see [React](/adapters/react/overview#route-loaders).

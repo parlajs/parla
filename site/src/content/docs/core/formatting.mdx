@@ -54,7 +54,9 @@ createParla({
 ```
 
 ```json
-{ "shout": "{$name :capitalize}!" }
+{
+  "shout": "{$name :capitalize}!"
+}
 ```
 
 Its kind types the param: `'string'`, `'number'`, `'date'` (a `Date` or a timestamp) or `'list'`
@@ -78,7 +80,9 @@ createParla({ catalog, functions: { and: list('conjunction'), or: list('disjunct
 ```
 
 ```json
-{ "team": "By {$names :and}" }
+{
+  "team": "By {$names :and}"
+}
 ```
 
 `t.ns.team({ names: ['Ann', 'Bo', 'Cy'] })` is "By Ann, Bo, and Cy", and "Di Ann, Bo e Cy" in Italian.
@@ -106,7 +110,9 @@ createParla({
 ```
 
 ```json
-{ "edited": "Edited {$days :ago unit=day}" }
+{
+  "edited": "Edited {$days :ago unit=day}"
+}
 ```
 
 `t.ns.edited({ days: -1 })` is "Edited yesterday", and `-3` "Edited 3 days ago".

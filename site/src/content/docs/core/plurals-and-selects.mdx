@@ -18,7 +18,9 @@ A namespace's `format` picks [ICU](/formats/icu), [MF2](/formats/mf2) or
 <TabItem label="ICU">
 
 ```json
-{ "items": "{count, plural, =0 {Your cart is empty} one {# item} other {# items}}" }
+{
+  "items": "{count, plural, =0 {Your cart is empty} one {# item} other {# items}}"
+}
 ```
 
 </TabItem>
@@ -42,7 +44,9 @@ Exact values (`=0`, `0`) beat categories (`one`, from `Intl.PluralRules`), which
 <TabItem label="ICU">
 
 ```json
-{ "rank": "You finished {place, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}" }
+{
+  "rank": "You finished {place, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}"
+}
 ```
 
 </TabItem>
@@ -113,7 +117,9 @@ When every branch needs the same params, a call likewise takes the keys, `other`
 no other literal:
 
 ```json
-{ "reply": "{who, select, female {She} male {He} other {They}} replied" }
+{
+  "reply": "{who, select, female {She} male {He} other {They}} replied"
+}
 ```
 
 ```ts
