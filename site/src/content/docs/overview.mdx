@@ -1,0 +1,39 @@
+---
+title: Overview
+description: What Parla is, why it exists, and where to start.
+---
+
+Parla is type-safe i18n for TypeScript: one API for React, Solid, Svelte and Vue, a chunk per
+locale and namespace, and messages in ICU or MessageFormat 2.
+
+A missing key, a missing param, a namespace read before it loads: each renders a blank, and
+TypeScript could catch each. Parla makes the types match what runs.
+
+## The name
+
+_Parla_, pronounced /ˈparla/ ("PAR-lah"), is Italian for "speaks" (and "speak!"), from the verb
+_parlare_, "to speak".
+
+## Why Parla
+
+- **`t` is proof of loading.** It holds only the namespaces sure to be loaded; reading another is a
+  type error.
+  Namespaces are imports, so types and bundle follow the same imports.
+- **Params come from the message**: a plural's number, a select's params per branch, a callback per
+  rich-text tag.
+- **One way to call each thing.** `load` and `useParla` always take a list, so tooling such as
+  [x18n](/tooling/x18n) reads one shape.
+- **No flash on switch.** `switchLocale` loads first, then switches.
+- **ICU and MessageFormat 2**, per namespace.
+- **No locale data to ship.** Formatting uses `Intl`.
+- **Monorepos.** One package owns each namespace; apps import it.
+
+[Comparison](/comparison) sets these against other libraries.
+
+## Next
+
+- [Getting started](/getting-started): install Parla and write a first catalog.
+- Migrating: [from i18next](/migrating/i18next) or [from react-intl](/migrating/react-intl).
+- [Showcase](https://parlajs.github.io/parla-showcase/): every feature running, in each framework.
+
+Parla is built with the help of AI coding tools.

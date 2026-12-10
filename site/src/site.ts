@@ -11,12 +11,11 @@ export const sidebar = [
   {
     label: 'Introduction',
     items: [
-      { label: 'Why Parla', slug: 'why' },
+      { label: 'Overview', slug: 'overview' },
       {
         label: 'Getting started',
         slug: 'getting-started',
       },
-      { label: 'Migrating', slug: 'migrating' },
       { label: 'AI agents', slug: 'agents' },
     ],
   },
@@ -110,6 +109,20 @@ export const sidebar = [
       { label: '@parlajs/core', slug: 'core/api' },
       { label: 'CLI and Vite plugin', slug: 'core/cli' },
       { label: 'parla.config.ts', slug: 'core/config' },
+    ],
+  },
+  {
+    label: 'Other libraries',
+    items: [
+      { label: 'Comparison', slug: 'comparison' },
+      {
+        label: 'Migrating',
+        collapsed: true,
+        items: [
+          { label: 'From i18next', slug: 'migrating/i18next' },
+          { label: 'From react-intl', slug: 'migrating/react-intl' },
+        ],
+      },
     ],
   },
   {

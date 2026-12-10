@@ -71,7 +71,9 @@
 
 /* A mask takes the text's colour, in light and dark. Icons: Simple Icons, CC0. */
 h1[data-framework]::before,
-.sidebar-content summary:has(~ ul > li > a[href$='/overview/']) .group-label::before {
+.sidebar-content
+  summary:has(~ ul > li > a[href*='/adapters/'][href$='/overview/'])
+  .group-label::before {
   content: '';
   display: inline-block;
   flex-shrink: 0;

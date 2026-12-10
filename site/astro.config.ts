@@ -42,6 +42,8 @@ export default defineConfig({
     ),
     '/adapters/react-testing': `${base}/adapters/react/testing/`,
     '/adapters/nextjs': `${base}/adapters/react/nextjs/`,
+    '/why': `${base}/overview/`,
+    '/migrating': `${base}/migrating/i18next/`,
   },
   markdown: {
     processor: unified({
