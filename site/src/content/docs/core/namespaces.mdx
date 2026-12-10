@@ -106,7 +106,13 @@ A catalog has no arrays: a list is a group keyed `0`, `1`, …, which `Object.va
 order, as JavaScript orders integer keys. An item added later then shows without a code change:
 
 ```json
-{ "steps": { "0": "Pick a size", "1": "Add to cart", "2": "Check out" } }
+{
+  "steps": {
+    "0": "Pick a size",
+    "1": "Add to cart",
+    "2": "Check out"
+  }
+}
 ```
 
 ```ts

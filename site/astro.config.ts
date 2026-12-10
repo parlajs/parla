@@ -65,8 +65,8 @@ export default defineConfig({
         themes: ['github-dark-dimmed', 'github-light'],
         styleOverrides: {
           codeBackground: 'var(--sl-color-black)',
-          borderColor: 'var(--sl-color-gray-6)',
-          borderRadius: '0.5rem',
+          borderColor: 'var(--sl-color-gray-5)',
+          borderRadius: '0.75rem',
           frames: { shadowColor: 'transparent', editorTabBarBackground: 'var(--sl-color-gray-7)' },
         },
       },
