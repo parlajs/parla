@@ -22,6 +22,7 @@ Options
   -c, --config <file>   Config file (default: parla.config.ts, then .mts)
   -w, --watch           Rebuild on change (build)
       --strict          Treat warnings as errors
+      --gaps            Also report gaps in locales with fallbacks (check)
       --json            Print diagnostics as JSON (check)
       --format <name>   mf2 or icu (init; default mf2)
       --locales <list>  Comma-separated, source first (init; default en)
@@ -59,6 +60,7 @@ const ARGS = {
     config: { type: 'string', short: 'c' },
     watch: { type: 'boolean', short: 'w' },
     strict: { type: 'boolean' },
+    gaps: { type: 'boolean' },
     json: { type: 'boolean' },
     format: { type: 'string' },
     locales: { type: 'string' },
@@ -97,6 +99,9 @@ function misuse(
   // As typed: `false` comes only from `--no-…`.
   const flag = (name: keyof Parsed['values']): string =>
     `--${values[name] === false ? 'no-' : ''}${name}`;
+  if (values.gaps !== undefined && command !== 'check') {
+    return `${flag('gaps')} works only with check`;
+  }
   if (command === 'init') {
     const option = NOT_INIT.find((name) => values[name] !== undefined);
     return option ? `${flag(option)} does not work with init` : '';
@@ -187,7 +192,13 @@ export async function runCommand(
 
   const run = async (): Promise<{ failed: boolean; config: ResolvedConfig }> => {
     const started = performance.now();
-    const result = await build({ cwd, config: values.config, write, usage: !values.watch });
+    const result = await build({
+      cwd,
+      config: values.config,
+      write,
+      usage: !values.watch,
+      gaps: values.gaps,
+    });
     const { diagnostics, config } = result;
     const reports = formatDiagnostics(diagnostics);
     const errors = reports.filter((r) => r.level === 'error').length;

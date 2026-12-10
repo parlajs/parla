@@ -17,6 +17,7 @@ Builds catalogs into typed namespaces. Install it, then the
 parla build [--watch]   catalog.js, namespaces/, messages/
 parla check [--json]    validate; exit 1 on errors
             [--strict]  warnings fail too
+            [--gaps]    gaps in locales with fallbacks warn too
 parla init              parla.config.ts, catalogs, .gitignore, AGENTS.md; prints what is left
 parla --version         the compiler's version
 ```
@@ -26,6 +27,7 @@ parla --version         the compiler's version
 | `-c, --config <file>` | `build`, `check` | `parla.config.ts`                      |
 | `-w, --watch`         | `build`          | Rebuilds on catalog or config change   |
 | `--strict`            | `build`, `check` | Warnings exit 1                        |
+| `--gaps`              | `check`          | Reports gaps in locales with fallbacks |
 | `--json`              | `check`          | Diagnostics as JSON                    |
 | `--format <name>`     | `init`           | `mf2`, or `icu`                        |
 | `--locales <list>`    | `init`           | `en`; comma-separated, source first    |
@@ -131,4 +133,4 @@ import { build, formatDiagnostic } from '@parlajs/compiler';
 const { diagnostics, written } = await build({ cwd: 'packages/i18n', write: false });
 ```
 
-`usage: true` reads the config's `usage` sources, and prunes if it says so.
+`usage: true` reads the config's `usage` sources, and prunes if it says so; `gaps: true` is `check --gaps`.

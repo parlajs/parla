@@ -57,7 +57,7 @@ function unusedKeys(
  */
 export function buildNamespaces(
   config: ResolvedConfig,
-  { out, used }: { out: Output; used: ReadonlyMap<string, Used> | undefined },
+  { out, used, gaps }: { out: Output; used: ReadonlyMap<string, Used> | undefined; gaps: boolean },
 ): void {
   const ifaces = interfaceNames(config.namespaces.map((ns) => ns.name));
   const exports = exportNames(ifaces);
@@ -75,7 +75,7 @@ export function buildNamespaces(
   for (const ns of config.namespaces) {
     const names = { iface: ifaces.get(ns.name) ?? '', exported: exports.get(ns.name) ?? '' };
     const files = config.locales.map((locale) => ns.file(locale));
-    const settings = JSON.stringify([shared, ns.format, names, files]);
+    const settings = JSON.stringify([shared, ns.format, names, files, gaps]);
     const adapter = config.formats[ns.format];
     const texts = files.map((file) => readText(file));
     const keep = (key: string): boolean => !prune || !prunable(used.get(ns.name), key);
@@ -88,7 +88,7 @@ export function buildNamespaces(
       built.kept !== (prune ? built.keys.filter((key) => keep(key)).join('\n') : undefined)
     ) {
       const fresh: Output = { diagnostics: [], files: new Map() };
-      const keys = buildNamespace(ns, { config, names, texts, out: fresh, keep });
+      const keys = buildNamespace(ns, { config, names, texts, out: fresh, keep, gaps });
       placeDiagnostics(fresh.diagnostics, { files, texts, adapter });
       built = {
         settings,

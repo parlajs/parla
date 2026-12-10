@@ -7,7 +7,7 @@ import { fallbackChain } from '../config/fallbacks.ts';
 import type { Diagnostic, Unplaced } from '../diagnostics.ts';
 import { missingPlurals, samePlurals } from '../plurals.ts';
 
-import { inherits, mismatches, omissions } from './checks.ts';
+import { allowsGaps, mismatches, omissions } from './checks.ts';
 import { emitFactory, treeOf } from './chunk.ts';
 import { HEADER, PRUNED } from './modules.ts';
 import type { Entry } from './read.ts';
@@ -24,6 +24,8 @@ export interface LocaleInput {
   readonly diagnostics: Array<Diagnostic>;
   /** Whether the chunk has a key: all are compiled, for their diagnostics. */
   readonly keep: (key: string) => boolean;
+  /** Report a fallback locale's gaps too. */
+  readonly gaps: boolean;
 }
 
 interface Context extends LocaleInput {
@@ -126,7 +128,7 @@ export function compileLocale(locale: string, input: LocaleInput): string {
     locale,
     own,
     chain: fallbackChain(config, locale),
-    gapsAllowed: inherits(config, locale),
+    gapsAllowed: allowsGaps(config, { locale, gaps: input.gaps }),
     at,
   };
 
