@@ -1,17 +1,20 @@
 ---
 import { Icon } from '@astrojs/starlight/components';
 
-import { showcase } from '../site.ts';
+import { showcaseApp } from '../site.ts';
+import type { ShowcaseApp } from '../site.ts';
 
 // oxlint-disable-next-line no-undef -- Astro's own global
 const { entry } = Astro.locals.starlightRoute;
 // Not on subpages, such as React's testing
-const framework = /^adapters\/(?<name>react|solid|svelte|vue)\/overview$/.exec(entry.id)?.groups?.['name'];
+const framework = /^adapters\/(?<name>react|solid|svelte|vue)\/overview$/.exec(entry.id)?.groups?.['name'] as
+  | ShowcaseApp
+  | undefined;
 ---
 
 {
   framework && (
-    <a class="live-demo not-content" href={`${showcase}${framework}/`} data-framework={framework}>
+    <a class="live-demo not-content" href={showcaseApp(framework)} data-framework={framework}>
       Live demo<span class="sr-only">: the showcase on {entry.data.title}</span>
       <Icon name="right-arrow" size="1rem" />
     </a>
