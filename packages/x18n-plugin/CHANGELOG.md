@@ -1,5 +1,12 @@
 # @parlajs/x18n-plugin
 
+## 0.2.1
+
+### Patch Changes
+
+- Updated dependencies [[`5816a40`](https://github.com/parlajs/parla/commit/5816a40680f359832b4c6a29d7ac4ec9486f1d5f)]:
+  - @parlajs/compiler@0.3.0
+
 ## 0.2.0
 
 ### Minor Changes

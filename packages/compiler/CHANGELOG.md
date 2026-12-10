@@ -1,5 +1,11 @@
 # @parlajs/compiler
 
+## 0.3.0
+
+### Minor Changes
+
+- [#239](https://github.com/parlajs/parla/pull/239) [`5816a40`](https://github.com/parlajs/parla/commit/5816a40680f359832b4c6a29d7ac4ec9486f1d5f) - feat: `parla check --gaps` reports gaps in locales with a fallback
+
 ## 0.2.1
 
 ### Patch Changes
