@@ -71,8 +71,6 @@ export default defineConfig({
         },
       },
       components: { PageTitle: './src/components/PageTitle.astro' },
-      // Starlight's looks up a `404` entry, which Astro 7 warns about when it is missing.
-      disable404Route: true,
       customCss: ['./src/styles/theme.css', './src/styles/site.css'],
       plugins: [
         starlightLinksValidator({ components: [['FeatureCard', 'href']] }),

@@ -211,4 +211,5 @@ oxlint (type-aware) and oxfmt, from `@marcalexiei/oxlint-config` and `@marcalexi
   writes a `patch` changeset for a `dependencies` bump in `packages/*`.
 - **pnpm 12.x**; `pnpm-workspace.yaml` gives each setting's reason. `allowBuilds` lists only
   packages still in the graph (`pnpm why <pkg>`).
-- **`minimumReleaseAge` exempts only the first-party configs, by name**, in pnpm and Renovate.
+- **`minimumReleaseAge` exempts only the first-party configs, by name**, in pnpm and Renovate, and in pnpm
+  an upstream fix we wait for, by version, until it is three days old.
