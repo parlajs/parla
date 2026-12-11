@@ -73,7 +73,7 @@
   display: block;
   width: 62%;
   height: auto;
-  margin: 0 0 0.25rem 12%;
+  margin: 0 auto 0.25rem;
 }
 
 /* Registered, so the tail's colour animates with the border it is drawn in. */
