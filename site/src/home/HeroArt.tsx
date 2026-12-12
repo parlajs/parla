@@ -1,27 +1,9 @@
 'use client';
 import type { CSSProperties, ReactNode } from 'react';
 
-import './home.css';
+import { speaks } from './speaks.ts';
 
-const speaks = [
-  ['it', 'parla'],
-  ['en', 'speaks'],
-  ['de', 'spricht'],
-  ['es', 'habla'],
-  ['ja', '話す'],
-  ['fr', 'parle'],
-  ['el', 'μιλάει'],
-  ['pt', 'fala'],
-  ['ru', 'говорит'],
-  ['nl', 'spreekt'],
-  ['ar', 'يتكلم'],
-  ['pl', 'mówi'],
-  ['zh', '说'],
-  ['sv', 'talar'],
-  ['ko', '말한다'],
-  ['tr', 'konuşur'],
-  ['ro', 'vorbește'],
-] as const;
+import './home.css';
 
 /** Seconds each word shows. */
 const SAY = 2;
