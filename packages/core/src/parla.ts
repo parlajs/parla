@@ -125,6 +125,19 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
   const missingIn = (locale: Locale): Array<number> =>
     [...loaded].filter((id) => !isLoaded(id, locale));
 
+  const notify = (): void => {
+    for (const listener of listeners) {
+      try {
+        listener();
+      } catch (error) {
+        // Reported as an event listener's is, so the others still run and the switch stands.
+        queueMicrotask(() => {
+          throw error;
+        });
+      }
+    }
+  };
+
   // Not a getter: V8 keeps an object that has one, and all it closes over, until a full collection.
   const parla: Mutable<Node> = {
     locale: known(options.locale ?? sourceLocale),
@@ -156,9 +169,7 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
           parla.locale = next;
           parla.pending = pending;
           parla.error = error;
-          for (const listener of listeners) {
-            listener();
-          }
+          notify();
         }
       };
       lastReport = report;

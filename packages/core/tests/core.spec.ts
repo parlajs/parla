@@ -499,6 +499,29 @@ describe(createParla, () => {
     expect(parla.locale).toBe('en');
   });
 
+  it('runs every listener and switches, though one throws, then reports its error', async () => {
+    const parla = createParla({ catalog });
+    const thrown = new Error('listener');
+    const reported: Array<() => void> = [];
+    const queue = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation((callback) => {
+      reported.push(callback);
+    });
+    onTestFinished(() => {
+      queue.mockRestore();
+    });
+    const after = vi.fn<() => void>();
+    parla.subscribe(() => {
+      throw thrown;
+    });
+    parla.subscribe(after);
+    await parla.switchLocale('it');
+    queue.mockRestore();
+    expect([parla.locale, parla.error]).toStrictEqual(['it', undefined]);
+    expect(after).toHaveBeenCalledTimes(1);
+    expect(reported).toHaveLength(1);
+    expect(reported[0]).toThrow(thrown);
+  });
+
   it('marks settled promises for React and retries a failed download a second later', async () => {
     const failure = new Error('offline');
     let attempts = 0;
