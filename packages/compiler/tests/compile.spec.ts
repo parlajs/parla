@@ -316,6 +316,25 @@ describe('MF2', () => {
     expect(out).toStrictEqual(['Read the ', { a: 'guide' }, { br: true }, 'now']);
   });
 
+  it('renders markup inside markup', () => {
+    const tags = {
+      name: 'Ann',
+      b: (c: unknown): object => ({ b: c }),
+      link,
+      i: (c: unknown): object => ({ i: c }),
+    };
+    const tree = ['Hi ', { b: ['bold ', { link: 'here' }, ' and ', { i: 'Ann' }] }, '!'];
+    expect(
+      run('mf2', 'Hi {#b}bold {#link}here{/link} and {#i}{$name}{/i}{/b}!', tags),
+    ).toStrictEqual(tree);
+    expect(run('icu', 'Hi <b>bold <link>here</link> and <i>{name}</i></b>!', tags)).toStrictEqual(
+      tree,
+    );
+    expect(run('icu', '<b><i><link>deep</link></i></b>', tags)).toStrictEqual([
+      { b: [{ i: [{ link: 'deep' }] }] },
+    ]);
+  });
+
   it('reads no callback every object inherits', () => {
     const source = '{#toString}guide{/toString}{#valueOf/}';
     expect(run('mf2', source)).toBe('guide');
@@ -351,6 +370,12 @@ describe('MF2', () => {
     expect(() => compile('mf2', '{#b}x{/i}')).toThrow('closing markup {/i} has no matching open');
     expect(() => compile('mf2', '{$x :sparkle}')).toThrow(/unknown function :sparkle/);
     expect(() => compile('mf2', '{#b}never closed')).toThrow(/never closed/);
+    expect(() => compile('mf2', '{#b}{#i}x{/b}{/i}')).toThrow(
+      'closing markup {/b} has no matching open',
+    );
+    expect(() => compile('icu', '<b><i>x</b></i>')).toThrow(
+      'closing markup {/b} has no matching open',
+    );
     // i18next keeps tags and values apart, so a converted catalog may reuse a name.
     expect(() => compile('icu', '<score>{score}</score>/100')).toThrow(
       '"score" names both markup and a param: rename one',

@@ -583,3 +583,52 @@ describe('params holding HTML', () => {
     expect(container.textContent).toBe(`Hi ${payload}, ${payload}`);
   });
 });
+
+describe('nested markup', () => {
+  it('renders a tag inside a tag', async () => {
+    interface NestedKind extends NamespaceKind {
+      readonly messages: {
+        hi: (params: {
+          name: string;
+          b: (children: ReactNode) => ReactNode;
+          link: (children: ReactNode) => ReactNode;
+          i: (children: ReactNode) => ReactNode;
+        }) => ReactNode;
+      };
+    }
+    const nested: Namespace<'nested', NestedKind, 'en' | 'it'> = {
+      name: 'nested',
+      load: {
+        en: async () =>
+          Promise.resolve({
+            default: ($) => ({
+              hi: (p: Record<string, unknown>) =>
+                $.rich([
+                  'Hi ',
+                  $.tag(p, 'b', [
+                    'bold ',
+                    $.tag(p, 'link', ['here']),
+                    ' and ',
+                    $.tag(p, 'i', [$.str(p['name'])]),
+                  ]),
+                  '!',
+                ]),
+            }),
+          }),
+        it: offline,
+      },
+    };
+    const t = await createParla({ catalog }).load([nested]);
+    const { container } = render(
+      <p>
+        {t.nested.hi({
+          name: 'Ann',
+          b: (c) => <b>{c}</b>,
+          link: (c) => <a href="/x">{c}</a>,
+          i: (c) => <i>{c}</i>,
+        })}
+      </p>,
+    );
+    expect(container.innerHTML).toBe('<p>Hi <b>bold <a href="/x">here</a> and <i>Ann</i></b>!</p>');
+  });
+});

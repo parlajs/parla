@@ -6,11 +6,12 @@ import type { Catalog } from '../src/index.ts';
 
 import Gate from './Gate.svelte';
 import Held from './Held.svelte';
+import Nested from './Nested.svelte';
 import { page } from './page.svelte.ts';
 import Parent from './Parent.svelte';
 import Root from './Root.svelte';
 import Shop from './Shop.svelte';
-import { broken, extra, shop } from './shop.ts';
+import { broken, extra, nested, shop } from './shop.ts';
 import Status from './Status.svelte';
 import Title from './Title.svelte';
 
@@ -201,5 +202,14 @@ describe('@parlajs/svelte', () => {
   it('explains a missing provider', () => {
     show({ child: Title });
     expect(text('em')).toMatch(/ParlaProvider/);
+  });
+
+  it('renders a tag inside a tag', async () => {
+    const t = await createParla({ catalog }).load([nested]);
+    mounted.push(mount(Nested, { target: document.body, props: { t } }));
+    flushSync();
+    expect(document.body.innerHTML.replaceAll(/<!--.*?-->/g, '')).toBe(
+      '<p>Hi <b>bold <a href="/x">here</a> and <i>Ann</i></b>!</p>',
+    );
   });
 });
