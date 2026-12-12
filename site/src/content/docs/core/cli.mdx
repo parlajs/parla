@@ -85,7 +85,7 @@ its counts, have one line per problem, naming its first keys; `--json` lists the
 ## Unused messages
 
 ```ts
-usage: { include: ['src/**/*.{ts,tsx,vue}'], exclude: ['src/parla/**'], prune: true },
+usage: { include: ['src/**/*.{ts,tsx,svelte,vue}'], exclude: ['src/parla/**'], prune: true },
 ```
 
 `check` and `build` read these sources as the [x18n plugin](/tooling/x18n#what-it-reads) does, and
@@ -109,7 +109,7 @@ again a chunk a pruned build beside them cut.
 ```ts
 import { parla } from '@parlajs/compiler/vite';
 
-export default defineConfig({ plugins: [parla(), react()] });
+export default defineConfig({ plugins: [parla()] }); // beside your framework's plugin
 ```
 
 | Option   |                                                                                                      |

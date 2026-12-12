@@ -58,10 +58,12 @@ markup: ['strong'],
 `Translations<typeof ns, Node>`. Core joins strings; [framework adapters](/adapters/writing-an-adapter)
 pass their own.
 
-| Instance                            | `Node`      | `t.home.terms(…)` returns |
-| ----------------------------------- | ----------- | ------------------------- |
-| `createParla` from `@parlajs/core`  | `string`    | a `string`                |
-| `createParla` from `@parlajs/react` | `ReactNode` | a `ReactNode`             |
+| `createParla` from                                       | `Node`                       |
+| -------------------------------------------------------- | ---------------------------- |
+| `@parlajs/core`                                          | `string`                     |
+| [`@parlajs/react`](/adapters/react/overview#rich-text)   | `ReactNode`                  |
+| [`@parlajs/solid`](/adapters/solid/overview#rich-text)   | `Element`                    |
+| [`@parlajs/svelte`](/adapters/svelte/overview#rich-text) | `Rich`, rendered by `<Rich>` |
+| [`@parlajs/vue`](/adapters/vue/overview#rich-text)       | `VNodeChild`                 |
 
-Messages without markup return `string` in both, so one namespace serves a React app and, say,
-emails. Live: [React](/adapters/react/overview#rich-text).
+Messages without markup return `string` in all, so one namespace serves an app and, say, emails.

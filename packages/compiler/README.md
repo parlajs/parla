@@ -16,7 +16,7 @@ parla build   # or the Vite plugin, which rebuilds on every catalog change
 ```ts
 import { parla } from '@parlajs/compiler/vite';
 
-export default defineConfig({ plugins: [parla(), react()] });
+export default defineConfig({ plugins: [parla()] }); // beside your framework's plugin
 ```
 
 Docs: [CLI and Vite plugin](https://parlajs.github.io/parla/core/cli/),

@@ -58,6 +58,8 @@ zone.
 
 Render with the request's instance and put its locale in `<html lang dir>`. The client creates its
 instance in that locale and zone; otherwise hydration fails and re-renders in the source locale.
+The example is React's; for the others see [Solid](/adapters/solid/overview#server),
+[SvelteKit](/adapters/svelte/overview#route-loaders) and [Nuxt](/adapters/vue/overview#route-loaders).
 
 ```tsx
 // server: createParla from @parlajs/react, so rich text is React nodes
@@ -100,8 +102,8 @@ export default async function Checkout({ parla }: { parla: Parla }) {
 ## HTML emails
 
 A string instance inserts params as they are. For HTML, pass `escape`: it escapes every param, and
-leaves translations and markup as written. React escapes on its own, so
-`@parlajs/react` takes no `escape`.
+leaves translations and markup as written. Frameworks escape on their own, so
+the adapters take no `escape`.
 
 Translations are HTML here: write `&lt;` for a literal `<`, and trust or review whoever writes them.
 

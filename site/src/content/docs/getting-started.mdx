@@ -1,12 +1,11 @@
 ---
 title: 'Getting started'
-description: React and Vite, or the CLI with any bundler.
+description: Catalogs, the compiler and core; then your framework's adapter.
 ---
 
 import PackageManagers from '../../components/PackageManagers.astro';
 
-An app needs TypeScript 5.4 or later, and React 19, Solid 2, Svelte 5.55.1 or Vue 3.5. The compiler
-runs on Node 22.18 or later.
+An app needs TypeScript 5.4 or later. The compiler runs on Node 22.18 or later.
 
 Parla is `0.x`: a minor release may break, and its changelog says what to change. Upgrade
 the `@parlajs/*` packages together, then run `parla build` again.
@@ -21,11 +20,11 @@ It writes `parla.config.ts`, a `locales/{locale}/common.json` per locale, the `s
 `.gitignore` and the [rules for AI agents](/agents), never over a file that exists. Then it prints the packages to install, for the framework in
 `package.json`, the Vite plugin to add, and `parla build` before a `tsc` in the `build` script. `--locales` lists the locales, `en` if left out; `--format icu` picks ICU over MF2; `--catalogs` another folder.
 
-The same steps by hand follow.
+## By hand
 
-## React + Vite
+<PackageManagers add="@parlajs/core" dev="@parlajs/compiler @parlajs/format-mf2" />
 
-<PackageManagers add="@parlajs/react @parlajs/core" dev="@parlajs/compiler @parlajs/format-mf2" />
+With a framework, add [its adapter](#framework-adapters) too.
 
 One catalog per locale and namespace, `locales/en/checkout.json`:
 
@@ -34,8 +33,7 @@ One catalog per locale and namespace, `locales/en/checkout.json`:
   "title": "Checkout",
   "cart": {
     "items": ".input {$count :number}\n.match $count\none {{{$count} item}}\n* {{{$count} items}}"
-  },
-  "terms": "Accept the {#link}terms{/link}"
+  }
 }
 ```
 
@@ -57,42 +55,14 @@ export default defineConfig({
 `formats` lists the syntaxes the catalogs use: [MF2](/formats/mf2), [ICU](/formats/icu) from
 `@parlajs/format-icu`, or [your own](/formats/writing-an-adapter).
 
-`vite.config.ts`. The plugin rebuilds on every catalog change:
+`vite.config.ts`: add the plugin beside your framework's. It rebuilds on every catalog change; without
+Vite, run [`parla build`](/core/cli#without-vite):
 
 ```ts
 import { parla } from '@parlajs/compiler/vite';
-import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
-export default defineConfig({ plugins: [parla(), react()] });
-```
-
-The app:
-
-```tsx
-import { createParla, matchLocale, ParlaLoad, ParlaProvider, useParla } from '@parlajs/react';
-import { createRoot } from 'react-dom/client';
-
-import { catalog } from './parla/catalog.js';
-import { checkout } from './parla/namespaces/checkout.js';
-
-const parla = createParla({
-  catalog,
-  locale: matchLocale(navigator.languages, catalog.locales, catalog.sourceLocale),
-});
-
-function Cart() {
-  const { t } = useParla([checkout]); // suspends until loaded
-  return <h1>{t.checkout.cart.items({ count: 3 })}</h1>;
-}
-
-createRoot(document.querySelector('#root')!).render(
-  <ParlaProvider parla={parla}>
-    <ParlaLoad namespaces={[checkout]} fallback={null}>
-      <Cart />
-    </ParlaLoad>
-  </ParlaProvider>,
-);
+export default defineConfig({ plugins: [parla()] });
 ```
 
 Add `src/parla/` to `.gitignore`. A clean checkout has none until Vite runs, so a `build` script
@@ -106,18 +76,39 @@ that type-checks first runs `parla build`:
 }
 ```
 
-To load in a route instead, see [React](/adapters/react/overview#route-loaders).
+The app, in core; with a framework, [its adapter's page](#framework-adapters) has the setup:
 
-Without Vite, run [`parla build`](/core/cli#without-vite) beside any bundler with `import()`. Elsewhere, use the
-[Solid](/adapters/solid/overview), [Svelte](/adapters/svelte/overview) or [Vue](/adapters/vue/overview) adapter, or
-[`@parlajs/core`](/core/loading).
+```ts
+import { createParla, matchLocale } from '@parlajs/core';
+
+import { catalog } from './parla/catalog.js';
+import { checkout } from './parla/namespaces/checkout.js';
+
+const parla = createParla({
+  catalog,
+  locale: matchLocale(navigator.languages, catalog.locales, catalog.sourceLocale),
+});
+const t = await parla.load([checkout]);
+t.checkout.cart.items({ count: 3 }); // "3 items"
+```
 
 ## Layers
 
-| Layer                          | Package                                                                                                                                                   | Does                                    |
-| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
-| [Format adapter](/formats/icu) | `@parlajs/format-icu`, `@parlajs/format-mf2`                                                                                                              | Parses a syntax into the MF2 data model |
-| [Compiler](/core/cli)          | `@parlajs/compiler`                                                                                                                                       | Builds catalogs into typed namespaces   |
-| [Core](/core/api)              | `@parlajs/core`                                                                                                                                           | Runtime: locale state, loading, `Intl`  |
-| Framework adapter              | [`@parlajs/react`](/adapters/react/overview), [`solid`](/adapters/solid/overview), [`svelte`](/adapters/svelte/overview), [`vue`](/adapters/vue/overview) | `useParla`, `useLocale`                 |
-| [Tooling](/tooling/x18n)       | `@parlajs/x18n-plugin`                                                                                                                                    | Optional: catalogs and usages for x18n  |
+| Layer                          | Package                                      | Does                                    |
+| ------------------------------ | -------------------------------------------- | --------------------------------------- |
+| [Format adapter](/formats/icu) | `@parlajs/format-icu`, `@parlajs/format-mf2` | Parses a syntax into the MF2 data model |
+| [Compiler](/core/cli)          | `@parlajs/compiler`                          | Builds catalogs into typed namespaces   |
+| [Core](/core/api)              | `@parlajs/core`                              | Runtime: locale state, loading, `Intl`  |
+| [Tooling](/tooling/x18n)       | `@parlajs/x18n-plugin`                       | Optional: catalogs and usages for x18n  |
+
+## Framework adapters
+
+An adapter re-exports what an app needs from core, with `useParla`, `useLocale` and `<ParlaLoad>`.
+Install it beside `@parlajs/core`, then follow its page:
+
+| Framework                           | Package           | Requires      |
+| ----------------------------------- | ----------------- | ------------- |
+| [React](/adapters/react/overview)   | `@parlajs/react`  | React 19      |
+| [Solid](/adapters/solid/overview)   | `@parlajs/solid`  | Solid 2       |
+| [Svelte](/adapters/svelte/overview) | `@parlajs/svelte` | Svelte 5.55.1 |
+| [Vue](/adapters/vue/overview)       | `@parlajs/vue`    | Vue 3.5       |
