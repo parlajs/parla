@@ -1,9 +1,7 @@
 ---
 title: 'Getting started'
-description: Vite with React, Solid, Svelte or Vue, or the CLI with any bundler.
+description: Catalogs, the compiler and core; then your framework's adapter.
 ---
-
-import { TabItem, Tabs } from '@astrojs/starlight/components';
 
 import PackageManagers from '../../components/PackageManagers.astro';
 
@@ -25,32 +23,9 @@ It writes `parla.config.ts`, a `locales/{locale}/common.json` per locale, the `s
 
 The same steps by hand follow.
 
-## With Vite
+## By hand
 
-The adapter for your framework, and the compiler:
-
-<Tabs syncKey="framework">
-<TabItem label="React">
-
-<PackageManagers add="@parlajs/react @parlajs/core" dev="@parlajs/compiler @parlajs/format-mf2" />
-
-</TabItem>
-<TabItem label="Solid">
-
-<PackageManagers add="@parlajs/solid @parlajs/core" dev="@parlajs/compiler @parlajs/format-mf2" />
-
-</TabItem>
-<TabItem label="Svelte">
-
-<PackageManagers add="@parlajs/svelte @parlajs/core" dev="@parlajs/compiler @parlajs/format-mf2" />
-
-</TabItem>
-<TabItem label="Vue">
-
-<PackageManagers add="@parlajs/vue @parlajs/core" dev="@parlajs/compiler @parlajs/format-mf2" />
-
-</TabItem>
-</Tabs>
+<PackageManagers add="@parlajs/core" dev="@parlajs/compiler @parlajs/format-mf2" />
 
 One catalog per locale and namespace, `locales/en/checkout.json`:
 
@@ -59,8 +34,7 @@ One catalog per locale and namespace, `locales/en/checkout.json`:
   "title": "Checkout",
   "cart": {
     "items": ".input {$count :number}\n.match $count\none {{{$count} item}}\n* {{{$count} items}}"
-  },
-  "terms": "Accept the {#link}terms{/link}"
+  }
 }
 ```
 
@@ -82,199 +56,15 @@ export default defineConfig({
 `formats` lists the syntaxes the catalogs use: [MF2](/formats/mf2), [ICU](/formats/icu) from
 `@parlajs/format-icu`, or [your own](/formats/writing-an-adapter).
 
-`vite.config.ts`. The plugin rebuilds on every catalog change:
-
-<Tabs syncKey="framework">
-<TabItem label="React">
+`vite.config.ts`, beside your framework's plugin. It rebuilds on every catalog change; without Vite,
+run [`parla build`](/core/cli#without-vite):
 
 ```ts
 import { parla } from '@parlajs/compiler/vite';
-import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
-export default defineConfig({ plugins: [parla(), react()] });
+export default defineConfig({ plugins: [parla()] });
 ```
-
-</TabItem>
-<TabItem label="Solid">
-
-```ts
-import { parla } from '@parlajs/compiler/vite';
-import solid from '@solidjs/vite-plugin';
-import { defineConfig } from 'vite';
-
-export default defineConfig({ plugins: [parla(), solid()] });
-```
-
-</TabItem>
-<TabItem label="Svelte">
-
-```ts
-import { parla } from '@parlajs/compiler/vite';
-import { svelte } from '@sveltejs/vite-plugin-svelte';
-import { defineConfig } from 'vite';
-
-export default defineConfig({ plugins: [parla(), svelte()] });
-```
-
-</TabItem>
-<TabItem label="Vue">
-
-```ts
-import { parla } from '@parlajs/compiler/vite';
-import vue from '@vitejs/plugin-vue';
-import { defineConfig } from 'vite';
-
-export default defineConfig({ plugins: [parla(), vue()] });
-```
-
-</TabItem>
-</Tabs>
-
-The app:
-
-<Tabs syncKey="framework">
-<TabItem label="React">
-
-```tsx
-import { createParla, matchLocale, ParlaLoad, ParlaProvider, useParla } from '@parlajs/react';
-import { createRoot } from 'react-dom/client';
-
-import { catalog } from './parla/catalog.js';
-import { checkout } from './parla/namespaces/checkout.js';
-
-const parla = createParla({
-  catalog,
-  locale: matchLocale(navigator.languages, catalog.locales, catalog.sourceLocale),
-});
-
-function Cart() {
-  const { t } = useParla([checkout]); // suspends until loaded
-  return <h1>{t.checkout.cart.items({ count: 3 })}</h1>;
-}
-
-createRoot(document.querySelector('#root')!).render(
-  <ParlaProvider parla={parla}>
-    <ParlaLoad namespaces={[checkout]} fallback={null}>
-      <Cart />
-    </ParlaLoad>
-  </ParlaProvider>,
-);
-```
-
-</TabItem>
-<TabItem label="Solid">
-
-```tsx
-import { createParla, matchLocale, ParlaLoad, ParlaProvider, useParla } from '@parlajs/solid';
-import { render } from '@solidjs/web';
-
-import { catalog } from './parla/catalog.js';
-import { checkout } from './parla/namespaces/checkout.js';
-
-const parla = createParla({
-  catalog,
-  locale: matchLocale(navigator.languages, catalog.locales, catalog.sourceLocale),
-});
-
-function Cart() {
-  const { t } = useParla([checkout]); // reading t.checkout waits until loaded
-  return <h1>{t.checkout.cart.items({ count: 3 })}</h1>;
-}
-
-render(
-  () => (
-    <ParlaProvider parla={parla}>
-      <ParlaLoad namespaces={[checkout]} fallback={null}>
-        <Cart />
-      </ParlaLoad>
-    </ParlaProvider>
-  ),
-  document.querySelector('#root')!,
-);
-```
-
-</TabItem>
-<TabItem label="Svelte">
-
-```svelte
-<!-- App.svelte -->
-<script lang="ts">
-  import { createParla, matchLocale, ParlaLoad, ParlaProvider } from '@parlajs/svelte';
-
-  import Cart from './Cart.svelte';
-  import { catalog } from './parla/catalog.js';
-  import { checkout } from './parla/namespaces/checkout.js';
-
-  const parla = createParla({
-    catalog,
-    locale: matchLocale(navigator.languages, catalog.locales, catalog.sourceLocale),
-  });
-</script>
-
-<ParlaProvider {parla}>
-  <ParlaLoad namespaces={[checkout]}><Cart /></ParlaLoad>
-</ParlaProvider>
-
-<!-- Cart.svelte -->
-<script lang="ts">
-  import { useParla } from '@parlajs/svelte';
-
-  import { checkout } from './parla/namespaces/checkout.js';
-
-  const { t } = useParla([checkout]); // throws unless loaded
-</script>
-
-<h1>{t.checkout.cart.items({ count: 3 })}</h1>
-```
-
-</TabItem>
-<TabItem label="Vue">
-
-```ts
-// main.ts
-import { createParla, matchLocale } from '@parlajs/vue';
-import { createApp } from 'vue';
-
-import App from './App.vue';
-import { catalog } from './parla/catalog.js';
-
-const parla = createParla({
-  catalog,
-  locale: matchLocale(navigator.languages, catalog.locales, catalog.sourceLocale),
-});
-createApp(App).use(parla).mount('#app');
-```
-
-```vue
-<!-- App.vue -->
-<script setup lang="ts">
-import { ParlaLoad } from '@parlajs/vue';
-
-import Cart from './Cart.vue';
-import { checkout } from './parla/namespaces/checkout.js';
-</script>
-
-<template>
-  <ParlaLoad :namespaces="[checkout]"><Cart /></ParlaLoad>
-</template>
-
-<!-- Cart.vue -->
-<script setup lang="ts">
-import { useParla } from '@parlajs/vue';
-
-import { checkout } from './parla/namespaces/checkout.js';
-
-const { t } = useParla([checkout]); // throws unless loaded
-</script>
-
-<template>
-  <h1>{{ t.checkout.cart.items({ count: 3 }) }}</h1>
-</template>
-```
-
-</TabItem>
-</Tabs>
 
 Add `src/parla/` to `.gitignore`. A clean checkout has none until Vite runs, so a `build` script
 that type-checks first runs `parla build`:
@@ -287,12 +77,27 @@ that type-checks first runs `parla build`:
 }
 ```
 
-To load in a route instead, see each adapter's route loaders: [React](/adapters/react/overview#route-loaders),
-[Solid](/adapters/solid/overview#route-loaders), [Svelte](/adapters/svelte/overview#route-loaders),
-[Vue](/adapters/vue/overview#route-loaders).
+The app:
 
-Without Vite, run [`parla build`](/core/cli#without-vite) beside any bundler with `import()`. Without a
-framework, use [`@parlajs/core`](/core/loading).
+```ts
+import { createParla, matchLocale } from '@parlajs/core';
+
+import { catalog } from './parla/catalog.js';
+import { checkout } from './parla/namespaces/checkout.js';
+
+const parla = createParla({
+  catalog,
+  locale: matchLocale(navigator.languages, catalog.locales, catalog.sourceLocale),
+});
+const t = await parla.load([checkout]);
+t.checkout.cart.items({ count: 3 }); // "3 items"
+```
+
+## Your framework
+
+An adapter re-exports core and adds a provider and hooks. Install it beside `@parlajs/core`, then
+follow its setup: [React](/adapters/react/overview), [Solid](/adapters/solid/overview#setup),
+[Svelte](/adapters/svelte/overview#setup) or [Vue](/adapters/vue/overview#setup).
 
 ## Layers
 
