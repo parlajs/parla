@@ -522,7 +522,7 @@ describe(createParla, () => {
     expect(reported[0]).toThrow(thrown);
   });
 
-  it('marks settled promises for React and retries a failed download a second later', async () => {
+  it('marks settled promises for React and retries a failed download at once, without a timer', async () => {
     const failure = new Error('offline');
     let attempts = 0;
     const flaky = {
@@ -547,9 +547,9 @@ describe(createParla, () => {
     expect(parla.load([flaky])).toBe(first);
     await expect(first).rejects.toBe(failure);
     expect(first).toMatchObject({ status: 'rejected', reason: failure });
+    // Nothing to keep Node from exiting.
+    expect(vi.getTimerCount()).toBe(0);
 
-    expect(parla.load([flaky])).toBe(first);
-    vi.advanceTimersByTime(1000);
     const second = parla.load([flaky]);
     expect(second).not.toBe(first);
     const t = await second;

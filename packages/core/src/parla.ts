@@ -6,7 +6,6 @@ import { again, remember } from './reads.ts';
 import type { Reads, Settled } from './reads.ts';
 import { accessorIn, sharedBy, sharedIn } from './shared.ts';
 
-const RETRY_AFTER_MS = 1000;
 // Raised with every change to what generated code calls; `catalogModule` in the compiler writes it.
 const FORMAT = 1;
 
@@ -90,10 +89,8 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
         }
       }
       void Object.assign(translations.get(key) as object, { status: 'rejected', reason: error });
-      // Kept a while so React's retry render reads the error instead of loading again.
-      setTimeout(() => {
-        translations.delete(key);
-      }, RETRY_AFTER_MS);
+      // Forgotten at once, so the next `load` tries again.
+      translations.delete(key);
       throw error;
     }
   };

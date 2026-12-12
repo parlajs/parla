@@ -306,7 +306,7 @@ describe('@parlajs/solid', () => {
     });
   });
 
-  it('hands a failed download to <Errored>, and loads again on reset a second later', async () => {
+  it('hands a failed download to <Errored>, and loads again at once on reset', async () => {
     let online = false;
     const en: Loader = async () => (online ? extra.load.en() : offline());
     const flaky: typeof extra = { name: 'extra', load: { en, it: en } };
@@ -338,9 +338,6 @@ describe('@parlajs/solid', () => {
       expect(text('button')).toBe('offline');
     });
     online = true;
-    await new Promise((resolve) => {
-      setTimeout(resolve, 1100);
-    });
     root().querySelector('button')?.click();
     await vi.waitFor(() => {
       expect(text('span')).toBe('Hello');

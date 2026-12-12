@@ -134,15 +134,28 @@ function Status(): ReactNode {
   return <span>{pending ? 'pending' : String((error as Error | undefined)?.message)}</span>;
 }
 
-class Boundary extends Component<{ children: ReactNode }, { error?: Error }> {
-  override state: { error?: Error } = {};
+class Boundary extends Component<{ children: ReactNode }, { error: Error | undefined }> {
+  override state: { error: Error | undefined } = { error: undefined };
 
   static getDerivedStateFromError(error: Error): { error: Error } {
     return { error };
   }
 
   override render(): ReactNode {
-    return this.state.error ? <span>{this.state.error.message}</span> : this.props.children;
+    const { error } = this.state;
+    if (!error) {
+      return this.props.children;
+    }
+    // Resets, as a retry button does.
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          this.setState({ error: undefined });
+        }}>
+        {error.message}
+      </button>
+    );
   }
 }
 
@@ -498,6 +511,41 @@ describe('@parlajs/react', () => {
       await expect(parla.load([broken])).rejects.toThrow('offline');
     });
     await expect(screen.findByText('offline')).resolves.toBeDefined();
+    expect(messagesOf(onCaughtError)).toStrictEqual(['offline']);
+  });
+
+  it('loads again at once when the error boundary resets', async () => {
+    let online = false;
+    const flaky: typeof extra = {
+      name: 'extra',
+      load: { en: async () => (online ? extra.load.en() : offline()), it: extra.load.it },
+    };
+    function Hi(): ReactNode {
+      const { t } = useParla([flaky]);
+      return <b>{t.extra.hello()}</b>;
+    }
+    const parla = createParla({ catalog: { ...catalog } });
+    const onCaughtError = vi.fn<(error: unknown) => void>();
+    await act(async () => {
+      render(
+        <ParlaProvider parla={parla}>
+          <Boundary>
+            <Suspense fallback="loading">
+              <Hi />
+            </Suspense>
+          </Boundary>
+        </ParlaProvider>,
+        { onCaughtError },
+      );
+      await expect(parla.load([flaky])).rejects.toThrow('offline');
+    });
+    await expect(screen.findByText('offline')).resolves.toBeDefined();
+    online = true;
+    await act(async () => {
+      screen.getByRole('button').click();
+      await parla.load([flaky]);
+    });
+    expect(screen.getByText('Hello')).toBeDefined();
     expect(messagesOf(onCaughtError)).toStrictEqual(['offline']);
   });
 

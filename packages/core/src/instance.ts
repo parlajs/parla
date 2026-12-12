@@ -43,7 +43,8 @@ export interface Parla<Node = string> {
   /**
    * Loads the namespaces, for the current locale by default. The same list returns the same promise,
    * carrying `status` and `value` once settled, which React's `use()` reads without suspending. A
-   * failure is returned for a second, then retried. Throws at once for a namespace missing a locale.
+   * failure is forgotten, so the next call tries again. Throws at once for a namespace missing a
+   * locale.
    *
    * An adapter whose framework may hold a switch back passes the locale on screen instead.
    */

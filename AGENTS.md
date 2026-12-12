@@ -43,6 +43,8 @@ Comparisons with other libraries live in `parla-benchmark`, keeping their depend
   ship unused chunks.
 - **`switchLocale`, not `setLocale`**: it loads first and may fail, where a `set…` from `useState` or
   `createSignal` is synchronous.
+- **A failed load is forgotten at once**, so the next `load` tries again; React's adapter keeps the
+  error for the renders of one task, as React renders twice after an error and a reset must load.
 - **`t` is the proof of loading**: it has only the namespaces sure to be loaded, so `Loaded<L>` reads
   the list as a tuple, without its union elements; a child takes `Translations<typeof ns>` and a wider
   `t` satisfies it. No `ready` flags, no unchecked getters.
