@@ -9,6 +9,7 @@ interface Frame {
   readonly object: boolean;
   expectsKey: boolean;
   key: string;
+  readonly keys: Set<string>;
 }
 
 /** The end of the string whose opening quote is at `start`. */
@@ -20,9 +21,18 @@ function stringEnd(text: string, start: number): number {
   return i;
 }
 
-/** Each dotted key's position in JSON that `JSON.parse` took, its last if written twice. */
-export function jsonPositions(text: string): Map<string, Position> {
+const dotted = (path: string, key: string): string => (path ? `${path}.${key}` : key);
+
+interface JsonKeys {
+  /** Each dotted key's position, its last if written twice, as `JSON.parse` takes. */
+  readonly positions: Map<string, Position>;
+  /** Dotted keys written twice in one object, whose first `JSON.parse` drops. */
+  readonly duplicates: Set<string>;
+}
+
+function walk(text: string): JsonKeys {
   const positions = new Map<string, Position>();
+  const duplicates = new Set<string>();
   const stack: Array<Frame> = [];
   let line = 1;
   let lineStart = 0;
@@ -37,8 +47,12 @@ export function jsonPositions(text: string): Map<string, Position> {
       if (frame?.object && frame.expectsKey) {
         frame.key = JSON.parse(text.slice(i, end + 1)) as string;
         frame.expectsKey = false;
-        if (frame.path !== undefined) {
-          const key = frame.path ? `${frame.path}.${frame.key}` : frame.key;
+        const key = frame.path === undefined ? undefined : dotted(frame.path, frame.key);
+        if (key !== undefined && frame.keys.has(frame.key)) {
+          duplicates.add(key);
+        }
+        frame.keys.add(frame.key);
+        if (key !== undefined) {
           positions.set(key, { line, column: i - lineStart + 1 });
         }
       }
@@ -48,17 +62,27 @@ export function jsonPositions(text: string): Map<string, Position> {
       if (char === '{' && frame === undefined) {
         path = '';
       } else if (char === '{' && frame?.object && frame.path !== undefined) {
-        path = frame.path ? `${frame.path}.${frame.key}` : frame.key;
+        path = dotted(frame.path, frame.key);
       }
-      stack.push({ path, object: char === '{', expectsKey: char === '{', key: '' });
+      stack.push({
+        path,
+        object: char === '{',
+        expectsKey: char === '{',
+        key: '',
+        keys: new Set(),
+      });
     } else if (char === '}' || char === ']') {
       stack.pop();
     } else if (char === ',' && frame?.object) {
       frame.expectsKey = true;
     }
   }
-  return positions;
+  return { positions, duplicates };
 }
+
+export const jsonPositions = (text: string): Map<string, Position> => walk(text).positions;
+
+export const duplicateKeys = (text: string): Set<string> => walk(text).duplicates;
 
 /** Adds where each diagnostic's key is written in its file, when the format can tell. */
 export function placeDiagnostics(
