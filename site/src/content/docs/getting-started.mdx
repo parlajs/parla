@@ -4,8 +4,9 @@ description: Catalogs, the compiler and core; then your framework's adapter.
 ---
 
 import PackageManagers from '../../components/PackageManagers.astro';
+import MinVersion from '../../components/MinVersion.astro';
 
-An app needs TypeScript 5.4 or later. The compiler runs on Node 22.18 or later.
+An app needs <MinVersion of="typescript" /> or later. The compiler runs on <MinVersion of="node" /> or later.
 
 Parla is `0.x`: a minor release may break, and its changelog says what to change. Upgrade
 the `@parlajs/*` packages together, then run `parla build` again.
@@ -106,9 +107,9 @@ t.checkout.cart.items({ count: 3 }); // "3 items"
 An adapter re-exports what an app needs from core, with `useParla`, `useLocale` and `<ParlaLoad>`.
 Install it beside `@parlajs/core`, then follow its page:
 
-| Framework                           | Package           | Requires      |
-| ----------------------------------- | ----------------- | ------------- |
-| [React](/adapters/react/overview)   | `@parlajs/react`  | React 19      |
-| [Solid](/adapters/solid/overview)   | `@parlajs/solid`  | Solid 2       |
-| [Svelte](/adapters/svelte/overview) | `@parlajs/svelte` | Svelte 5.55.1 |
-| [Vue](/adapters/vue/overview)       | `@parlajs/vue`    | Vue 3.5       |
+| Framework                           | Package           | Requires                   |
+| ----------------------------------- | ----------------- | -------------------------- |
+| [React](/adapters/react/overview)   | `@parlajs/react`  | <MinVersion of="react" />  |
+| [Solid](/adapters/solid/overview)   | `@parlajs/solid`  | <MinVersion of="solid" />  |
+| [Svelte](/adapters/svelte/overview) | `@parlajs/svelte` | <MinVersion of="svelte" /> |
+| [Vue](/adapters/vue/overview)       | `@parlajs/vue`    | <MinVersion of="vue" />    |

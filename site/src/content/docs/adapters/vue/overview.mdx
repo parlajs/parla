@@ -5,10 +5,11 @@ description: Vue 3 bindings, with rich text as Vue's `VNodeChild`.
 ---
 
 import PackageManagers from '../../../../components/PackageManagers.astro';
+import MinVersion from '../../../../components/MinVersion.astro';
 
 <PackageManagers add="@parlajs/vue @parlajs/core" />
 
-Requires Vue 3.5. Re-exports what an app needs from [`@parlajs/core`](/core/api), with rich text
+Requires <MinVersion of="vue" /> or later. Re-exports what an app needs from [`@parlajs/core`](/core/api), with rich text
 typed as Vue's `VNodeChild`.
 
 ## Setup
