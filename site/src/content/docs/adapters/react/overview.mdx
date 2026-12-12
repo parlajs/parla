@@ -12,8 +12,25 @@ import { RichTextDemo } from '../../../../examples/RichTextDemo.tsx';
 Requires React 19. Re-exports what an app needs from [`@parlajs/core`](/core/api), with rich text
 typed as `ReactNode`.
 
+## Setup
+
+`vite.config.ts`:
+
+```ts
+import { parla } from '@parlajs/compiler/vite';
+import react from '@vitejs/plugin-react';
+import { defineConfig } from 'vite';
+
+export default defineConfig({ plugins: [parla(), react()] });
+```
+
+The app:
+
 ```tsx
 import { createParla, ParlaProvider } from '@parlajs/react';
+import { createRoot } from 'react-dom/client';
+
+import { catalog } from './parla/catalog.js';
 
 const parla = createParla({ catalog });
 

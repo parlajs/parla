@@ -8,7 +8,7 @@ import PackageManagers from '../../../components/PackageManagers.astro';
 
 <PackageManagers add="@parlajs/core" />
 
-Or a framework adapter, which re-exports it: [React](/adapters/react/overview),
+Or a framework adapter, which re-exports what an app needs: [React](/adapters/react/overview),
 [Solid](/adapters/solid/overview), [Svelte](/adapters/svelte/overview), [Vue](/adapters/vue/overview).
 
 ```ts
@@ -47,8 +47,8 @@ t.checkout.cart.items({ count: 3 }); // "3 articoli"
 | `switchLocale(locale)`  | `Promise<void>`                | Loads, then switches; see [Switching locale](/core/switching-locale) |
 | `subscribe(listener)`   | `() => void`, to unsubscribe   | Called after each change to `locale`, `pending` or `error`           |
 
-`load`'s promise carries `status` and `value` once settled, so React's `use()` reads it without
-suspending.
+`load`'s promise carries `status` and `value` once settled, so an adapter reads it without
+waiting.
 
 ## Functions and types
 

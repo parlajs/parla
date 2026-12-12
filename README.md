@@ -31,15 +31,18 @@ _Parla_ (/ˈparla/, "PAR-lah") is Italian for "speaks", from the verb _parlare_,
 - **Lazy per locale**: one chunk per locale and namespace; `switchLocale` loads, then switches.
 - **ICU and MF2**, formatted with `Intl`: no locale data to ship.
 
-```tsx
+```ts
 import { checkout } from './parla/namespaces/checkout.js';
 
-const { t } = useParla([checkout]);
+const t = await parla.load([checkout]);
 
 t.checkout.title(); // "Checkout"
 t.checkout.cart.items({ count: 3 }); // "3 items"; count: number, required
-t.checkout.terms({ link: (c) => <a href="/terms">{c}</a> });
+t.checkout.terms({ link: (c) => `<a href="/terms">${c}</a>` });
 ```
+
+In a component, `useParla([checkout])` from the [React](packages/react), [Solid](packages/solid),
+[Svelte](packages/svelte) or [Vue](packages/vue) adapter.
 
 ## Start
 

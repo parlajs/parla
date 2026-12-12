@@ -18,7 +18,7 @@ export default defineConfig({
   resources: [],
   namespace: { separator: ':' },
   plugins: [parla()],
-  usage: { include: ['src/**/*.{ts,tsx}'], exclude: ['src/parla/**'] },
+  usage: { include: ['src/**/*.{ts,tsx,svelte,vue}'], exclude: ['src/parla/**'] },
 });
 ```
 

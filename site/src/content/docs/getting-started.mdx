@@ -20,11 +20,11 @@ It writes `parla.config.ts`, a `locales/{locale}/common.json` per locale, the `s
 `.gitignore` and the [rules for AI agents](/agents), never over a file that exists. Then it prints the packages to install, for the framework in
 `package.json`, the Vite plugin to add, and `parla build` before a `tsc` in the `build` script. `--locales` lists the locales, `en` if left out; `--format icu` picks ICU over MF2; `--catalogs` another folder.
 
-The same steps by hand follow.
-
 ## By hand
 
 <PackageManagers add="@parlajs/core" dev="@parlajs/compiler @parlajs/format-mf2" />
+
+With a framework, add [its adapter](#framework-adapters) too.
 
 One catalog per locale and namespace, `locales/en/checkout.json`:
 
@@ -55,8 +55,8 @@ export default defineConfig({
 `formats` lists the syntaxes the catalogs use: [MF2](/formats/mf2), [ICU](/formats/icu) from
 `@parlajs/format-icu`, or [your own](/formats/writing-an-adapter).
 
-`vite.config.ts`, beside your framework's plugin. It rebuilds on every catalog change; without Vite,
-run [`parla build`](/core/cli#without-vite):
+`vite.config.ts`: add the plugin beside your framework's. It rebuilds on every catalog change; without
+Vite, run [`parla build`](/core/cli#without-vite):
 
 ```ts
 import { parla } from '@parlajs/compiler/vite';
@@ -76,7 +76,7 @@ that type-checks first runs `parla build`:
 }
 ```
 
-The app:
+The app, in core; with a framework, [its adapter's page](#framework-adapters) has the setup:
 
 ```ts
 import { createParla, matchLocale } from '@parlajs/core';
@@ -103,8 +103,8 @@ t.checkout.cart.items({ count: 3 }); // "3 items"
 
 ## Framework adapters
 
-An adapter re-exports core and adds a provider and hooks. Install it beside `@parlajs/core`, then
-follow its setup:
+An adapter re-exports what an app needs from core, with `useParla`, `useLocale` and `<ParlaLoad>`.
+Install it beside `@parlajs/core`, then follow its page:
 
 | Framework                           | Package           | Requires      |
 | ----------------------------------- | ----------------- | ------------- |
