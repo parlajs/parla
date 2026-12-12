@@ -44,15 +44,15 @@ export function watch(parla: Parla, read: Read & { readonly promise: Promise<unk
  * after an error, and a reset boundary's render must load again.
  */
 export function failureOf(parla: Parla, { namespaces, locale }: Read): Failure | undefined {
-  const failures = failed.get(parla);
-  for (const failure of failures ?? []) {
+  const failures = failed.get(parla) ?? new Set<Failure>();
+  for (const failure of failures) {
     if (
       failure.locale === locale &&
       covers(failure.namespaces, namespaces) &&
       covers(namespaces, failure.namespaces)
     ) {
       queueMicrotask(() => {
-        failures?.delete(failure);
+        failures.delete(failure);
       });
       return failure;
     }

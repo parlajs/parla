@@ -129,6 +129,11 @@ function English(): ReactNode {
   return <span>ready</span>;
 }
 
+function Reads({ list }: { list: ReadonlyArray<Namespace> }): ReactNode {
+  useParla(list);
+  return <b>ready</b>;
+}
+
 function Status(): ReactNode {
   const { pending, error } = useLocale();
   return <span>{pending ? 'pending' : String((error as Error | undefined)?.message)}</span>;
@@ -547,6 +552,48 @@ describe('@parlajs/react', () => {
     });
     expect(screen.getByText('Hello')).toBeDefined();
     expect(messagesOf(onCaughtError)).toStrictEqual(['offline']);
+  });
+
+  it('throws a failure only for the list and locale that failed', async () => {
+    const loaders = { en: vi.fn<Loader>(offline), it: vi.fn<Loader>(offline) };
+    const failing: typeof broken = { name: 'broken', load: loaders };
+    const parla = createParla({ catalog: { ...catalog } });
+    const onCaughtError = vi.fn<(error: unknown) => void>();
+    const show = async (list: ReadonlyArray<Namespace>): Promise<void> => {
+      await act(async () => {
+        render(
+          <ParlaProvider parla={parla}>
+            <Boundary>
+              <Suspense fallback="loading">
+                <Reads list={list} />
+              </Suspense>
+            </Boundary>
+          </ParlaProvider>,
+          { onCaughtError },
+        );
+        // Not `parla.load`: inside `act`, it would download before the render does.
+        await nextTask();
+        await nextTask();
+      });
+      await screen.findAllByRole('button');
+      cleanup();
+    };
+    // Left before its download failed: no render read the failure.
+    const left = await act(async () => {
+      const view = render(<ParlaLoad namespaces={[failing]} />, { wrapper: wrapperFor(parla) });
+      await Promise.resolve();
+      return view;
+    });
+    left.unmount();
+    await act(async () => {
+      await expect(parla.load([failing])).rejects.toThrow('offline');
+    });
+    await show([failing, extra]);
+    await act(async () => {
+      await parla.switchLocale('it');
+    });
+    await show([failing]);
+    expect([loaders.en.mock.calls.length, loaders.it.mock.calls.length]).toStrictEqual([2, 1]);
   });
 
   it('has a switch load what is on screen, not what was', async () => {
