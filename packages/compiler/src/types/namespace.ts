@@ -26,12 +26,12 @@ function render(tree: Tree, indent: string): string {
       if (node.doc !== undefined) {
         // Not `/\s*\n\s*/g`, quadratic in a run of spaces.
         const doc = node.doc.split('\n').map((line) => line.trim());
-        // An `@` would start a tag, `@deprecated` striking the key through.
+        // An `@` opening a word starts a tag: `@deprecated` strikes the key through.
         const text = doc
           .filter(Boolean)
           .join(' ')
           .replaceAll('*/', String.raw`*\/`)
-          .replaceAll('@', String.raw`\@`);
+          .replaceAll(/(?<=^|[\s{])@/g, String.raw`\@`);
         lines.push(`${indent}/** ${text} */`);
       }
       lines.push(`${indent}${prop(key)}${node.leaf};`);

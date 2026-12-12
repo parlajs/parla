@@ -11,10 +11,12 @@ describe(namespaceTypes, () => {
       new Map([
         ['old', { info, source: '@deprecated soon' }],
         ['mail', { info, source: 'Write to a@b.it, see {@link x} */ now' }],
+        ['tag', { info, source: 'x @deprecated' }],
       ]),
       { name: 'AppMessages', defaults: new Set() },
     );
     expect(code).toContain(String.raw`/** \@deprecated soon */`);
-    expect(code).toContain(String.raw`/** Write to a\@b.it, see {\@link x} *\/ now */`);
+    expect(code).toContain(String.raw`/** Write to a@b.it, see {\@link x} *\/ now */`);
+    expect(code).toContain(String.raw`/** x \@deprecated */`);
   });
 });
