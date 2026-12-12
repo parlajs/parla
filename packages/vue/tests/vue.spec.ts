@@ -265,6 +265,59 @@ describe('@parlajs/vue', () => {
     });
   });
 
+  it('ParlaLoad retains the namespaces it is given now, not those it was', async () => {
+    const before: typeof shop = {
+      name: 'shop',
+      load: { en: shop.load.en, it: vi.fn<Loader>(shop.load.it) },
+    };
+    const now: typeof shop = {
+      name: 'shop',
+      load: { en: shop.load.en, it: vi.fn<Loader>(shop.load.it) },
+    };
+    const parla = createParla({ catalog: { ...catalog } });
+    const list = shallowRef([before]);
+    const app = createApp(() =>
+      h(ParlaLoad, { namespaces: list.value }, { default: () => h('s', 'static') }),
+    ).use(parla);
+    apps.push(app);
+    app.mount(document.body);
+    await parla.load([before]);
+    list.value = [now];
+    await vi.waitFor(() => {
+      expect(text('s')).toBe('static');
+    });
+    await parla.load([now]);
+    await parla.switchLocale('it');
+    expect(
+      [before.load.it, now.load.it].map((loader) => vi.mocked(loader).mock.calls.length),
+    ).toStrictEqual([0, 1]);
+  });
+
+  it('has a switch load what is on screen, not what was', async () => {
+    const gone: typeof shop = {
+      name: 'shop',
+      load: { en: shop.load.en, it: vi.fn<Loader>(shop.load.it) },
+    };
+    const Gone = defineComponent({
+      setup: () => useParla([gone]),
+      template: '<h1>{{ t.shop.title() }}</h1>',
+    });
+    const parla = createParla({ catalog: { ...catalog } });
+    const shown = shallowRef(true);
+    const app = createApp(() =>
+      shown.value ? h(ParlaLoad, { namespaces: [gone] }, { default: () => h(Gone) }) : null,
+    ).use(parla);
+    apps.push(app);
+    app.mount(document.body);
+    await vi.waitFor(() => {
+      expect(text('h1')).toBe('Shop');
+    });
+    shown.value = false;
+    await nextTick();
+    await parla.switchLocale('it');
+    expect(gone.load.it).not.toHaveBeenCalled();
+  });
+
   it('ParlaLoad renders its namespaces on a server, without Suspense', async () => {
     const html = await renderToString(gated(shop).app);
     apps.length = 0;

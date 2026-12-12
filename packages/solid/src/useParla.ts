@@ -1,6 +1,6 @@
 import type { Namespace } from '@parlajs/core';
 import { follow } from '@parlajs/core/adapter';
-import { createMemo, untrack } from 'solid-js';
+import { createEffect, createMemo, untrack } from 'solid-js';
 
 import type { Loaded } from './parla.ts';
 import { useSource } from './provider.ts';
@@ -34,5 +34,10 @@ export function useParla<const L extends ReadonlyArray<Namespace>>(
     ready();
     return parla.loaded(namespaces, locale()) ?? parla.load(namespaces, locale());
   });
+  // Retained while shown, so a switch loads them.
+  createEffect(
+    () => source().parla,
+    (parla) => parla.retain(namespaces),
+  );
   return { t: follow(namespaces, t) };
 }

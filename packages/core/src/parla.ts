@@ -2,6 +2,7 @@ import type { Locale } from './catalog.ts';
 import { namespaceIds } from './ids.ts';
 import type { Parla, ParlaOptions } from './instance.ts';
 import { parlaMessage } from './message.ts';
+import type { Namespace } from './namespace.ts';
 import { again, remember } from './reads.ts';
 import type { Reads, Settled } from './reads.ts';
 import { accessorIn, sharedBy, sharedIn } from './shared.ts';
@@ -40,7 +41,12 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
   const perLocale = sharedBy(options);
   const translations = new Map<string, Promise<object>>();
   const reads = new Map<string, Reads>();
-  const loaded = new Set<number>();
+  // What `loaded` may return: what this instance loaded or retained.
+  const asked = new Set<number>();
+  // What switches load: what is retained, and what `load` loaded that nothing retained since.
+  const held = new Map<number, number>();
+  const loose = new Set<number>();
+  const ids = new WeakMap<Settled, ReadonlyArray<number>>();
   // Ends the running switch.
   let replace: (() => void) | undefined;
 
@@ -78,15 +84,13 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
       await Promise.all(list.map(async ([, id]) => accessor(id, locale)));
       const value = valuesOf(list, locale);
       void Object.assign(translations.get(key) as object, { status: 'fulfilled', value });
-      for (const [, id] of list) {
-        loaded.add(id);
-      }
       return value;
     } catch (error) {
       // A switch loads what did load: one that never did would fail every switch after it.
       for (const [, id] of list) {
         if (!locales.some((l) => isLoaded(id, l))) {
-          loaded.delete(id);
+          asked.delete(id);
+          loose.delete(id);
         }
       }
       void Object.assign(translations.get(key) as object, { status: 'rejected', reason: error });
@@ -101,7 +105,7 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
     let promise = translations.get(key);
     if (!promise) {
       for (const [, id] of list) {
-        loaded.add(id);
+        asked.add(id);
       }
       if (list.every(([, id]) => isLoaded(id, locale))) {
         // Loaded already, e.g. by `switchLocale`: fulfilled from the start, so a switch never suspends.
@@ -111,17 +115,30 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
         promise = fetchTranslations(list, { locale, key });
       }
       translations.set(key, promise);
+      ids.set(
+        promise,
+        list.map(([, id]) => id),
+      );
     }
     return promise;
   };
 
+  // Kept for switches until a `retain` of it is released: a route's loader loads for a component.
+  const keep = (promise: Settled): void => {
+    for (const id of ids.get(promise) ?? []) {
+      if (!held.has(id)) {
+        loose.add(id);
+      }
+    }
+  };
+
   // Before the namespaces settle, `load` would download them; after, it builds `t` from what settled.
   const settled = (list: Resolved, locale: Locale): boolean =>
-    list.every(([, id]) => loaded.has(id) && isLoaded(id, locale));
+    list.every(([, id]) => asked.has(id) && isLoaded(id, locale));
 
-  // Every namespace loaded so far that `locale` still lacks.
+  // What a switch to `locale` must load first.
   const missingIn = (locale: Locale): Array<number> =>
-    [...loaded].filter((id) => !isLoaded(id, locale));
+    [...loose, ...held.keys()].filter((id) => !isLoaded(id, locale));
 
   const notify = (): void => {
     for (const listener of listeners) {
@@ -136,6 +153,15 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
     }
   };
 
+  const readOrLoad = (list: ReadonlyArray<Namespace>, locale: Locale): Settled => {
+    let promise = again(reads.get(locale), list);
+    if (!promise) {
+      promise = load(resolveList(list), known(locale));
+      remember(reads, { list, locale, promise });
+    }
+    return promise;
+  };
+
   // Not a getter: V8 keeps an object that has one, and all it closes over, until a full collection.
   const parla: Mutable<Node> = {
     locale: known(options.locale ?? sourceLocale),
@@ -143,20 +169,37 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
     pending: false,
     error: undefined,
     load(list, locale = parla.locale) {
-      let promise = again(reads.get(locale), list);
-      if (!promise) {
-        promise = load(resolveList(list), known(locale));
-        remember(reads, { list, locale, promise });
-      }
+      const promise = readOrLoad(list, locale);
+      keep(promise);
       return promise as never;
     },
     loaded(list, locale = parla.locale) {
       const promise =
         again(reads.get(locale), list) ??
-        (settled(resolveList(list), known(locale))
-          ? (parla.load(list, locale) as Settled)
-          : undefined);
+        (settled(resolveList(list), known(locale)) ? readOrLoad(list, locale) : undefined);
       return promise?.value as never;
+    },
+    retain(list) {
+      const retained = resolveList(list).map(([, id]) => id);
+      for (const id of retained) {
+        asked.add(id);
+        loose.delete(id);
+        held.set(id, (held.get(id) ?? 0) + 1);
+      }
+      let released = false;
+      return () => {
+        if (!released) {
+          released = true;
+          for (const id of retained) {
+            const count = (held.get(id) ?? 1) - 1;
+            if (count > 0) {
+              held.set(id, count);
+            } else {
+              held.delete(id);
+            }
+          }
+        }
+      };
     },
     async switchLocale(locale) {
       known(locale);

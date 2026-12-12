@@ -21,6 +21,8 @@
       })();
     }
   });
+  // Retained while shown, so a switch loads them.
+  $effect(() => source.parla.retain(namespaces));
   // Thrown while rendering, so the nearest `<svelte:boundary>` shows it.
   const fail = (error) => {
     throw error;

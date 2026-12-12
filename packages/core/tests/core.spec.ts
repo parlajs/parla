@@ -372,6 +372,57 @@ describe(createParla, () => {
     expect((t['common'] as Common).nav.home()).toBe('Inizio');
   });
 
+  it('switches without what a component retained, then released, as it left the screen', async () => {
+    const { common, checkout, calls } = makeNamespaces();
+    const parla = createParla({ catalog });
+    const layout = parla.retain([common]);
+    // A route's loader, then its page; both leave.
+    await parla.load([common, checkout]);
+    parla.retain([checkout])();
+    layout();
+    await parla.switchLocale('it');
+    expect(calls).toStrictEqual(['en/checkout', 'en/common']);
+    expect(parla.loaded([common])).toBeUndefined();
+  });
+
+  it('keeps a namespace while one retain of it holds, however often another is released', async () => {
+    const { common, calls } = makeNamespaces();
+    const parla = createParla({ catalog });
+    const header = parla.retain([common]);
+    const footer = parla.retain([common]);
+    header();
+    header();
+    await parla.switchLocale('it');
+    expect(calls).toStrictEqual(['it/common']);
+    footer();
+  });
+
+  it('switches although a namespace no longer on screen fails to download', async () => {
+    const { common } = makeNamespaces();
+    const stale = {
+      name: 'stale',
+      load: {
+        en: common.load.en,
+        it: async (): Promise<MessageModule> => Promise.reject(new Error('404 stale.it')),
+      },
+    };
+    const parla = createParla({ catalog });
+    await parla.load([stale]);
+    parla.retain([stale])();
+    await expect(parla.switchLocale('it')).resolves.toBe(true);
+    expect(parla.locale).toBe('it');
+  });
+
+  it('loads for a switch what is retained, though never loaded', async () => {
+    const { checkout, calls } = makeNamespaces();
+    const parla = createParla({ catalog });
+    const release = parla.retain([checkout]);
+    await parla.switchLocale('it');
+    expect(calls).toStrictEqual(['it/checkout']);
+    expect(parla.loaded([checkout])).toBeDefined();
+    release();
+  });
+
   it('also loads, before switching, a namespace first loaded during the switch', async () => {
     let release!: () => void;
     const held = new Promise<void>((resolve) => {

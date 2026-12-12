@@ -1,6 +1,6 @@
 ---
 title: 'Switching locale'
-description: switchLocale loads what is loaded so far, then switches and notifies.
+description: switchLocale loads what is on screen, then switches and notifies.
 ---
 
 import { HomeDemo } from '../../../examples/HomeDemo.tsx';
@@ -10,7 +10,7 @@ parla.subscribe(() => render(parla.locale));
 await parla.switchLocale('it');
 ```
 
-`switchLocale(next)` loads every loaded namespace for `next`, then switches and notifies listeners. The
+`switchLocale(next)` loads [what is on screen](#what-a-switch-loads) for `next`, then switches and notifies listeners. The
 old text stays until then: no flash. Meanwhile `parla.pending` is `true`; a failed switch leaves its
 reason in `parla.error`. Each adapter wraps it: [React](/adapters/react/overview#switching-locale),
 [Solid](/adapters/solid/overview#switching-locale), [Svelte](/adapters/svelte/overview#switching-locale),
@@ -25,6 +25,17 @@ reason in `parla.error`. Each adapter wraps it: [React](/adapters/react/overview
 | Resolves `true` once switched                                       |
 | Two calls in a row: the last one wins; the first resolves `false`   |
 | Namespaces first loaded during the switch are loaded for `next` too |
+
+## What a switch loads
+
+`useParla` and `<ParlaLoad>` retain their namespaces while shown, so a switch loads only those. A
+`load` keeps its namespaces until a retain of them is released: a route's loader loads for the
+component that retains them. Code outside a framework retains what it shows:
+
+```ts
+const release = parla.retain([checkout]);
+release(); // once nothing shows it
+```
 
 ## `<html lang dir>`
 

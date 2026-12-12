@@ -225,6 +225,29 @@ describe('@parlajs/solid', () => {
     expect(root().querySelector('h1')).toBe(heading);
   });
 
+  it('has a switch load what is on screen, not what was', async () => {
+    const gone: typeof extra = {
+      name: 'extra',
+      load: { en: extra.load.en, it: vi.fn<Loader>(extra.load.it) },
+    };
+    const parla = createParla({ catalog: { ...catalog } });
+    const [shown, setShown] = createSignal(true);
+    mount(parla, () => (
+      <Show when={shown()}>
+        <ParlaLoad namespaces={[gone]}>
+          <s>shown</s>
+        </ParlaLoad>
+      </Show>
+    ));
+    await vi.waitFor(() => {
+      expect(text('s')).toBe('shown');
+    });
+    setShown(false);
+    flush();
+    await parla.switchLocale('it');
+    expect(gone.load.it).not.toHaveBeenCalled();
+  });
+
   it('ParlaLoad holds back children that read no namespace', async () => {
     const parla = createParla({ catalog: { ...catalog } });
     mount(parla, () => (

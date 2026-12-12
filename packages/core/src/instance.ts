@@ -39,15 +39,15 @@ export interface Parla<Node = string> {
   /** Why the last switch failed, until the next one starts. */
   readonly error: unknown;
   /**
-   * Loads every namespace loaded so far for `locale`, then switches, so nothing suspends. `false` once
-   * a later switch took its place, as the locale may never have been this one.
+   * Loads the retained namespaces for `locale`, then switches, so nothing suspends. `false` once a
+   * later switch took its place, as the locale may never have been this one.
    */
   readonly switchLocale: (locale: Locale) => Promise<boolean>;
   /**
    * Loads the namespaces, for the current locale by default. The same list returns the same promise,
    * carrying `status` and `value` once settled, which React's `use()` reads without suspending. A
    * failure is forgotten, so the next call tries again. Throws at once for a namespace missing a
-   * locale.
+   * locale. Switches load them too, until a `retain` of them is released.
    *
    * An adapter whose framework may hold a switch back passes the locale on screen instead.
    */
@@ -63,6 +63,11 @@ export interface Parla<Node = string> {
     namespaces: L,
     locale?: Locale,
   ) => Loaded<L, Node> | undefined;
+  /**
+   * Has switches load the namespaces until the returned function is called: what is on screen, so a
+   * switch never downloads, nor fails on, a namespace no longer shown.
+   */
+  readonly retain: (namespaces: ReadonlyArray<Namespace>) => () => void;
   /** Called after each change to `locale`, `pending` or `error`. */
   readonly subscribe: (listener: () => void) => () => void;
 }

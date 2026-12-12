@@ -2,7 +2,7 @@ import { flushSync, mount, tick, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createParla } from '../src/index.ts';
-import type { Catalog } from '../src/index.ts';
+import type { Catalog, Namespace } from '../src/index.ts';
 
 import Gate from './Gate.svelte';
 import Held from './Held.svelte';
@@ -15,6 +15,8 @@ import Shop from './Shop.svelte';
 import { broken, extra, nested, shop } from './shop.ts';
 import Status from './Status.svelte';
 import Title from './Title.svelte';
+
+type Loader = Namespace['load'][string];
 
 const catalog: Catalog = { locales: ['en', 'it'], sourceLocale: 'en', format: 1 };
 
@@ -135,6 +137,43 @@ describe('@parlajs/svelte', () => {
       expect(text('s')).toBe('extra');
     });
     expect(parla.loaded([extra])).toBeDefined();
+  });
+
+  it('has a switch load what is on screen, not what was', async () => {
+    const gone: typeof extra = {
+      name: 'extra',
+      load: { en: extra.load.en, it: vi.fn<Loader>(extra.load.it) },
+    };
+    const kept: typeof shop = {
+      name: 'shop',
+      load: { en: shop.load.en, it: vi.fn<Loader>(shop.load.it) },
+    };
+    const parla = createParla({ catalog: { ...catalog } });
+    listed.shown = true;
+    listed.namespaces = [gone];
+    show({ parla, child: Listed });
+    await vi.waitFor(() => {
+      expect(text('s')).toBe('extra');
+    });
+    listed.namespaces = [kept];
+    await vi.waitFor(() => {
+      expect(text('s')).toBe('shop');
+    });
+    await parla.switchLocale('it');
+    expect(
+      [gone.load.it, kept.load.it].map((loader) => vi.mocked(loader).mock.calls.length),
+    ).toStrictEqual([0, 1]);
+  });
+
+  it('has a switch skip what a useParla read before its component left', async () => {
+    const parla = createParla({ catalog: { ...catalog } });
+    await parla.load([shop]);
+    const italian = vi.spyOn(shop.load, 'it');
+    show({ parla, child: Title });
+    expect(text('h1')).toBe('Shop');
+    await Promise.all(mounted.splice(0).map(async (app) => unmount(app)));
+    await parla.switchLocale('it');
+    expect(italian).not.toHaveBeenCalled();
   });
 
   it('ParlaLoad hands a failed download to the boundary', async () => {

@@ -1,5 +1,13 @@
 import type { Namespace } from '@parlajs/core';
-import { computed, defineComponent, onBeforeMount, onServerPrefetch, shallowRef, watch } from 'vue';
+import {
+  computed,
+  defineComponent,
+  onBeforeMount,
+  onScopeDispose,
+  onServerPrefetch,
+  shallowRef,
+  watch,
+} from 'vue';
 import type { PropType, VNodeChild } from 'vue';
 
 import { useInstance } from './install.ts';
@@ -32,9 +40,18 @@ export const ParlaLoad = defineComponent({
         settled.value = promise;
       }
     };
+    // Retained while shown, so a switch loads them.
+    let release = parla.value.retain(props.namespaces);
+    onScopeDispose(() => {
+      release();
+    });
     onServerPrefetch(load);
     onBeforeMount(load);
-    watch(loading, load);
+    watch(loading, async () => {
+      release();
+      release = parla.value.retain(props.namespaces);
+      await load();
+    });
     return (): VNodeChild => (ready.value ? slots['default']?.() : slots['fallback']?.());
   },
 });

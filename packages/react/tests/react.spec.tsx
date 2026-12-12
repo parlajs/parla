@@ -549,6 +549,30 @@ describe('@parlajs/react', () => {
     expect(messagesOf(onCaughtError)).toStrictEqual(['offline']);
   });
 
+  it('has a switch load what is on screen, not what was', async () => {
+    const gone: typeof extra = {
+      name: 'extra',
+      load: { en: extra.load.en, it: vi.fn<Loader>(extra.load.it) },
+    };
+    const parla = createParla({ catalog: { ...catalog } });
+    const view = await act(async () => {
+      const rendered = render(
+        <ParlaLoad namespaces={[gone]}>
+          <span>shown</span>
+        </ParlaLoad>,
+        { wrapper: wrapperFor(parla) },
+      );
+      await parla.load([gone]);
+      return rendered;
+    });
+    expect(screen.getByText('shown')).toBeDefined();
+    view.unmount();
+    await act(async () => {
+      await parla.switchLocale('it');
+    });
+    expect(gone.load.it).not.toHaveBeenCalled();
+  });
+
   it('hands a namespace built for other locales to the error boundary', () => {
     const onCaughtError = vi.fn<(error: unknown) => void>();
     act(() => {

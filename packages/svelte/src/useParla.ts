@@ -1,5 +1,6 @@
 import type { Locale, Namespace } from '@parlajs/core';
 import { follow, loadedIn } from '@parlajs/core/adapter';
+import { onMount } from 'svelte';
 
 import { useSource } from './context.ts';
 import type { Loaded } from './parla.ts';
@@ -23,5 +24,7 @@ export function useParla<const L extends ReadonlyArray<Namespace>>(
   };
   // Throws while the component starts, rather than at the first message.
   current();
+  // Retained while its component lives, so a switch loads them.
+  onMount(() => source.parla.retain(namespaces));
   return { t: follow(namespaces, current) };
 }
