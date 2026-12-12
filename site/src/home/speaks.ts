@@ -18,3 +18,6 @@ export const speaks = [
   ['tr', 'konuşur'],
   ['ro', 'vorbește'],
 ] as const;
+
+/** Seconds each word shows in the hero's bubble. */
+export const SAY = 2;
