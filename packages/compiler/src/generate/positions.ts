@@ -30,9 +30,22 @@ interface JsonKeys {
   readonly duplicates: Set<string>;
 }
 
-function walk(text: string): JsonKeys {
-  const positions = new Map<string, Position>();
-  const duplicates = new Set<string>();
+/** Records the key `frame` just read, written `at`. */
+function addKey(frame: Frame, { at, keys }: { at: Position; keys: JsonKeys }): void {
+  if (frame.path === undefined) {
+    return;
+  }
+  const key = dotted(frame.path, frame.key);
+  if (frame.keys.has(frame.key)) {
+    keys.duplicates.add(key);
+  }
+  frame.keys.add(frame.key);
+  keys.positions.set(key, at);
+}
+
+/** The keys of JSON text, by dotted path. */
+export function jsonKeys(text: string): JsonKeys {
+  const keys: JsonKeys = { positions: new Map(), duplicates: new Set() };
   const stack: Array<Frame> = [];
   let line = 1;
   let lineStart = 0;
@@ -47,14 +60,7 @@ function walk(text: string): JsonKeys {
       if (frame?.object && frame.expectsKey) {
         frame.key = JSON.parse(text.slice(i, end + 1)) as string;
         frame.expectsKey = false;
-        const key = frame.path === undefined ? undefined : dotted(frame.path, frame.key);
-        if (key !== undefined && frame.keys.has(frame.key)) {
-          duplicates.add(key);
-        }
-        frame.keys.add(frame.key);
-        if (key !== undefined) {
-          positions.set(key, { line, column: i - lineStart + 1 });
-        }
+        addKey(frame, { at: { line, column: i - lineStart + 1 }, keys });
       }
       i = end;
     } else if (char === '{' || char === '[') {
@@ -77,12 +83,8 @@ function walk(text: string): JsonKeys {
       frame.expectsKey = true;
     }
   }
-  return { positions, duplicates };
+  return keys;
 }
-
-export const jsonPositions = (text: string): Map<string, Position> => walk(text).positions;
-
-export const duplicateKeys = (text: string): Set<string> => walk(text).duplicates;
 
 /** Adds where each diagnostic's key is written in its file, when the format can tell. */
 export function placeDiagnostics(
@@ -104,7 +106,7 @@ export function placeDiagnostics(
       let positions: ReadonlyMap<string, Position> | undefined;
       try {
         if (typeof text === 'string') {
-          positions = adapter?.parseFile ? adapter.locate?.(text) : jsonPositions(text);
+          positions = adapter?.parseFile ? adapter.locate?.(text) : jsonKeys(text).positions;
         }
       } catch {
         // A file that does not parse already has its diagnostic.

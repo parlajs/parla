@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { Diagnostic } from '../src/diagnostics.ts';
 import { formatDiagnostic } from '../src/diagnostics.ts';
-import { jsonPositions, placeDiagnostics } from '../src/generate/positions.ts';
+import { jsonKeys, placeDiagnostics } from '../src/generate/positions.ts';
 
 const warning = (key: string): Diagnostic => ({
   level: 'warning',
@@ -12,7 +12,7 @@ const warning = (key: string): Diagnostic => ({
   message: 'm',
 });
 
-describe(jsonPositions, () => {
+describe(jsonKeys, () => {
   it('finds each dotted key, past strings, escapes and arrays', () => {
     const text = [
       '{',
@@ -25,7 +25,7 @@ describe(jsonPositions, () => {
       '  "e.f": "dotted", "a": "again"',
       '}',
     ].join('\n');
-    expect(Object.fromEntries(jsonPositions(text))).toStrictEqual({
+    expect(Object.fromEntries(jsonKeys(text).positions)).toStrictEqual({
       a: { line: 8, column: 20 },
       list: { line: 3, column: 3 },
       g: { line: 4, column: 3 },
