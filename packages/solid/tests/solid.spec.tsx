@@ -225,6 +225,33 @@ describe('@parlajs/solid', () => {
     expect(root().querySelector('h1')).toBe(heading);
   });
 
+  it('ParlaLoad follows and retains its namespaces as they change, showing the fallback meanwhile', async () => {
+    const before: typeof extra = {
+      name: 'extra',
+      load: { en: extra.load.en, it: vi.fn<Loader>(extra.load.it) },
+    };
+    const parla = createParla({ catalog: { ...catalog } });
+    const [list, setList] = createSignal<ReadonlyArray<Namespace>>([before]);
+    mount(parla, () => (
+      <ParlaLoad namespaces={list()} fallback={<u>gate</u>}>
+        <s>{list()[0]?.name}</s>
+      </ParlaLoad>
+    ));
+    await vi.waitFor(() => {
+      expect(text('s')).toBe('extra');
+    });
+    setList([shop]);
+    flush();
+    expect(text('u')).toBe('gate');
+    await vi.waitFor(() => {
+      expect(text('s')).toBe('shop');
+    });
+    await parla.switchLocale('it');
+    // The switch loaded what is shown now, and only that.
+    expect(parla.loaded([shop], 'it')).toBeDefined();
+    expect(before.load.it).not.toHaveBeenCalled();
+  });
+
   it('has a switch load what is on screen, not what was', async () => {
     const gone: typeof extra = {
       name: 'extra',

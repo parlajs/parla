@@ -1,6 +1,7 @@
 ---
+'@parlajs/solid': patch
 '@parlajs/svelte': patch
 '@parlajs/vue': patch
 ---
 
-fix: `<ParlaLoad>` follows a changed `namespaces`, as React's and Solid's do
+fix: `<ParlaLoad>` follows a changed `namespaces`, as React's does
