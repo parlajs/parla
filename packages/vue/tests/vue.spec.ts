@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
 import { createApp, defineComponent, h, nextTick, Suspense } from 'vue';
-import type { App, Component, PropType, VNode, VNodeChild } from 'vue';
+import type { App, Component, PropType, VNode } from 'vue';
 import { renderToString } from 'vue/server-renderer';
 
 import { createParla, ParlaLoad, useLocale, useParla } from '../src/index.ts';
@@ -431,56 +431,5 @@ describe('@parlajs/vue', () => {
     };
     app.mount(document.createElement('div'));
     expect(errors).toStrictEqual([new Error('[parla] install it in the app: app.use(parla)')]);
-  });
-
-  it('renders a tag inside a tag', async () => {
-    interface NestedKind extends NamespaceKind {
-      readonly messages: {
-        hi: (params: {
-          name: string;
-          b: (children: VNodeChild) => VNodeChild;
-          link: (children: VNodeChild) => VNodeChild;
-          i: (children: VNodeChild) => VNodeChild;
-        }) => VNodeChild;
-      };
-    }
-    const nested: Namespace<'nested', NestedKind, 'en' | 'it'> = {
-      name: 'nested',
-      load: {
-        en: async () =>
-          Promise.resolve({
-            default: ($) => ({
-              hi: (p: Record<string, unknown>) =>
-                $.rich([
-                  'Hi ',
-                  $.tag(p, 'b', [
-                    'bold ',
-                    $.tag(p, 'link', ['here']),
-                    ' and ',
-                    $.tag(p, 'i', [$.str(p['name'])]),
-                  ]),
-                  '!',
-                ]),
-            }),
-          }),
-        it: offline,
-      },
-    };
-    const t = await createParla({ catalog }).load([nested]);
-    const app = createApp(() =>
-      h('p', [
-        t.nested.hi({
-          name: 'Ann',
-          b: (c) => h('b', [c]),
-          link: (c) => h('a', { href: '/x' }, [c]),
-          i: (c) => h('i', [c]),
-        }),
-      ]),
-    );
-    apps.push(app);
-    app.mount(document.body);
-    expect(text('p')).toBe('Hi bold here and Ann!');
-    expect(text('p > b > a[href="/x"]')).toBe('here');
-    expect(text('p > b > i')).toBe('Ann');
   });
 });

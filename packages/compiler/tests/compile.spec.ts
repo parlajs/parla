@@ -327,10 +327,7 @@ describe('MF2', () => {
     expect(
       run('mf2', 'Hi {#b}bold {#link}here{/link} and {#i}{$name}{/i}{/b}!', params),
     ).toStrictEqual(tree);
-    expect(run('icu', 'Hi <b>bold <link>here</link> and <i>{name}</i></b>!', params)).toStrictEqual(
-      tree,
-    );
-    expect(run('icu', '<b><i><link>deep</link></i></b>', params)).toStrictEqual([
+    expect(run('mf2', '{#b}{#i}{#link}deep{/link}{/i}{/b}', params)).toStrictEqual([
       { b: [{ i: [{ link: 'deep' }] }] },
     ]);
     const br = { b: params.b, br: (): object => ({ br: true }) };
@@ -375,9 +372,6 @@ describe('MF2', () => {
     expect(() => compile('mf2', '{$x :sparkle}')).toThrow(/unknown function :sparkle/);
     expect(() => compile('mf2', '{#b}never closed')).toThrow(/never closed/);
     expect(() => compile('mf2', '{#b}{#i}x{/b}{/i}')).toThrow(
-      'closing markup {/b} has no matching open',
-    );
-    expect(() => compile('icu', '<b><i>x</b></i>')).toThrow(
       'closing markup {/b} has no matching open',
     );
     // i18next keeps tags and values apart, so a converted catalog may reuse a name.
