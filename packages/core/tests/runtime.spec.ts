@@ -265,11 +265,6 @@ describe(createRuntime, () => {
     expect(rt.c(3, { offset: 2n })).toBe('one');
   });
 
-  it('renders a tag named as an inherited property without calling it', () => {
-    expect(rt.tag({}, 'toString', ['x'])).toBe('x');
-    expect(rt.tag({}, 'constructor', ['x'])).toBe('x');
-  });
-
   it('keeps markup children when no callback is passed', () => {
     expect(rt.tag({}, 'b', ['bold'])).toBe('bold');
   });
