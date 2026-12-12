@@ -73,7 +73,7 @@ function reachesNamespaces(
 /** Each namespace's usages in the files `usage` lists. */
 export async function usedKeys(
   usage: NonNullable<ResolvedConfig['usage']>,
-  { root, outDir }: Pick<ResolvedConfig, 'root' | 'outDir'>,
+  { root, outDir, namespaces }: Pick<ResolvedConfig, 'root' | 'outDir' | 'namespaces'>,
 ): Promise<Map<string, Used>> {
   const used = new Map<string, Used>();
   const of = (namespace: string): Used => {
@@ -111,6 +111,10 @@ export async function usedKeys(
     }
   }
   if (anywhere !== undefined) {
+    // A namespace no source names may be loaded too.
+    for (const { name } of namespaces) {
+      of(name);
+    }
     for (const { escapes } of used.values()) {
       if (!escapes.includes(anywhere)) {
         escapes.unshift(anywhere);

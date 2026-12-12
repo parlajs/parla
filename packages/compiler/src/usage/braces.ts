@@ -45,42 +45,45 @@ function* outside(text: string, [start, end]: Range): Generator<number> {
   }
 }
 
-/** The first offset outside brackets where `word`, after a space, starts. */
-function wordAt(text: string, { range, word }: { range: Range; word: RegExp }): number | undefined {
-  for (const j of outside(text, range)) {
+/** Each offset outside brackets where `word`, after a space, starts. */
+function wordsAt(text: string, { range, word }: { range: Range; word: RegExp }): Array<number> {
+  return [...outside(text, range)].filter((j) => {
     word.lastIndex = j;
-    if (/\s/.test(text[j] ?? '') && word.test(text)) {
-      return j;
-    }
-  }
-  return undefined;
+    return /\s/.test(text[j] ?? '') && word.test(text);
+  });
 }
 
 // A pattern runs code only through a default or a computed key. Read as an expression, most give
 // their keys; `{ v = t.a.b() }` fails to parse, which keeps the file's namespaces whole.
 export const RUNS = /[=[]/;
+// Names alone, which run no code.
+const NAMES = /^(?:[\w$\s,{}:]|\.\.\.)*$/;
 
 /** `{#each xs as x, i (x.id)}`: the list, the key, and the pattern where it may run code. */
 function eachParts(text: string, [start, end]: Range): Array<Range> {
-  const as = wordAt(text, { range: [start, end], word: /\sas\s/y });
-  if (as === undefined) {
+  const ases = wordsAt(text, { range: [start, end], word: /\sas\s/y });
+  const [first] = ases;
+  if (first === undefined) {
     return [[start, end]];
   }
   // A key closes the block, so its `(` is the last outside brackets.
-  const open = [...outside(text, [as + 3, end])].findLast((j) => text[j] === '(');
+  const open = [...outside(text, [first + 3, end])].findLast((j) => text[j] === '(');
   const close = text.slice(0, end).trimEnd().length - 1;
   const keyed = open !== undefined && text[close] === ')';
-  const pattern: Range = [as + 3, keyed ? open : end];
+  const to = keyed ? open : end;
+  // A cast in the list, `rows as any as row`, comes before the pattern's `as`.
+  const as = ases.find((j) => j < to && NAMES.test(text.slice(j + 3, to))) ?? first;
+  const pattern: Range = [as + 3, to];
   return [
     [start, as],
-    ...(RUNS.test(text.slice(...pattern)) ? [pattern] : []),
+    ...(NAMES.test(text.slice(...pattern)) ? [] : [pattern]),
     ...(keyed ? [[open + 1, close] as const] : []),
   ];
 }
 
 /** `{#await p then v}`: the promise, and the pattern where it may run code. */
 function awaitParts(text: string, [start, end]: Range): Array<Range> {
-  const at = wordAt(text, { range: [start, end], word: /\s(?:then|catch)\b/y });
+  const [at] = wordsAt(text, { range: [start, end], word: /\s(?:then|catch)\b/y });
   if (at === undefined) {
     return [[start, end]];
   }

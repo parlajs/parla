@@ -6,14 +6,15 @@ import type { Expression } from './braces.ts';
 type Range = readonly [start: number, end: number];
 
 const MUSTACHE = /\{\{(?<expr>[\s\S]*?)\}\}/g;
-// A value may go unquoted, `:title=t.a.title()`, and `.title` binds a DOM property.
+// A value may go unquoted, `:title=t.a.title()`, and `.title` binds a DOM property. An attribute
+// may follow a quote with no space, `class="a":title="…"`.
 const DIRECTIVE =
-  /\s(?<name>v-[\w-]+|[:@#.])[^\s=>]*=(?:(?<quote>["'])(?<expr>[\s\S]*?)\k<quote>|(?<bare>[^\s"'=<>`]+))/g;
+  /(?<=[\s"'])(?<name>v-[\w-]+|[:@#.])[^\s=>]*\s*=\s*(?:(?<quote>["'])(?<expr>[\s\S]*?)\k<quote>|(?<bare>[^\s"'=<>`]+))/g;
 // A dynamic argument, `:[name]="…"`, is an expression of its own.
-const DYNAMIC = /\s(?:v-[\w-]+:|[:@#.])\[(?<expr>[^\]\s]*)\]/g;
+const DYNAMIC = /(?<=[\s"'])(?:v-[\w-]+:|[:@#.])\[(?<expr>[^\]\s]*)\]/g;
 const LOOP = /^(?<alias>[\s\S]*?)\s+(?:in|of)\s/;
 // Vue 3.4's same-name shorthand, `:t` or `v-bind:t`, reads the variable its argument names.
-const SHORTHAND = /\s(?::|v-bind:)(?<arg>[\w$-]+)(?=[\s/>])/g;
+const SHORTHAND = /(?<=[\s"'])(?::|v-bind:)(?<arg>[\w$-]+)(?=[\s/>])(?!\s*=)/g;
 // A template in Pug or another language, whose expressions the scan cannot find.
 const FOREIGN = /<template\b[^>]*\slang=["'](?!html["'])/;
 
@@ -56,7 +57,7 @@ function* vueExpressions(text: string): Generator<Expression> {
 
 // An attribute may hold `>`: `generic="T extends Record<string, number>"`.
 const BLOCK =
-  /<(?<tag>script|style)\b(?:[^>"']|"[^"]*"|'[^']*')*>(?<body>[\s\S]*?)<\/\k<tag>>|<!--[\s\S]*?-->/g;
+  /<(?<tag>script|style)(?=[\s/>])(?:[^>"']|"[^"]*"|'[^']*')*>(?<body>[\s\S]*?)<\/\k<tag>>|<!--[\s\S]*?-->/g;
 const JSX = /<script\b[^>]*\blang=["'][jt]sx["']/;
 const FRONTMATTER = /^\uFEFF?\s*---\r?\n(?<body>[\s\S]*?)\r?\n---/;
 
@@ -73,10 +74,14 @@ export function blocksOf(
   const scripts: Array<Range> = [];
   const frontmatter = path.endsWith('.astro') ? FRONTMATTER.exec(text) : null;
   for (const match of [...(frontmatter ? [frontmatter] : []), ...text.matchAll(BLOCK)]) {
-    blocks.push([match.index, match.index + match[0].length]);
-    const body = match.groups?.['body'];
-    if (body !== undefined && match.groups?.['tag'] !== 'style') {
-      const start = match.index + match[0].indexOf(body);
+    const { body = '', tag } = match.groups ?? {};
+    const start = match.index + match[0].indexOf(body);
+    // Astro's opening tag may hold expressions: `<script define:vars={{ … }}>`.
+    const opening = tag !== undefined && path.endsWith('.astro');
+    blocks.push(
+      opening ? [start, start + body.length] : [match.index, match.index + match[0].length],
+    );
+    if (match.groups?.['body'] !== undefined && tag !== 'style') {
       scripts.push([start, start + body.length]);
     }
   }

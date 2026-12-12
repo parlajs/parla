@@ -342,6 +342,42 @@ const ready = parla.load([a]);`;
     expect(scanned('A.svelte', `${svelte}<Child {...t} />`).escaped).toStrictEqual(['a']);
   });
 
+  it('reads a cast in Svelte’s `each` list, and the operators past it', () => {
+    const svelte = VUE_SCRIPT.replace(' setup', '');
+    for (const markup of [
+      '{#each rows as any || t.a.x({ n: 1 }) as row (row.id)}{row}{/each}',
+      '{#each t.a.x() as Row[] as row}{row}{/each}',
+      '{#each rows as any || t.a.x()}<i />{/each}',
+    ]) {
+      expect(scanned('A.svelte', `${svelte}${markup}`)).toStrictEqual({ keys: ['x'], escaped: [] });
+    }
+  });
+
+  it('reads Vue’s directives spaced around `=` or glued to a quote, past a kebab-case tag', () => {
+    for (const attribute of [
+      ':aria-label = "t.a.x()"',
+      ':title= "t.a.x()"',
+      'v-if ="t.a.x()"',
+      'class="a":title="t.a.x()"',
+    ]) {
+      const template = `<template><p ${attribute} /></template>`;
+      expect(scanned('A.vue', `${VUE_SCRIPT}${template}`)).toStrictEqual({
+        keys: ['x'],
+        escaped: [],
+      });
+    }
+    const template = '<template><style-switcher>{{ t.a.x() }}</style-switcher></template>';
+    expect(
+      scanned('A.vue', `${VUE_SCRIPT}${template}<style>p { color: red }</style>`).keys,
+    ).toStrictEqual(['x']);
+  });
+
+  it('reads expressions on an Astro script’s or style’s opening tag', () => {
+    const astro = `---\n${IMPORTS}const t = await parla.load([a]);\n---\n`;
+    const tags = `<script define:vars={{ x: t.a.x() }}>const y = {};</script><style define:vars={{ y: t.a.y() }}>p {}</style>`;
+    expect(scanned('A.astro', `${astro}${tags}`)).toStrictEqual({ keys: ['x', 'y'], escaped: [] });
+  });
+
   it('keeps whole what a file names where the parser gave up', () => {
     expect(
       scanned('A.vue', `${VUE_SCRIPT}<template><p @click="n = = 1; t.a.go()" /></template>`),
@@ -497,6 +533,15 @@ describe('usage', () => {
     put('src/Pages.ts', `import(\`./pages/\${page}.tsx\`);`);
     await rebuild();
     expect(cut('messages/en/a.js')).not.toContain('Gone');
+  });
+
+  it('reports a namespace no source names as unfollowed, not unused, beside a glob', async () => {
+    config({ include: ['src/**'], exclude: ['src/skipped/**'], prune: true });
+    put('src/App.tsx', `${IMPORTS}const { t } = useParla([a]);\nt.a.title();\n`);
+    put('src/Glob.ts', "import.meta.glob('./parla/namespaces/*.js');");
+    const { result } = await rebuild();
+    expect(unused(result)).toStrictEqual([]);
+    expect(unfollowed(result).map((d) => d.namespace)).toStrictEqual(['a', 'b']);
   });
 
   it('skips a binary file, which names nothing', async () => {
