@@ -1,5 +1,6 @@
 import type { Model } from 'messageformat';
 
+import { unmark } from './marks.ts';
 import type { Marks } from './marks.ts';
 
 const TAG = /<(?<close>\/?)(?<name>[A-Za-z][\w-]*)\s*(?<self>\/?)>/g;
@@ -27,10 +28,10 @@ export function quoteTags(source: string, marks: Marks): string {
 }
 
 /** ICU tags (`<link>…</link>`, a FormatJS convention) become MF2 markup. */
-export function splitTags(text: string, { lt }: Marks): Model.Pattern {
+export function splitTags(text: string, marks: Marks): Model.Pattern {
   const out: Model.Pattern = [];
   const push = (slice: string): void => {
-    out.push(slice.replaceAll(lt, '<'));
+    out.push(unmark(slice, marks));
   };
   let last = 0;
   for (const m of text.matchAll(TAG)) {

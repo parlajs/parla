@@ -70,35 +70,34 @@ export function keepNumbers(tokens: ReadonlyArray<Token>, offset?: string): Arra
   });
 }
 
-/** A content's text as read outside a plural, where `'#'` keeps its apostrophes. */
+/** A content's text as read outside a plural, where `'#` quotes nothing. */
 function outsidePlural(raw: string): string {
   return raw.replaceAll(QUOTED, (quoted) => {
     if (quoted === "''") {
       return "'";
     }
-    return quoted[1] === '#' ? quoted : quoted.slice(1, -1).replaceAll("''", "'");
+    if (quoted[1] !== '#') {
+      return quoted.slice(1, -1).replaceAll("''", "'");
+    }
+    if (/[{}]|''/.test(quoted)) {
+      throw new Error(`ICU '# quotes nothing in a select: "${quoted}"`);
+    }
+    return quoted;
   });
 }
 
-/**
- * In a select inside a plural, `#` is text, as in ICU and FormatJS: the parser, not strict, reads it
- * as the plural's. Strict, it takes no custom function.
- */
-export function selectHashes(
-  tokens: ReadonlyArray<Token>,
-  { plural = false, text = false } = {},
-): Array<Token> {
+/** A select's cases are text, `#` too: the parser, not strict, reads a plural's `#` in them. */
+export function selectHashes(tokens: ReadonlyArray<Token>, text = false): Array<Token> {
   return tokens.map((token): Token => {
     if ('cases' in token) {
-      const inner =
-        token.type === 'select' ? { plural, text: plural } : { plural: true, text: false };
+      const inner = token.type === 'select';
       return {
         ...token,
         cases: token.cases.map((c) => ({ ...c, tokens: selectHashes(c.tokens, inner) })),
       };
     }
     if (token.type === 'function' && token.param) {
-      return { ...token, param: selectHashes(token.param, { plural, text }) };
+      return { ...token, param: selectHashes(token.param, text) };
     }
     if (!text) {
       return token;

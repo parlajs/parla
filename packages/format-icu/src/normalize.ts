@@ -1,5 +1,6 @@
 import type { Model } from 'messageformat';
 
+import { unmark } from './marks.ts';
 import type { Marks } from './marks.ts';
 import { dateFunction, numberFunction } from './styles.ts';
 import { splitTags } from './tags.ts';
@@ -13,10 +14,8 @@ function argument(attributes: Model.Attributes | undefined, name: string): strin
 /** Maps the converter's `:mf1:*` functions onto Parla's canonical function set. */
 function normalizeFunction(
   fn: Model.FunctionRef,
-  attributes: Model.Attributes | undefined,
+  { type, style }: { type: string; style: string },
 ): Model.FunctionRef {
-  const type = argument(attributes, 'mf1:argType');
-  const style = argument(attributes, 'mf1:argStyle');
   switch (type) {
     // A selector's, which has no argument.
     case '':
@@ -39,13 +38,15 @@ function normalizeFunction(
   }
 }
 
-function normalizeExpression<E extends Model.Expression>(expr: E): E {
+function normalizeExpression<E extends Model.Expression>(expr: E, marks: Marks): E {
   const { attributes, ...rest } = expr;
-  return (
-    rest.functionRef
-      ? { ...rest, functionRef: normalizeFunction(rest.functionRef, attributes) }
-      : rest
-  ) as E;
+  if (!rest.functionRef) {
+    return rest as E;
+  }
+  const type = argument(attributes, 'mf1:argType');
+  // A style's quoted `<` is marked as the text's is.
+  const style = unmark(argument(attributes, 'mf1:argStyle'), marks);
+  return { ...rest, functionRef: normalizeFunction(rest.functionRef, { type, style }) } as E;
 }
 
 function normalizePattern(pattern: Model.Pattern, marks: Marks): Model.Pattern {
@@ -54,7 +55,7 @@ function normalizePattern(pattern: Model.Pattern, marks: Marks): Model.Pattern {
     if (typeof part === 'string') {
       out.push(...splitTags(part, marks));
     } else if (part.type === 'expression') {
-      out.push(normalizeExpression(part));
+      out.push(normalizeExpression(part, marks));
     } else {
       out.push(part);
     }
@@ -65,7 +66,7 @@ function normalizePattern(pattern: Model.Pattern, marks: Marks): Model.Pattern {
 export function normalize(msg: Model.Message, marks: Marks): Model.Message {
   const declarations = msg.declarations.map((d) => ({
     ...d,
-    value: normalizeExpression(d.value),
+    value: normalizeExpression(d.value, marks),
   })) as Array<Model.Declaration>;
   if (msg.type === 'message') {
     return { type: 'message', declarations, pattern: normalizePattern(msg.pattern, marks) };

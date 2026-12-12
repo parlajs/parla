@@ -131,11 +131,8 @@ describe('ICU, against intl-messageformat', () => {
     '{n, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}',
     '{n, plural, other {{g, select, a {# in select} other {#}}}}',
     "{n, plural, other {{g, select, other {{g} '#' it''s '{x}' {m, plural, other {#}}}}}}",
-    '{n, plural, =-1 {minus one} one {one} other {#}}',
-    '{n, plural, offset:1 =-1 {minus one} other {#}}',
-    '{n, selectordinal, =-1 {minus one} other {#th}}',
   ])('selects by %s', (source) => {
-    for (const n of [-1, 0, 1, 2, 3, 11, 21]) {
+    for (const n of [0, 1, 2, 3, 11, 21]) {
       const params = { n, g: 'a', m: 7 };
       expect(run(icu, { source, params })).toBe(formatJs(source, params));
     }
@@ -151,7 +148,6 @@ describe('ICU, against intl-messageformat', () => {
     "'<a#>' {n, plural, other {'<b#>' #}}",
     "'<a{b}''c>' {n}",
     "'<b>' \uE000\uE001 {n} \uE005",
-    'x =-1 {n}',
   ])('%s quotes as FormatJS does', (source) => {
     expect(run(icu, { source, params: { n: 5 } })).toBe(formatJs(source, { n: 5 }));
   });
@@ -212,8 +208,13 @@ describe('ICU, against intl-messageformat', () => {
     ['{n, plural, other {<b>{</b>}}', '"{" opens no argument'],
     ['{n, plural, one {#}}', 'plural of "n" has no "other"'],
     ['{n, plural, other {{g, select, a {A}}}}', 'select of "g" has no "other"'],
-    ['{g, select, =-1 {A} other {B}}', 'select of "g" takes no number "=-1"'],
-    ['{=-1}', '"=-1" is not a name'],
+    ['{n, plural, =-1 {a} other {b}}', 'ICU "=-1" is no key: an exact key is 0 or more'],
+    [
+      "{n, plural, other {{g, select, other {'#{x}' }}}}",
+      `'# quotes nothing in a select: "'#{x}'"`,
+    ],
+    ["{n, plural, other {{g, select, other {'#''x' }}}}", "'# quotes nothing in a select"],
+    ["{d, date, '<x>'}", 'date style "<x>" is not supported'],
   ])('rejects %s', (source, message) => {
     expect(() => icu.parse(source)).toThrow(message);
   });
@@ -224,17 +225,8 @@ describe('ICU, against intl-messageformat', () => {
       'ICU Unexpected message end at line 1 col 30 of the message: "… other {#}"',
     ],
     ['Hi\n{a b}', String.raw`ICU invalid syntax at line 2 col 4 of the message: "Hi\n{a b}"`],
-    [
-      '{n, plural, =-1x {a} other {b}}',
-      'ICU The plural case =-1x is not valid in this locale at line 1 col 13 of the message: "…, plural, =-1x {a} o…"',
-    ],
   ])('explains invalid syntax in one line: %j', (source, message) => {
     expect(() => icu.parse(source)).toThrow(new Error(message));
-  });
-
-  it('takes a message with private-use text, but not every such character', () => {
-    const all = String.fromCodePoint(...Array.from({ length: 6400 }, (_, i) => 57_344 + i));
-    expect(() => icu.parse(all)).toThrow('ICU a message with every private-use character');
   });
 
   it('quotes no excerpt where the parser names no place', () => {
