@@ -5,8 +5,7 @@ description: Catalogs, the compiler and core; then your framework's adapter.
 
 import PackageManagers from '../../components/PackageManagers.astro';
 
-An app needs TypeScript 5.4 or later, and React 19, Solid 2, Svelte 5.55.1 or Vue 3.5. The compiler
-runs on Node 22.18 or later.
+An app needs TypeScript 5.4 or later. The compiler runs on Node 22.18 or later.
 
 Parla is `0.x`: a minor release may break, and its changelog says what to change. Upgrade
 the `@parlajs/*` packages together, then run `parla build` again.
@@ -93,18 +92,23 @@ const t = await parla.load([checkout]);
 t.checkout.cart.items({ count: 3 }); // "3 items"
 ```
 
-## Your framework
-
-An adapter re-exports core and adds a provider and hooks. Install it beside `@parlajs/core`, then
-follow its setup: [React](/adapters/react/overview), [Solid](/adapters/solid/overview#setup),
-[Svelte](/adapters/svelte/overview#setup) or [Vue](/adapters/vue/overview#setup).
-
 ## Layers
 
-| Layer                          | Package                                                                                                                                                   | Does                                    |
-| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
-| [Format adapter](/formats/icu) | `@parlajs/format-icu`, `@parlajs/format-mf2`                                                                                                              | Parses a syntax into the MF2 data model |
-| [Compiler](/core/cli)          | `@parlajs/compiler`                                                                                                                                       | Builds catalogs into typed namespaces   |
-| [Core](/core/api)              | `@parlajs/core`                                                                                                                                           | Runtime: locale state, loading, `Intl`  |
-| Framework adapter              | [`@parlajs/react`](/adapters/react/overview), [`solid`](/adapters/solid/overview), [`svelte`](/adapters/svelte/overview), [`vue`](/adapters/vue/overview) | `useParla`, `useLocale`                 |
-| [Tooling](/tooling/x18n)       | `@parlajs/x18n-plugin`                                                                                                                                    | Optional: catalogs and usages for x18n  |
+| Layer                          | Package                                      | Does                                    |
+| ------------------------------ | -------------------------------------------- | --------------------------------------- |
+| [Format adapter](/formats/icu) | `@parlajs/format-icu`, `@parlajs/format-mf2` | Parses a syntax into the MF2 data model |
+| [Compiler](/core/cli)          | `@parlajs/compiler`                          | Builds catalogs into typed namespaces   |
+| [Core](/core/api)              | `@parlajs/core`                              | Runtime: locale state, loading, `Intl`  |
+| [Tooling](/tooling/x18n)       | `@parlajs/x18n-plugin`                       | Optional: catalogs and usages for x18n  |
+
+## Framework adapters
+
+An adapter re-exports core and adds a provider and hooks. Install it beside `@parlajs/core`, then
+follow its setup:
+
+| Framework                           | Package           | Requires      |
+| ----------------------------------- | ----------------- | ------------- |
+| [React](/adapters/react/overview)   | `@parlajs/react`  | React 19      |
+| [Solid](/adapters/solid/overview)   | `@parlajs/solid`  | Solid 2       |
+| [Svelte](/adapters/svelte/overview) | `@parlajs/svelte` | Svelte 5.55.1 |
+| [Vue](/adapters/vue/overview)       | `@parlajs/vue`    | Vue 3.5       |
