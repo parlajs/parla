@@ -22,7 +22,7 @@ export default defineConfig({
   // `checkout:cart.items`: Parla's namespaces and keys may contain dots.
   namespace: { separator: ':' },
   plugins: [parla()],
-  usage: { include: ['src/**/*.{ts,tsx}'], exclude: ['src/parla/**'] },
+  usage: { include: ['src/**/*.{ts,tsx,svelte,vue}'], exclude: ['src/parla/**'] },
 });
 ```
 

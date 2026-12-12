@@ -108,5 +108,6 @@ t.checkout.cart.items({ count: '3' });
 await parla.switchLocale('de');
 ```
 
-In an adapter, a tag's callback returns its nodes: `(c) => <a href="/terms">{c}</a>` in React. There
+In an adapter, a tag's callback returns its nodes: `(c) => <a href="/terms">{c}</a>` in React and Solid,
+`h('a', …)` in Vue, a snippet in Svelte. There
 is no `setLocale`, no `t('key')`, no `ready` flag and no barrel of namespaces.

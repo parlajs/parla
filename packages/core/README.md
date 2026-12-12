@@ -6,7 +6,8 @@
 [npmVersionURL]: https://npmx.dev/package/@parlajs/core
 
 [Parla](https://github.com/parlajs/parla)'s framework-agnostic runtime. Apps usually use it
-through an adapter such as [`@parlajs/react`](../react), which re-exports it.
+through an adapter, which re-exports it: [`@parlajs/react`](../react), [`solid`](../solid),
+[`svelte`](../svelte) or [`vue`](../vue).
 
 ```ts
 import { createParla, matchLocale } from '@parlajs/core';

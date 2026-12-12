@@ -19,7 +19,9 @@ const maybe = parla.loaded([checkout, common]); // t, or undefined if not loaded
 | Throws for two namespaces of one name: `t` holds one per name         |
 | A failed download rejects, and is retried after a second              |
 
-Each adapter's `useParla` and `<ParlaLoad>` wrap these: see [React](/adapters/react/overview#loading).
+Each adapter's `useParla` and `<ParlaLoad>` wrap these: [React](/adapters/react/overview#loading),
+[Solid](/adapters/solid/overview#loading), [Svelte](/adapters/svelte/overview#loading),
+[Vue](/adapters/vue/overview#loading).
 
 ## Without Suspense
 
