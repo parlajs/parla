@@ -6,6 +6,7 @@ import { renderToString } from 'vue/server-renderer';
 
 import { createParla, ParlaLoad, useLocale, useParla } from '../src/index.ts';
 import type { Catalog, Namespace, NamespaceKind, Parla, Translations } from '../src/index.ts';
+import { install } from '../src/install.ts';
 
 type Loader = Namespace['load'][string];
 
@@ -128,6 +129,17 @@ describe('@parlajs/vue', () => {
     }
     document.body.replaceChildren();
     vi.restoreAllMocks();
+  });
+
+  it('warns when installed with an instance another copy of core made', () => {
+    const warn = vi.spyOn(console, 'warn').mockReturnValue();
+    apps.push(createApp(() => null).use(createParla({ catalog })));
+    expect(warn).not.toHaveBeenCalled();
+    const app = createApp(() => null);
+    install(app, { ...createParla({ catalog }) });
+    expect(warn.mock.calls).toStrictEqual([
+      ['[parla] this instance comes from another copy of @parlajs/core: dedupe it'],
+    ]);
   });
 
   it('renders once ParlaLoad loads, with rich text, then switches locale in place', async () => {
