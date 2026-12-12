@@ -4,9 +4,9 @@ description: Catalogs, the compiler and core; then your framework's adapter.
 ---
 
 import PackageManagers from '../../components/PackageManagers.astro';
-import Version from '../../components/Version.astro';
+import MinVersion from '../../components/MinVersion.astro';
 
-An app needs <Version of="typescript" /> or later. The compiler runs on <Version of="node" /> or later.
+An app needs <MinVersion of="typescript" /> or later. The compiler runs on <MinVersion of="node" /> or later.
 
 Parla is `0.x`: a minor release may break, and its changelog says what to change. Upgrade
 the `@parlajs/*` packages together, then run `parla build` again.
@@ -107,9 +107,9 @@ t.checkout.cart.items({ count: 3 }); // "3 items"
 An adapter re-exports what an app needs from core, with `useParla`, `useLocale` and `<ParlaLoad>`.
 Install it beside `@parlajs/core`, then follow its page:
 
-| Framework                           | Package           | Requires                |
-| ----------------------------------- | ----------------- | ----------------------- |
-| [React](/adapters/react/overview)   | `@parlajs/react`  | <Version of="react" />  |
-| [Solid](/adapters/solid/overview)   | `@parlajs/solid`  | <Version of="solid" />  |
-| [Svelte](/adapters/svelte/overview) | `@parlajs/svelte` | <Version of="svelte" /> |
-| [Vue](/adapters/vue/overview)       | `@parlajs/vue`    | <Version of="vue" />    |
+| Framework                           | Package           | Requires                   |
+| ----------------------------------- | ----------------- | -------------------------- |
+| [React](/adapters/react/overview)   | `@parlajs/react`  | <MinVersion of="react" />  |
+| [Solid](/adapters/solid/overview)   | `@parlajs/solid`  | <MinVersion of="solid" />  |
+| [Svelte](/adapters/svelte/overview) | `@parlajs/svelte` | <MinVersion of="svelte" /> |
+| [Vue](/adapters/vue/overview)       | `@parlajs/vue`    | <MinVersion of="vue" />    |

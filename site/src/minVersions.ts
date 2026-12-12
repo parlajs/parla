@@ -24,7 +24,7 @@ const typescript = Object.keys(root.devDependencies)
   .find((name) => name.startsWith('typescript-'))
   ?.slice('typescript-'.length);
 
-const VERSIONS = {
+const MIN_VERSIONS = {
   node: `Node ${floor(compiler.engines.node)}`,
   react: `React ${floor(react.peerDependencies.react)}`,
   solid: `Solid ${floor(solid.peerDependencies['solid-js'])}`,
@@ -33,18 +33,18 @@ const VERSIONS = {
   vue: `Vue ${floor(vue.peerDependencies.vue)}`,
 } as const;
 
-type Requirement = keyof typeof VERSIONS;
+type Requirement = keyof typeof MIN_VERSIONS;
 
-/** What `<Version of="react" />` shows: `React 19`. */
-export function version(of: string): string {
-  if (!(of in VERSIONS)) {
-    throw new Error(`<Version of="${of}" />: one of ${Object.keys(VERSIONS).join(', ')}`);
+/** What `<MinVersion of="react" />` shows: `React 19`. */
+export function minVersion(of: string): string {
+  if (!(of in MIN_VERSIONS)) {
+    throw new Error(`<MinVersion of="${of}" />: one of ${Object.keys(MIN_VERSIONS).join(', ')}`);
   }
-  return VERSIONS[of as Requirement];
+  return MIN_VERSIONS[of as Requirement];
 }
 
-/** A line's `<Version of="…" />` tags as text, for the Markdown pages. */
-export const withVersions = (line: string): string =>
-  line.replaceAll(/<Version of="(?<of>[^"]*)" \/>/g, (...[, of = '']: Array<string>) =>
-    version(of),
+/** A line's `<MinVersion of="…" />` tags as text, for the Markdown pages. */
+export const withMinVersions = (line: string): string =>
+  line.replaceAll(/<MinVersion of="(?<of>[^"]*)" \/>/g, (...[, of = '']: Array<string>) =>
+    minVersion(of),
   );

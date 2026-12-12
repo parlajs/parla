@@ -1,8 +1,8 @@
 ---
-import { version } from '../versions.ts';
+import { minVersion } from '../minVersions.ts';
 
 interface Props {
-  /** The package whose floor to show, as `versions.ts` names it. */
+  /** The package whose floor to show, as `minVersions.ts` names it. */
   readonly of: string;
 }
 
@@ -10,4 +10,4 @@ interface Props {
 const { of } = Astro.props;
 ---
 
-{version(of)}
+{minVersion(of)}

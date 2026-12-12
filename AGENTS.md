@@ -150,7 +150,7 @@ pnpm site:dev         # docs site; `site:build` builds it
 - **`lint` generates the site's catalogs first** (`site:catalogs`): type-aware rules need `src/parla/`.
 - **A page links `/core/loading`, without the base**: `baseLinks.ts` adds it, and `astro build` fails on a
   broken link or anchor.
-- **A version a manifest holds is read from it**: `<Version of="react" />` (`site/src/versions.ts`);
+- **A version a manifest holds is read from it**: `<MinVersion of="react" />` (`site/src/minVersions.ts`);
   READMEs leave it to npm's peer dependencies.
 - **`site/src/markdown.ts` turns each sidebar page into Markdown**, for `@parlajs/core`'s `docs/` and
   the site's `.md` pages: a new component needs a rule there.
