@@ -1,18 +1,49 @@
 ---
-const { BASE_URL } = import.meta.env;
+import logo from '../../public/logo.svg?raw';
+
+// Inlined, so a click can swap the wordmark for a word
+const [icon = '', wordmark] = Array.from(
+  logo.matchAll(/ d="(?<d>[^"]+)"/g),
+  (match) => match.groups?.d,
+);
+// The bubble, and the brace-and-p cut out of it: a face looking left, its mouth at the brace's point
+const outline = icon.slice(0, icon.indexOf('Z') + 1);
+const cutout = icon.slice(outline.length);
 ---
 
 <div class="home-brand">
-  <img src={`${BASE_URL}/logo.svg`} alt="Parla" class="home-logo dark:sl-hidden" />
-  <img src={`${BASE_URL}/logo-dark.svg`} alt="Parla" class="home-logo light:sl-hidden" />
+  <button type="button" class="home-babble">
+    <svg viewBox="0 -8 318.5 126" role="img" aria-label="Parla" class="home-logo">
+      <defs>
+        <clipPath id="home-head"><path d="M0 0H120V120H75V63H53V55H39V35H0Z" /></clipPath>
+        <clipPath id="home-upper-lip"><path d="M0 35H39V55H0Z" /></clipPath>
+        <clipPath id="home-lower-lip"><path d="M0 55H53V63H75V120H0Z" /></clipPath>
+        <mask id="home-mouth">
+          <path d={outline} fill="white" />
+          <path d={cutout} clip-path="url(#home-head)" />
+          <path d={cutout} clip-path="url(#home-upper-lip)" class="home-upper-lip" />
+          <path d={cutout} clip-path="url(#home-lower-lip)" class="home-lower-lip" />
+        </mask>
+      </defs>
+      <path d={outline} mask="url(#home-mouth)" />
+      <path d={wordmark} class="home-wordmark" />
+      <text x="130" y="79" class="home-word" aria-hidden="true"></text>
+    </svg>
+  </button>
 </div>
 
 <script>
+  import { babbleOnClick } from '../home/babble.ts';
   import { watchBrand } from '../home/brand.ts';
 
   const brand = document.querySelector('.home-brand');
   if (brand) {
     watchBrand(brand);
+  }
+  const logo = document.querySelector<HTMLElement>('.home-babble');
+  const word = document.querySelector<SVGTextElement>('.home-word');
+  if (logo && word) {
+    babbleOnClick({ logo, word });
   }
 </script>
 
@@ -27,4 +58,46 @@ const { BASE_URL } = import.meta.env;
     visibility: hidden;
     opacity: 0;
   }
+
+  .home-babble {
+    display: block;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+  }
+
+  .home-logo {
+    aspect-ratio: 318.5 / 126;
+    fill: var(--parla-accent);
+  }
+
+  .home-logo mask path:not(:first-child) {
+    fill: black;
+  }
+
+  /* The brace's point is the mouth: its tip lifts, and its lower half drops as a jaw */
+  .home-upper-lip,
+  .home-lower-lip {
+    transform-box: view-box;
+  }
+
+  .home-upper-lip {
+    transform-origin: 39px 46px;
+  }
+
+  .home-lower-lip {
+    transform-origin: 51px 55px;
+  }
+
+  .home-word {
+    font-size: 68px;
+    font-weight: 700;
+  }
+
+  .home-babble[data-speaking] .home-wordmark,
+  .home-babble:not([data-speaking]) .home-word {
+    visibility: hidden;
+  }
+
 </style>
