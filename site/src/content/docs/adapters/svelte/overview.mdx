@@ -1,14 +1,15 @@
 ---
 title: '@parlajs/svelte'
 badge: Framework adapter
-description: Svelte 5 bindings, with rich text as data that `<Rich>` renders.
+description: Svelte bindings, with rich text as data that `<Rich>` renders.
 ---
 
 import PackageManagers from '../../../../components/PackageManagers.astro';
+import Version from '../../../../components/Version.astro';
 
 <PackageManagers add="@parlajs/svelte @parlajs/core" />
 
-Requires Svelte 5.55.1. Re-exports what an app needs from [`@parlajs/core`](/core/api), with rich text
+Requires <Version of="svelte" /> or later. Re-exports what an app needs from [`@parlajs/core`](/core/api), with rich text
 typed as data that `<Rich>` renders.
 
 ## Setup

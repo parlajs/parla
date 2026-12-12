@@ -69,12 +69,12 @@ pnpm parla init   # config, catalogs, .gitignore; prints what is left
 
 ### Framework adapters
 
-| Package                              | Version                                |                                   |
-| ------------------------------------ | -------------------------------------- | --------------------------------- |
-| [`@parlajs/react`](packages/react)   | [![npm][npmReactBadge]][npmReactURL]   | React 19: `useParla`, `useLocale` |
-| [`@parlajs/solid`](packages/solid)   | [![npm][npmSolidBadge]][npmSolidURL]   | Solid 2, likewise                 |
-| [`@parlajs/svelte`](packages/svelte) | [![npm][npmSvelteBadge]][npmSvelteURL] | Svelte 5, likewise                |
-| [`@parlajs/vue`](packages/vue)       | [![npm][npmVueBadge]][npmVueURL]       | Vue 3, likewise                   |
+| Package                              | Version                                |                         |
+| ------------------------------------ | -------------------------------------- | ----------------------- |
+| [`@parlajs/react`](packages/react)   | [![npm][npmReactBadge]][npmReactURL]   | `useParla`, `useLocale` |
+| [`@parlajs/solid`](packages/solid)   | [![npm][npmSolidBadge]][npmSolidURL]   | Likewise, for Solid     |
+| [`@parlajs/svelte`](packages/svelte) | [![npm][npmSvelteBadge]][npmSvelteURL] | Likewise, for Svelte    |
+| [`@parlajs/vue`](packages/vue)       | [![npm][npmVueBadge]][npmVueURL]       | Likewise, for Vue       |
 
 ### Tooling
 

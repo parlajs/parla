@@ -8,7 +8,7 @@
 See it run in the [showcase](https://parlajs.github.io/parla-showcase/vue/).
 
 Vue bindings for [Parla](https://github.com/parlajs/parla). Re-exports what an app needs from
-[`@parlajs/core`](../core), with rich text as Vue's `VNodeChild`. Requires Vue 3.5.
+[`@parlajs/core`](../core), with rich text as Vue's `VNodeChild`.
 
 ```vue
 <script setup lang="ts">

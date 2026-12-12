@@ -8,7 +8,7 @@
 See it run in the [showcase](https://parlajs.github.io/parla-showcase/react/).
 
 React bindings for [Parla](https://github.com/parlajs/parla). Re-exports what an app needs from
-[`@parlajs/core`](../core), with rich text as React nodes. Requires React 19.
+[`@parlajs/core`](../core), with rich text as React nodes.
 
 ```tsx
 import { useParla } from '@parlajs/react';

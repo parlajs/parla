@@ -1,0 +1,13 @@
+---
+import { version } from '../versions.ts';
+
+interface Props {
+  /** The package whose floor to show, as `versions.ts` names it. */
+  readonly of: string;
+}
+
+// oxlint-disable-next-line no-undef -- Astro's own global
+const { of } = Astro.props;
+---
+
+{version(of)}

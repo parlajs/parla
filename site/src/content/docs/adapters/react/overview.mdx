@@ -5,11 +5,12 @@ description: React bindings, with rich text as React nodes.
 ---
 
 import PackageManagers from '../../../../components/PackageManagers.astro';
+import Version from '../../../../components/Version.astro';
 import { RichTextDemo } from '../../../../examples/RichTextDemo.tsx';
 
 <PackageManagers add="@parlajs/react @parlajs/core" />
 
-Requires React 19. Re-exports what an app needs from [`@parlajs/core`](/core/api), with rich text
+Requires <Version of="react" /> or later. Re-exports what an app needs from [`@parlajs/core`](/core/api), with rich text
 typed as `ReactNode`.
 
 ## Setup

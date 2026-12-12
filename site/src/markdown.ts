@@ -5,6 +5,7 @@
 
 import { referencedCode } from './codeRegion.ts';
 import { base, sidebar, site } from './site.ts';
+import { withVersions } from './versions.ts';
 
 /** A docs page, from its frontmatter and MDX body. */
 export interface Page {
@@ -110,7 +111,7 @@ function prose(line: string, href: Href): Array<string> {
   }
   const slugs = pageSlugs();
   return [
-    line.replaceAll(
+    withVersions(line).replaceAll(
       /\]\(\/(?<slug>[^)#\s]*?)\/?(?<hash>#[^)\s]*)?\)/g,
       (...[, slug = '', hash = '']: Array<string>) =>
         // The home page and the blog stay on the site.
