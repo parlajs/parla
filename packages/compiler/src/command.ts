@@ -107,9 +107,12 @@ function misuse(
   if (checkOnly && command !== 'check') {
     return `${flag(checkOnly)} works only with check`;
   }
-  if (values.prune !== undefined && (command !== 'build' || values.watch)) {
+  if (values.prune !== undefined && command !== 'build') {
+    return `${flag('prune')} works only with build`;
+  }
+  if (values.prune === true && values.watch) {
     // A watcher keeps every message, for the dev server reading `outDir`.
-    return `${flag('prune')} works only with build, without --watch`;
+    return '--prune works only without --watch';
   }
   if (command === 'init') {
     const option = NOT_INIT.find((name) => values[name] !== undefined);

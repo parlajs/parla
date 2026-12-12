@@ -231,7 +231,8 @@ describe('parla', () => {
       await parla('build');
       expect(chunk()).toContain('Unread');
       await parla('build', '--prune');
-      const { run } = await parla('build', '--watch');
+      // `--no-prune`, harmless, as a watcher never prunes.
+      const { run } = await parla('build', '--watch', '--no-prune');
       run.close();
       expect(chunk()).toContain('Unread');
     });
@@ -242,14 +243,14 @@ describe('parla', () => {
       expect(missing.run.code).toBe(1);
       expect(missing.err).toStrictEqual(['parla: pruning outDir needs usage.prune in the config']);
       expect(existsSync(path.join(tmp, 'src/parla'))).toBe(false);
-      for (const args of [
-        ['check', '--prune'],
-        ['build', '--watch', '--prune'],
-      ]) {
+      for (const [args, message] of [
+        [['check', '--no-prune'], '--no-prune works only with build'],
+        [['build', '--watch', '--prune'], '--prune works only without --watch'],
+      ] as const) {
         // oxlint-disable-next-line no-await-in-loop -- one run at a time
         const { run, err } = await parla(...args);
         expect(run.code).toBe(1);
-        expect(err).toStrictEqual(['parla: --prune works only with build, without --watch']);
+        expect(err).toStrictEqual([`parla: ${message}`]);
       }
     });
   });
