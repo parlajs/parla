@@ -30,9 +30,11 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
   const reads = new Map<string, Reads>();
   // What `loaded` may return: what this instance loaded or retained.
   const asked = new Set<number>();
-  // What switches load: what is retained, and what `load` loaded that nothing retained since.
+  // What switches load: what is retained, and what `load` loaded that no retain since released.
   const held = new Map<number, number>();
-  const loose = new Set<number>();
+  // When each was last loaded, in calls to `load` and `retain`.
+  const loose = new Map<number, number>();
+  let calls = 0;
   // Ends the running switch.
   let replace: (() => void) | undefined;
 
@@ -111,7 +113,7 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
 
   // What a switch to `locale` must load first.
   const missingIn = (locale: Locale): Array<number> =>
-    [...loose, ...held.keys()].filter((id) => !isLoaded(id, locale));
+    [...loose.keys(), ...held.keys()].filter((id) => !isLoaded(id, locale));
 
   const notify = (): void => {
     for (const listener of listeners) {
@@ -143,11 +145,10 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
     error: undefined,
     load(list, locale = parla.locale) {
       const promise = readOrLoad(list, locale);
-      // Kept for switches until a `retain` of them is released: a route's loader loads for a component.
+      // Kept for switches until a later `retain` of them is released: a route's loader loads for a component.
+      calls += 1;
       for (const [, id] of resolveList(list)) {
-        if (!held.has(id)) {
-          loose.add(id);
-        }
+        loose.set(id, calls);
       }
       return promise as never;
     },
@@ -159,9 +160,10 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
     },
     retain(list) {
       const retained = resolveList(list).map(([, id]) => id);
+      calls += 1;
+      const at = calls;
       for (const id of retained) {
         asked.add(id);
-        loose.delete(id);
         held.set(id, (held.get(id) ?? 0) + 1);
       }
       let released = false;
@@ -169,6 +171,9 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
         if (!released) {
           released = true;
           for (const id of retained) {
+            if ((loose.get(id) ?? at) < at) {
+              loose.delete(id);
+            }
             const count = (held.get(id) ?? 1) - 1;
             if (count > 0) {
               held.set(id, count);
@@ -209,7 +214,18 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
           report({ pending: true });
           // oxlint-disable-next-line no-await-in-loop -- a load meanwhile adds to what is missing
           await Promise.race([
-            Promise.all(missing.map(async (id) => accessor(id, locale))),
+            Promise.all(
+              missing.map(async (id) => {
+                try {
+                  await accessor(id, locale);
+                } catch (error) {
+                  // Released meanwhile, it no longer fails the switch.
+                  if (loose.has(id) || held.has(id)) {
+                    throw error;
+                  }
+                }
+              }),
+            ),
             replaced,
           ]);
           // In the same microtask as the switch: a load between the two would be missing after it.

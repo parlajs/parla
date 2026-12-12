@@ -295,6 +295,34 @@ describe('@parlajs/vue', () => {
     expect(gone.load.it).not.toHaveBeenCalled();
   });
 
+  it("renders a page after a switch, with what its route's loader loaded before the last page left", async () => {
+    const parla = createParla({ catalog: { ...catalog } });
+    const page = shallowRef<'last' | 'none' | 'next'>('last');
+    const app = createApp(() => {
+      if (page.value === 'last') {
+        return h(ParlaLoad, { namespaces: [shop] }, { default: () => h(Heading) });
+      }
+      return page.value === 'next' ? h(Heading) : null;
+    }).use(parla);
+    apps.push(app);
+    const errors: Array<unknown> = [];
+    app.config.errorHandler = (error): void => {
+      errors.push(error);
+    };
+    app.mount(document.body);
+    await vi.waitFor(() => {
+      expect(text('h1')).toBe('Shop');
+    });
+    // The next route's loader, then the last page leaves; the next mounts after a switch.
+    await parla.load([shop]);
+    page.value = 'none';
+    await nextTick();
+    await parla.switchLocale('it');
+    page.value = 'next';
+    await nextTick();
+    expect([text('h1'), errors]).toStrictEqual(['Negozio', []]);
+  });
+
   it('ParlaLoad renders its namespaces on a server, without Suspense', async () => {
     const html = await renderToString(gated(shop).app);
     apps.length = 0;
