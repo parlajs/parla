@@ -1,13 +1,6 @@
 import type { Namespace } from '@parlajs/core';
-import {
-  computed,
-  defineComponent,
-  onBeforeMount,
-  onScopeDispose,
-  onServerPrefetch,
-  shallowRef,
-  watch,
-} from 'vue';
+import { loadShown } from '@parlajs/core/adapter';
+import { computed, defineComponent, onBeforeMount, onServerPrefetch, shallowRef, watch } from 'vue';
 import type { PropType, VNodeChild } from 'vue';
 
 import { useInstance } from './install.ts';
@@ -23,10 +16,21 @@ export const ParlaLoad = defineComponent({
   },
   setup(props, { slots }) {
     const parla = useInstance();
+    // Retained while shown, so a switch loads them.
+    watch(
+      () => props.namespaces,
+      (list, _, onCleanup) => {
+        onCleanup(parla.value.retain(list));
+      },
+      { immediate: true },
+    );
     // One promise per list and locale: settled already where another instance downloaded them.
     const loading = computed(
       // oxlint-disable-next-line typescript/promise-function-async -- `async` would hide `status`
-      () => parla.value.load(props.namespaces) as Promise<unknown> & { status?: string },
+      () =>
+        loadShown(parla.value, { namespaces: props.namespaces }) as Promise<unknown> & {
+          status?: string;
+        },
     );
     const settled = shallowRef<Promise<unknown>>();
     const ready = computed(
@@ -40,18 +44,9 @@ export const ParlaLoad = defineComponent({
         settled.value = promise;
       }
     };
-    // Retained while shown, so a switch loads them.
-    let release = parla.value.retain(props.namespaces);
-    onScopeDispose(() => {
-      release();
-    });
     onServerPrefetch(load);
     onBeforeMount(load);
-    watch(loading, async () => {
-      release();
-      release = parla.value.retain(props.namespaces);
-      await load();
-    });
+    watch(loading, load);
     return (): VNodeChild => (ready.value ? slots['default']?.() : slots['fallback']?.());
   },
 });

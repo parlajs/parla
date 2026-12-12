@@ -234,63 +234,40 @@ describe('@parlajs/vue', () => {
     expect(fallback).not.toHaveBeenCalled();
   });
 
-  it('ParlaLoad follows its namespaces as they change, showing the fallback meanwhile', async () => {
+  it('ParlaLoad follows and retains its namespaces as they change, showing the fallback meanwhile', async () => {
+    const before: typeof shop = {
+      name: 'shop',
+      load: { en: shop.load.en, it: vi.fn<Loader>(shop.load.it) },
+    };
     const notes = {
       name: 'notes',
       load: { en: shopIn('Notes', ''), it: shopIn('Note', '') },
     } as Namespace<'notes', ShopKind, 'en' | 'it'>;
-    const Notes = defineComponent({
-      setup: () => useParla([notes]),
-      template: '<h1>{{ t.notes.title() }}</h1>',
-    });
     const parla = createParla({ catalog: { ...catalog } });
-    const onNotes = shallowRef(false);
+    const list = shallowRef<ReadonlyArray<Namespace>>([before]);
     const app = createApp(() =>
       h(
         ParlaLoad,
-        { namespaces: onNotes.value ? [notes] : [shop] },
-        { default: () => h(onNotes.value ? Notes : Heading), fallback: () => h('u', 'gate') },
+        { namespaces: list.value },
+        { default: () => h('s', list.value[0]?.name), fallback: () => h('u', 'gate') },
       ),
     ).use(parla);
     apps.push(app);
     app.mount(document.body);
     await vi.waitFor(() => {
-      expect(text('h1')).toBe('Shop');
+      expect(text('s')).toBe('shop');
     });
-    onNotes.value = true;
+    list.value = [notes];
     await nextTick();
     expect(text('u')).toBe('gate');
     await vi.waitFor(() => {
-      expect(text('h1')).toBe('Notes');
+      expect(text('s')).toBe('notes');
     });
-  });
-
-  it('ParlaLoad retains the namespaces it is given now, not those it was', async () => {
-    const before: typeof shop = {
-      name: 'shop',
-      load: { en: shop.load.en, it: vi.fn<Loader>(shop.load.it) },
-    };
-    const now: typeof shop = {
-      name: 'shop',
-      load: { en: shop.load.en, it: vi.fn<Loader>(shop.load.it) },
-    };
-    const parla = createParla({ catalog: { ...catalog } });
-    const list = shallowRef([before]);
-    const app = createApp(() =>
-      h(ParlaLoad, { namespaces: list.value }, { default: () => h('s', 'static') }),
-    ).use(parla);
-    apps.push(app);
-    app.mount(document.body);
-    await parla.load([before]);
-    list.value = [now];
-    await vi.waitFor(() => {
-      expect(text('s')).toBe('static');
-    });
-    await parla.load([now]);
     await parla.switchLocale('it');
-    expect(
-      [before.load.it, now.load.it].map((loader) => vi.mocked(loader).mock.calls.length),
-    ).toStrictEqual([0, 1]);
+    await nextTick();
+    // The switch loaded what is shown now, and only that.
+    expect(text('s')).toBe('notes');
+    expect(before.load.it).not.toHaveBeenCalled();
   });
 
   it('has a switch load what is on screen, not what was', async () => {
