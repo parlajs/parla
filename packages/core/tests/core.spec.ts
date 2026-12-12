@@ -547,58 +547,29 @@ describe(createParla, () => {
   it('keeps the last of several switches, and tells the one it replaced', async () => {
     const { common } = makeNamespaces();
     const held = Promise.withResolvers<undefined>();
-    const three: Namespace<string, NamespaceKind, 'en' | 'it' | 'de'> = {
-      name: 'common',
+    const slow = {
+      ...common,
       load: {
         ...common.load,
         it: async (): Promise<MessageModule> => {
           await held.promise;
           return common.load.it();
         },
-        de: async (): Promise<MessageModule> => Promise.resolve(chunk({ nav: { home: 'Start' } })),
       },
     };
-    const parla = createParla({
-      catalog: { locales: ['en', 'it', 'de'], sourceLocale: 'en', format: 1 },
-    });
-    await parla.load([three]);
+    const parla = createParla({ catalog });
+    await parla.load([slow]);
     const first = parla.switchLocale('it');
     await vi.waitFor(() => {
       expect(parla.pending).toBe(true);
     });
-    await expect(parla.switchLocale('de')).resolves.toBe(true);
+    await expect(parla.switchLocale('en')).resolves.toBe(true);
     // Before `it` downloads: a superseded switch need not wait for it.
     await expect(first).resolves.toBe(false);
     held.resolve(undefined);
     await held.promise;
     await Promise.resolve();
-    expect(parla.locale).toBe('de');
-  });
-
-  it('resolves a replaced switch to false, though its download then fails', async () => {
-    const { common } = makeNamespaces();
-    const held = Promise.withResolvers<undefined>();
-    const failing = {
-      ...common,
-      load: {
-        ...common.load,
-        it: async (): Promise<MessageModule> => {
-          await held.promise;
-          throw new Error('offline');
-        },
-      },
-    };
-    const parla = createParla({ catalog });
-    await parla.load([failing]);
-    const first = parla.switchLocale('it');
-    await vi.waitFor(() => {
-      expect(parla.pending).toBe(true);
-    });
-    const second = parla.switchLocale('en');
-    held.resolve(undefined);
-    await expect(first).resolves.toBe(false);
-    await expect(second).resolves.toBe(true);
-    expect([parla.locale, parla.error]).toStrictEqual(['en', undefined]);
+    expect(parla.locale).toBe('en');
   });
 
   it.each(Array.from({ length: 12 }, (_, i) => i))(

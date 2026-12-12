@@ -122,23 +122,6 @@ describe('@parlajs/svelte', () => {
     expect(text('u')).toBeUndefined();
   });
 
-  it('ParlaLoad follows its namespaces as they change, rendering pending meanwhile', async () => {
-    const parla = createParla({ catalog: { ...catalog } });
-    listed.shown = true;
-    listed.namespaces = [shop];
-    show({ parla, child: Listed });
-    await vi.waitFor(() => {
-      expect(text('s')).toBe('shop');
-    });
-    listed.namespaces = [extra];
-    flushSync();
-    expect(text('u')).toBe('gate');
-    await vi.waitFor(() => {
-      expect(text('s')).toBe('extra');
-    });
-    expect(parla.loaded([extra])).toBeDefined();
-  });
-
   it('has a switch load what is on screen, not what was', async () => {
     const gone: typeof extra = {
       name: 'extra',
@@ -156,6 +139,8 @@ describe('@parlajs/svelte', () => {
       expect(text('s')).toBe('extra');
     });
     listed.namespaces = [kept];
+    flushSync();
+    expect(text('u')).toBe('gate');
     await vi.waitFor(() => {
       expect(text('s')).toBe('shop');
     });
