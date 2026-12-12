@@ -37,6 +37,14 @@
     ".": {
       "@parlajs/source": "./src/index.ts",
       "default": "./build/index.js"
+    },
+    "./adapter": {
+      "@parlajs/source": "./src/adapter.ts",
+      "default": "./build/adapter.js"
+    },
+    "./app": {
+      "@parlajs/source": "./src/app.ts",
+      "default": "./build/app.js"
     }
   },
   "publishConfig": {

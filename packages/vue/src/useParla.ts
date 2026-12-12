@@ -1,7 +1,7 @@
 import type { Namespace } from '@parlajs/core';
+import { follow, loadedIn } from '@parlajs/core/adapter';
 import { computed } from 'vue';
 
-import { follow, loadedIn } from './follow.ts';
 import { useInstance } from './install.ts';
 import type { Loaded } from './parla.ts';
 

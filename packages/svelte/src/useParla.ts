@@ -1,7 +1,7 @@
 import type { Locale, Namespace } from '@parlajs/core';
+import { follow, loadedIn } from '@parlajs/core/adapter';
 
 import { useSource } from './context.ts';
-import { follow, loadedIn } from './follow.ts';
 import type { Loaded } from './parla.ts';
 
 /**

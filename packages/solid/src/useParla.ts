@@ -1,7 +1,7 @@
 import type { Namespace } from '@parlajs/core';
+import { follow } from '@parlajs/core/adapter';
 import { createMemo, untrack } from 'solid-js';
 
-import { follow } from './follow.ts';
 import type { Loaded } from './parla.ts';
 import { useSource } from './provider.ts';
 
