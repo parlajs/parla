@@ -3,7 +3,7 @@ import { Component, startTransition, StrictMode, Suspense, useLayoutEffect, useS
 import type { ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { Mock } from 'vitest';
 
 import { createParla, ParlaLoad, ParlaProvider, useLocale, useParla } from '../src/index.ts';
@@ -594,6 +594,45 @@ describe('@parlajs/react', () => {
     });
     await show([failing]);
     expect([loaders.en.mock.calls.length, loaders.it.mock.calls.length]).toStrictEqual([2, 1]);
+  });
+
+  it('loads again a list whose failure came after its reader left', async () => {
+    const answer = Promise.withResolvers<undefined>();
+    let online = false;
+    const en = vi.fn<Loader>(async () => {
+      await answer.promise;
+      return online ? extra.load.en() : offline();
+    });
+    const flaky: typeof extra = { name: 'extra', load: { en, it: extra.load.it } };
+    const parla = createParla({ catalog: { ...catalog } });
+    const left = render(<ParlaLoad namespaces={[flaky]} />, { wrapper: wrapperFor(parla) });
+    left.unmount();
+    await act(async () => {
+      answer.resolve(undefined);
+      await nextTask();
+      await nextTask();
+    });
+    online = true;
+    // Long past React's retry of a render, which never came.
+    vi.setSystemTime(Date.now() + 5000);
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    render(
+      <Boundary>
+        <Suspense fallback="loading">
+          <Reads list={[flaky]} />
+        </Suspense>
+      </Boundary>,
+      { wrapper: wrapperFor(parla) },
+    );
+    await act(async () => {
+      await vi.waitFor(() => {
+        expect(parla.loaded([flaky])).toBeDefined();
+      });
+    });
+    expect(screen.getByText('ready')).toBeDefined();
+    expect(en).toHaveBeenCalledTimes(2);
   });
 
   it('has a switch load what is on screen, not what was', async () => {

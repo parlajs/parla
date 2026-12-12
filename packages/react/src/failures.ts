@@ -2,57 +2,55 @@ import type { Locale, Namespace } from '@parlajs/core';
 
 import type { Parla } from './server.ts';
 
-interface Failure {
-  readonly namespaces: ReadonlyArray<Namespace>;
-  readonly locale: Locale;
-  readonly reason: unknown;
-}
-
 interface Read {
   readonly namespaces: ReadonlyArray<Namespace>;
   readonly locale: Locale;
 }
 
+interface Failure extends Read {
+  readonly reason: unknown;
+  readonly at: number;
+}
+
+// React retries within milliseconds of a settled promise: a read later than this is another mount's.
+const RETRY_MS = 1000;
+
 const failed = new WeakMap<Parla, Set<Failure>>();
 const watched = new WeakSet<Promise<unknown>>();
 
-const covers = (a: ReadonlyArray<Namespace>, b: ReadonlyArray<Namespace>): boolean =>
-  a.every((ns) => b.includes(ns));
-
-/** Keeps why `promise` failed: core forgets it, and React renders again once it settles. */
+/** Keeps why `promise` failed, for React's retry: core forgets it at once. */
 export function watch(parla: Parla, read: Read & { readonly promise: Promise<unknown> }): void {
   const { namespaces, locale, promise } = read;
   if (!watched.has(promise)) {
     watched.add(promise);
-    void (async (): Promise<void> => {
-      try {
-        await promise;
-      } catch (error) {
-        let failures = failed.get(parla);
-        if (!failures) {
-          failures = new Set();
-          failed.set(parla, failures);
-        }
-        failures.add({ namespaces, locale, reason: error });
+    // oxlint-disable-next-line promise/prefer-await-to-then -- `await` would need a function and a `try`
+    void promise.catch((error: unknown) => {
+      let failures = failed.get(parla);
+      if (!failures) {
+        failures = new Set();
+        failed.set(parla, failures);
       }
-    })();
+      failures.add({ namespaces, locale, reason: error, at: Date.now() });
+    });
   }
 }
 
 /**
- * Why the namespaces last failed to load, for the renders of this task only: React renders twice
- * after an error, and a reset boundary's render must load again.
+ * Why the namespaces failed to load, for React's retry and the renders of its task: React renders
+ * twice after an error, and a later mount or a reset boundary's render must load again.
  */
 export function failureOf(parla: Parla, { namespaces, locale }: Read): Failure | undefined {
-  const failures = failed.get(parla) ?? new Set<Failure>();
-  for (const failure of failures) {
-    if (
+  const failures = failed.get(parla);
+  for (const failure of failures ?? []) {
+    if (Date.now() - failure.at > RETRY_MS) {
+      failures?.delete(failure);
+    } else if (
       failure.locale === locale &&
-      covers(failure.namespaces, namespaces) &&
-      covers(namespaces, failure.namespaces)
+      failure.namespaces.length === namespaces.length &&
+      failure.namespaces.every((ns) => namespaces.includes(ns))
     ) {
       queueMicrotask(() => {
-        failures.delete(failure);
+        failures?.delete(failure);
       });
       return failure;
     }
