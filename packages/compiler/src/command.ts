@@ -24,6 +24,7 @@ Options
       --prune           Cut unused messages from outDir's chunks (build; production, with usage.prune)
       --strict          Treat warnings as errors
       --gaps            Also report gaps in locales with fallbacks (check)
+      --unused          Also report messages no source in usage reads (check)
       --json            Print diagnostics as JSON (check)
       --format <name>   mf2 or icu (init; default mf2)
       --locales <list>  Comma-separated, source first (init; default en)
@@ -63,6 +64,7 @@ const ARGS = {
     prune: { type: 'boolean' },
     strict: { type: 'boolean' },
     gaps: { type: 'boolean' },
+    unused: { type: 'boolean' },
     json: { type: 'boolean' },
     format: { type: 'string' },
     locales: { type: 'string' },
@@ -101,8 +103,9 @@ function misuse(
   // As typed: `false` comes only from `--no-…`.
   const flag = (name: keyof Parsed['values']): string =>
     `--${values[name] === false ? 'no-' : ''}${name}`;
-  if (values.gaps !== undefined && command !== 'check') {
-    return `${flag('gaps')} works only with check`;
+  const checkOnly = (['gaps', 'unused'] as const).find((name) => values[name] !== undefined);
+  if (checkOnly && command !== 'check') {
+    return `${flag(checkOnly)} works only with check`;
   }
   if (values.prune !== undefined && (command !== 'build' || values.watch)) {
     // A watcher keeps every message, for the dev server reading `outDir`.
@@ -202,7 +205,7 @@ export async function runCommand(
       cwd,
       config: values.config,
       write,
-      usage: !values.watch,
+      unused: values.unused,
       prune: values.prune,
       gaps: values.gaps,
     });

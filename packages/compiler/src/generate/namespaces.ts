@@ -48,11 +48,11 @@ function unusedKeys(
       locale,
       file,
       key,
-      message: `no source in usage reads it${pruned && prunable(used, key) ? ', so the build leaves it out' : ''}`,
+      message: `no source in usage reads it${pruned && prunable(used, key) ? ', so pruning leaves it out' : ''}`,
     }));
 }
 
-/** With `usage.prune`, the files that read the namespace where the scan cannot follow. */
+/** The files that read the namespace where the scan cannot follow. */
 function unfollowed(ns: string, used: Used | undefined): Array<Diagnostic> {
   const [file, ...more] = used?.escapes ?? [];
   if (file === undefined) {
@@ -66,14 +66,14 @@ function unfollowed(ns: string, used: Used | undefined): Array<Diagnostic> {
       code: 'unfollowed-read',
       namespace: ns,
       file,
-      message: `read where the scan cannot follow${also}, so pruning keeps every key`,
+      message: `read where the scan cannot follow${also}, so every key counts as read`,
     },
   ];
 }
 
 /**
  * Every namespace's output, the last build's where nothing the namespace reads has changed. With
- * `used`, unused keys warn, and with `cuts`, `out.pruned` holds the chunks without them.
+ * `unused`, unused keys warn, and with `cuts`, `out.pruned` holds the chunks without them.
  */
 export function buildNamespaces(
   config: ResolvedConfig,
@@ -82,7 +82,14 @@ export function buildNamespaces(
     used,
     gaps,
     cuts,
-  }: { out: Output; used: ReadonlyMap<string, Used> | undefined; gaps: boolean; cuts: boolean },
+    unused,
+  }: {
+    out: Output;
+    used: ReadonlyMap<string, Used> | undefined;
+    gaps: boolean;
+    cuts: boolean;
+    unused: boolean;
+  },
 ): void {
   const ifaces = interfaceNames(config.namespaces.map((ns) => ns.name));
   const exports = exportNames(ifaces);
@@ -127,15 +134,17 @@ export function buildNamespaces(
     kept.set(ns.name, built);
     out.diagnostics.push(...built.diagnostics);
     if (used) {
-      const unused = unusedKeys(built, {
-        ns: ns.name,
-        used: used.get(ns.name),
-        pruned: prune,
-        locale: config.sourceLocale,
-        file: ns.file(config.sourceLocale),
-      });
-      placeDiagnostics(unused, { files, texts, adapter });
-      out.diagnostics.push(...(prune ? unfollowed(ns.name, used.get(ns.name)) : []), ...unused);
+      const keys = unused
+        ? unusedKeys(built, {
+            ns: ns.name,
+            used: used.get(ns.name),
+            pruned: prune,
+            locale: config.sourceLocale,
+            file: ns.file(config.sourceLocale),
+          })
+        : [];
+      placeDiagnostics(keys, { files, texts, adapter });
+      out.diagnostics.push(...unfollowed(ns.name, used.get(ns.name)), ...keys);
     }
     for (const [file, content] of built.files) {
       out.files.set(file, content);

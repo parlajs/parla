@@ -15,8 +15,8 @@ export interface BuildOptions {
   config?: string | undefined;
   /** `false` writes nothing: a check. */
   write?: boolean | undefined;
-  /** Scan the sources `usage` lists, for unused keys; a watcher scans nothing. */
-  usage?: boolean | undefined;
+  /** `check --unused`: scan the sources `usage` lists, and report the keys none reads. */
+  unused?: boolean | undefined;
   /** `vite build`: scan, and fill `pruned` as `usage.prune` says. */
   bundle?: boolean | undefined;
   /** `build --prune`: scan, and cut `outDir`'s chunks as `usage.prune` says. */
@@ -41,15 +41,20 @@ export async function build(options: BuildOptions = {}): Promise<BuildResult> {
   if (prune && config.usage?.prune !== true) {
     throw new ConfigError('pruning outDir needs usage.prune in the config');
   }
+  const unused = options.unused === true;
+  if (unused && !config.usage) {
+    throw new ConfigError('reporting unused messages needs usage in the config');
+  }
   const out: Output = { diagnostics: [], files: new Map(), pruned: new Map() };
-  const cuts = prune || options.bundle === true;
-  const used = (cuts || options.usage === true) && config.usage;
+  // A cut chunk compiles its messages again: only a build that ships it pays.
+  const cuts = (prune || options.bundle === true) && config.usage?.prune === true;
+  const used = (cuts || unused) && config.usage;
   buildNamespaces(config, {
     out,
     used: used ? await usedKeys(used, config) : undefined,
     gaps: options.gaps === true,
-    // A cut chunk compiles its messages again: only a build that ships it pays.
-    cuts: cuts && config.usage?.prune === true,
+    cuts,
+    unused,
   });
   // Any later build writes the whole chunks back: they differ from the disk's.
   const files = prune ? new Map([...out.files, ...out.pruned]) : out.files;

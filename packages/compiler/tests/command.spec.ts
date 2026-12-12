@@ -110,6 +110,10 @@ async function parla(
   return { run, out, err };
 }
 
+/** The `unused-key` lines. */
+const codes = (out: Array<string>): Array<string> =>
+  out.filter((line) => line.includes('[unused-key]'));
+
 /** A summary line, its timing left out. */
 const summary = (line: string | undefined): string => (line ?? '').replace(/ · \d+ms/, '');
 
@@ -246,6 +250,47 @@ describe('parla', () => {
         const { run, err } = await parla(...args);
         expect(run.code).toBe(1);
         expect(err).toStrictEqual(['parla: --prune works only with build, without --watch']);
+      }
+    });
+  });
+
+  describe('--unused', () => {
+    it('reports the messages no source reads, in check alone', async () => {
+      pruneFixture(PRUNE);
+      const plain = await parla('check');
+      expect(codes(plain.out)).toStrictEqual([]);
+      const asked = await parla('check', '--unused');
+      expect(codes(asked.out)).toStrictEqual([
+        'warning [unused-key] app › en › b: no source in usage reads it, so pruning leaves it out (locales/en/app.json:3:3)',
+      ]);
+      for (const args of [['build'], ['build', '--prune']]) {
+        // oxlint-disable-next-line no-await-in-loop -- one run at a time
+        const { run, out } = await parla(...args);
+        expect({ args, code: run.code, unused: codes(out) }).toStrictEqual({
+          args,
+          code: 0,
+          unused: [],
+        });
+      }
+    });
+
+    it('needs usage, and works only with check', async () => {
+      fixture();
+      const missing = await parla('check', '--unused');
+      expect(missing.run.code).toBe(1);
+      expect(missing.err).toStrictEqual([
+        'parla: reporting unused messages needs usage in the config',
+      ]);
+      pruneFixture(PRUNE);
+      for (const args of [
+        ['build', '--unused'],
+        ['build', '--watch', '--unused'],
+        ['init', '--no-unused'],
+      ]) {
+        // oxlint-disable-next-line no-await-in-loop -- one run at a time
+        const { run, err } = await parla(...args);
+        expect(run.code).toBe(1);
+        expect(err).toStrictEqual([`parla: ${args.at(-1)} works only with check`]);
       }
     });
   });

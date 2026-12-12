@@ -19,6 +19,7 @@ parla build [--watch]   catalog.js, namespaces/, messages/
 parla check [--json]    validate; exit 1 on errors
             [--strict]  warnings fail too
             [--gaps]    gaps in locales with fallbacks warn too
+            [--unused]  messages no source reads warn too
 parla init              parla.config.ts, catalogs, .gitignore, AGENTS.md; prints what is left
 parla --version         the compiler's version
 ```
@@ -30,6 +31,7 @@ parla --version         the compiler's version
 | `--prune`             | `build`          | Off; see [Unused messages](#unused-messages) |
 | `--strict`            | `build`, `check` | Warnings exit 1                              |
 | `--gaps`              | `check`          | Reports gaps in locales with fallbacks       |
+| `--unused`            | `check`          | Off; see [Unused messages](#unused-messages) |
 | `--json`              | `check`          | Diagnostics as JSON                          |
 | `--format <name>`     | `init`           | `mf2`, or `icu`                              |
 | `--locales <list>`    | `init`           | `en`; comma-separated, source first          |
@@ -83,7 +85,7 @@ its counts, have one line per problem, naming its first keys; `--json` lists the
 | `namespace-name`      | warning: the name is no identifier                                 |
 | `then-key`            | warning: a message named `then`, which `await` takes for a promise |
 | `unused-key`          | warning: no source in [`usage`](#unused-messages) reads it         |
-| `unfollowed-read`     | info: a source reads the namespace where `usage` cannot follow     |
+| `unfollowed-read`     | info: a source reads the namespace where the scan cannot follow    |
 
 ## Unused messages
 
@@ -91,14 +93,14 @@ its counts, have one line per problem, naming its first keys; `--json` lists the
 usage: { include: ['src/**/*.{ts,tsx,svelte,vue}'], exclude: ['src/parla/**'], prune: true },
 ```
 
-`check` and `build` read these sources as the [x18n plugin](/tooling/x18n#what-it-reads) does, and
-warn for each message none reads. With `prune`, `vite build` bundles chunks without them and
-`parla build --prune` cuts them from `outDir`, until a build without it writes them back; `t`'s types
-keep every message.
+`check --unused` reads these sources as the [x18n plugin](/tooling/x18n#what-it-reads) does, and
+warns for each message none reads; without `usage` it fails. With `prune`, `vite build` bundles
+chunks without them and `parla build --prune` cuts them from `outDir`, until a build without it
+writes them back; `t`'s types keep every message.
 `callees` names your own hooks that take a list and return `{ t }`, beside `useParla`.
 
 A key chosen at run time keeps its whole group, and a namespace read where the scan cannot follow
-keeps every key, warns for none, and with `prune` names a file, as `unfollowed-read`: a list not written in a call
+keeps every key, warns for none, and names a file, as `unfollowed-read`: a list not written in a call
 whose result a name holds, a `t`, a hook's result or a promise of `t` passed on, `import *`, a
 re-export, or a mention in a file, or part of one, it cannot parse, such as `.mdx`. A namespace
 imported through an alias, or a module path built at run time, a glob or a context whose folder may
@@ -135,6 +137,6 @@ import { build, formatDiagnostic } from '@parlajs/compiler';
 const { diagnostics, written } = await build({ cwd: 'packages/i18n', write: false });
 ```
 
-`usage: true` reads the config's `usage` sources, and with `prune`, returns `pruned`: each chunk it
-cuts, by the path of the whole one, for a bundler plugin to serve. `prune: true` is `build --prune`,
-and `gaps: true` is `check --gaps`.
+`bundle: true` returns `pruned`: each chunk `usage.prune` cuts, by the path of the whole one, for a
+bundler plugin to serve. `prune: true` is `build --prune`, `unused: true` is `check --unused`, and
+`gaps: true` is `check --gaps`.

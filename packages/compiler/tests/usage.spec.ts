@@ -97,13 +97,13 @@ const readByHoisted = (namespace: string, more: string): Diagnostic => ({
   code: 'unfollowed-read',
   namespace,
   file: path.join(dir, 'src/Hoisted.tsx'),
-  message: `read where the scan cannot follow, and ${more}, so pruning keeps every key`,
+  message: `read where the scan cannot follow, and ${more}, so every key counts as read`,
 });
 
-/** A build, as `vite build` runs it or a watcher, and the messages it compiled. */
+/** A build, as `vite build` runs it or a watcher, reporting unused keys, and the messages it compiled. */
 async function rebuild(usage = true): Promise<{ result: BuildResult; sources: Array<string> }> {
   parsed.parlaUsageTest = [];
-  const result = await build({ cwd: dir, bundle: usage });
+  const result = await build({ cwd: dir, bundle: usage, unused: usage });
   lastBuild = result;
   return { result, sources: parsed.parlaUsageTest };
 }
@@ -398,7 +398,7 @@ describe('usage', () => {
     config({ include: ['src/**'], exclude: ['src/skipped/**'], prune: true });
     const { result } = await rebuild();
     expect(result.diagnostics.find((d) => d.code === 'unused-key')?.message).toBe(
-      'no source in usage reads it, so the build leaves it out',
+      'no source in usage reads it, so pruning leaves it out',
     );
     for (const locale of ['en', 'it']) {
       const chunk = result.pruned.get(path.join(dir, `src/parla/messages/${locale}/a.js`)) ?? '';
@@ -420,7 +420,7 @@ describe('usage', () => {
     expect(unused(result)).toStrictEqual([]);
     expect(result.pruned.size).toBe(0);
     // A check scans, and compiles each message once.
-    const checked = await build({ cwd: dir, usage: true });
+    const checked = await build({ cwd: dir, unused: true });
     expect(unused(checked)).toStrictEqual(['a:gone', 'a:extra.p']);
     expect(checked.pruned.size).toBe(0);
   });
@@ -441,10 +441,10 @@ describe('usage', () => {
     config({ include: ['src/**'], prune: true });
     put('package.json', '{ "type": "module", "exports": "./index.js" }');
     put('app/parla.config.ts', readFileSync(path.join(dir, 'parla.config.ts'), 'utf8'));
-    await expect(build({ cwd: path.join(dir, 'app'), usage: true })).rejects.toThrow(refused);
+    await expect(build({ cwd: path.join(dir, 'app'), unused: true })).rejects.toThrow(refused);
   });
 
-  it('keeps whole a namespace read where the scan cannot follow, and with prune names a file', async () => {
+  it('keeps whole a namespace read where the scan cannot follow, and names a file', async () => {
     config({ include: ['src/**'], exclude: ['src/skipped/**'], prune: true });
     put('src/Hoisted.tsx', `${IMPORTS}const list = [a, b];\nuseParla(list);\n`);
     for (const file of ['src/Passed.tsx', 'src/Passed2.tsx']) {
@@ -460,9 +460,11 @@ describe('usage', () => {
       readByHoisted('a', '1 more file'),
       readByHoisted('b', '2 more files'),
     ]);
+    // Reporting alone names them too, as they silence `unused-key`; a build that cuts nothing, none.
     config({ include: ['src/**'], exclude: ['src/skipped/**'] });
-    const plain = await rebuild();
-    expect(unfollowed(plain.result)).toStrictEqual([]);
+    const checked = await build({ cwd: dir, write: false, unused: true });
+    expect(unfollowed(checked)).toHaveLength(2);
+    expect(unfollowed(await build({ cwd: dir, bundle: true }))).toStrictEqual([]);
   });
 
   it('keeps every namespace whole when a module path is built at run time', async () => {
@@ -542,10 +544,18 @@ describe('usage', () => {
     expect(last.sources).toStrictEqual([]);
   });
 
-  it('fails `parla check --strict` on an unused key', async () => {
+  it('reports unused keys only when asked, never in a build', async () => {
+    config({ include: ['src/**'], exclude: ['src/skipped/**'], prune: true });
+    const bundled = await build({ cwd: dir, bundle: true });
+    expect(bundled.pruned.size).toBeGreaterThan(0);
+    expect(unused(bundled)).toStrictEqual([]);
+    expect(unused(await build({ cwd: dir, write: false }))).toStrictEqual([]);
+  });
+
+  it('fails `parla check --strict --unused` on an unused key', async () => {
     config({ include: ['src/**'] });
     const lines: Array<string> = [];
-    const run = await runCommand(['check', '--strict'], {
+    const run = await runCommand(['check', '--strict', '--unused'], {
       cwd: dir,
       log: (line) => {
         lines.push(line);
