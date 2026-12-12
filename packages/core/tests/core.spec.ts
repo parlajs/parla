@@ -1,7 +1,7 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
+import { checkInstance, loadShown } from '../src/adapter.ts';
 import {
-  checkInstance,
   createParla,
   direction,
   escapeHtml,
@@ -230,12 +230,12 @@ describe(createParla, () => {
     reads = 0;
     // A fresh array each time, as a component passes.
     expect(parla.loaded([common, counted])).toBe(t);
-    await expect(parla.load([common, counted])).resolves.toBe(t);
+    await expect(loadShown(parla, { namespaces: [common, counted] })).resolves.toBe(t);
     expect(reads).toBe(0);
     await parla.load([counted]);
     await parla.load([counted]);
     reads = 0;
-    await parla.load([counted]);
+    await loadShown(parla, { namespaces: [counted] });
     expect(reads).toBe(0);
     expect(parla.loaded([common])).not.toBe(t);
     expect(parla.loaded([counted, common])).toBe(t);

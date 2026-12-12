@@ -1,4 +1,4 @@
-import { parlaMessage } from '@parlajs/core';
+import { parlaMessage } from '@parlajs/core/adapter';
 import { inject, shallowRef, triggerRef } from 'vue';
 import type { App, InjectionKey, ShallowRef } from 'vue';
 

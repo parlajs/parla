@@ -1,9 +1,12 @@
 ---
 '@parlajs/core': minor
-'@parlajs/react': patch
-'@parlajs/solid': patch
-'@parlajs/svelte': patch
-'@parlajs/vue': patch
+'@parlajs/react': minor
+'@parlajs/solid': minor
+'@parlajs/svelte': minor
+'@parlajs/vue': minor
 ---
 
-feat: `@parlajs/core/adapter` and `@parlajs/core/app` hold what the adapters share
+feat!: `@parlajs/core/adapter` holds what the adapters share, and `@parlajs/core/app` what they re-export
+
+An adapter imports `checkInstance` and `parlaMessage` from `@parlajs/core/adapter`, and loads through
+its `loadShown`.

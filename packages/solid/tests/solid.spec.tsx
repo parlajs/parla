@@ -248,6 +248,38 @@ describe('@parlajs/solid', () => {
     expect(gone.load.it).not.toHaveBeenCalled();
   });
 
+  it('has a switch skip what a tree left while it downloaded', async () => {
+    const held = Promise.withResolvers<undefined>();
+    const late: typeof extra = {
+      name: 'extra',
+      load: {
+        en: async () => {
+          await held.promise;
+          return extra.load.en();
+        },
+        it: vi.fn<Loader>(extra.load.it),
+      },
+    };
+    const parla = createParla({ catalog: { ...catalog } });
+    const [shown, setShown] = createSignal(true);
+    mount(parla, () => (
+      <Show when={shown()}>
+        <ParlaLoad namespaces={[late]}>
+          <s>shown</s>
+        </ParlaLoad>
+      </Show>
+    ));
+    flush();
+    setShown(false);
+    flush();
+    held.resolve(undefined);
+    await vi.waitFor(() => {
+      expect(parla.loaded([late])).toBeDefined();
+    });
+    await parla.switchLocale('it');
+    expect(late.load.it).not.toHaveBeenCalled();
+  });
+
   it('ParlaLoad holds back children that read no namespace', async () => {
     const parla = createParla({ catalog: { ...catalog } });
     mount(parla, () => (

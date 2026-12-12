@@ -45,7 +45,8 @@ Comparisons with other libraries live in `parla-benchmark`, keeping their depend
   `createSignal` is synchronous. It resolves `false` once a later switch took its place.
 - **A switch loads what is on screen**: `useParla` and `<ParlaLoad>` retain their namespaces while
   shown, and a `load` keeps its own until a retain of them is released, as a route's loader loads for
-  a component. A namespace no longer shown never fails a switch.
+  a component. Adapters load through `loadShown`, which keeps nothing: a tree that suspends and is
+  removed never retains. A namespace no longer shown never fails a switch.
 - **A failed load is forgotten at once**, so the next `load` tries again; React's adapter keeps the
   error a second for React's retry, then for the renders of that task: React renders twice after an
   error, and a later mount or a reset must load.

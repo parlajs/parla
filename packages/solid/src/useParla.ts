@@ -1,5 +1,5 @@
 import type { Namespace } from '@parlajs/core';
-import { follow } from '@parlajs/core/adapter';
+import { follow, loadShown } from '@parlajs/core/adapter';
 import { createEffect, createMemo, untrack } from 'solid-js';
 
 import type { Loaded } from './parla.ts';
@@ -21,18 +21,18 @@ export function useParla<const L extends ReadonlyArray<Namespace>>(
   // Before the memos: hydration runs those it adopts with a fake `Promise`, which core would cache.
   untrack(() => {
     const { parla, locale } = source();
-    void parla.load(namespaces, locale());
+    void loadShown(parla, { namespaces, locale: locale() });
   });
   // Solid serializes what an async memo resolves to: a flag, as it cannot serialize `t`'s functions.
   const ready = createMemo((): boolean | Promise<boolean> => {
     const { parla, locale } = source();
     const t = parla.loaded(namespaces, locale());
-    return t ? true : settled(parla.load(namespaces, locale()));
+    return t ? true : settled(loadShown(parla, { namespaces, locale: locale() }));
   });
   const t = createMemo((): Loaded<L> | Promise<Loaded<L>> => {
     const { parla, locale } = source();
     ready();
-    return parla.loaded(namespaces, locale()) ?? parla.load(namespaces, locale());
+    return parla.loaded(namespaces, locale()) ?? loadShown(parla, { namespaces, locale: locale() });
   });
   // Retained while shown, so a switch loads them.
   createEffect(

@@ -1,10 +1,12 @@
 <script>
+  import { loadShown } from '@parlajs/core/adapter';
+
   import { useSource } from './context.ts';
 
   let { namespaces, children, pending } = $props();
   const source = useSource();
   // One promise per list and locale: settled already where another instance downloaded them.
-  const loading = $derived(source.parla.load(namespaces, source.locale));
+  const loading = $derived(loadShown(source.parla, { namespaces, locale: source.locale }));
   let settled = $state.raw();
   let failure = $state.raw();
   const ready = $derived(loading.status === 'fulfilled' || settled === loading);

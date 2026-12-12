@@ -165,6 +165,32 @@ describe('@parlajs/svelte', () => {
     ).toStrictEqual([0, 1]);
   });
 
+  it('has a switch skip what a ParlaLoad left while it downloaded', async () => {
+    const held = Promise.withResolvers<undefined>();
+    const late: typeof extra = {
+      name: 'extra',
+      load: {
+        en: async () => {
+          await held.promise;
+          return extra.load.en();
+        },
+        it: vi.fn<Loader>(extra.load.it),
+      },
+    };
+    const parla = createParla({ catalog: { ...catalog } });
+    listed.shown = true;
+    listed.namespaces = [late];
+    // Left before its effects ran, so before it retained them.
+    const app = mount(Root, { target: document.body, props: { parla, child: Listed } });
+    await unmount(app);
+    held.resolve(undefined);
+    await vi.waitFor(() => {
+      expect(parla.loaded([late])).toBeDefined();
+    });
+    await parla.switchLocale('it');
+    expect(late.load.it).not.toHaveBeenCalled();
+  });
+
   it('has a switch skip what a useParla read before its component left', async () => {
     const parla = createParla({ catalog: { ...catalog } });
     await parla.load([shop]);

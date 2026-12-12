@@ -49,7 +49,8 @@ export interface Parla<Node = string> {
    * failure is forgotten, so the next call tries again. Throws at once for a namespace missing a
    * locale. Switches load them too, until a `retain` of them is released.
    *
-   * An adapter whose framework may hold a switch back passes the locale on screen instead.
+   * An adapter loads through `loadShown`, which keeps nothing, passing the locale on screen where its
+   * framework may hold a switch back.
    */
   readonly load: <const L extends ReadonlyArray<Namespace>>(
     namespaces: L,

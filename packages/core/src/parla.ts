@@ -1,6 +1,7 @@
 import type { Locale } from './catalog.ts';
 import { namespaceIds } from './ids.ts';
 import type { Parla, ParlaOptions } from './instance.ts';
+import { made } from './instances.ts';
 import { parlaMessage } from './message.ts';
 import type { Namespace } from './namespace.ts';
 import { again, remember } from './reads.ts';
@@ -13,20 +14,6 @@ const FORMAT = 1;
 type Resolved = ReadonlyArray<[name: string, id: number]>;
 type Mutable<Node> = { -readonly [K in keyof Parla<Node>]: Parla<Node>[K] };
 type Status = Partial<Pick<Parla, 'locale' | 'pending' | 'error'>>;
-
-const made = new WeakSet<object>();
-
-/**
- * Warns, once, when `parla` was made by another copy of this package: an adapter calls it with the
- * instance it is handed. Next.js loads two copies on purpose, each making its own instances.
- */
-export function checkInstance(parla: object): void {
-  if (!made.has(parla)) {
-    made.add(parla);
-    // oxlint-disable-next-line no-console -- the app works, with two copies to bundle and keep in step
-    console.warn(parlaMessage('this instance comes from another copy of @parlajs/core: dedupe it'));
-  }
-}
 
 /** Rich text is a `string` unless `wrapRich` says otherwise: every part is then text. */
 export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<Node> {
@@ -46,7 +33,6 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
   // What switches load: what is retained, and what `load` loaded that nothing retained since.
   const held = new Map<number, number>();
   const loose = new Set<number>();
-  const ids = new WeakMap<Settled, ReadonlyArray<number>>();
   // Ends the running switch.
   let replace: (() => void) | undefined;
 
@@ -115,21 +101,8 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
         promise = fetchTranslations(list, { locale, key });
       }
       translations.set(key, promise);
-      ids.set(
-        promise,
-        list.map(([, id]) => id),
-      );
     }
     return promise;
-  };
-
-  // Kept for switches until a `retain` of it is released: a route's loader loads for a component.
-  const keep = (promise: Settled): void => {
-    for (const id of ids.get(promise) ?? []) {
-      if (!held.has(id)) {
-        loose.add(id);
-      }
-    }
   };
 
   // Before the namespaces settle, `load` would download them; after, it builds `t` from what settled.
@@ -170,7 +143,12 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
     error: undefined,
     load(list, locale = parla.locale) {
       const promise = readOrLoad(list, locale);
-      keep(promise);
+      // Kept for switches until a `retain` of them is released: a route's loader loads for a component.
+      for (const [, id] of resolveList(list)) {
+        if (!held.has(id)) {
+          loose.add(id);
+        }
+      }
       return promise as never;
     },
     loaded(list, locale = parla.locale) {
@@ -253,6 +231,6 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
       };
     },
   };
-  made.add(parla);
+  made.set(parla, readOrLoad);
   return parla;
 }

@@ -635,6 +635,40 @@ describe('@parlajs/react', () => {
     expect(en).toHaveBeenCalledTimes(2);
   });
 
+  it('has a switch skip what a tree left while it downloaded', async () => {
+    const held = Promise.withResolvers<undefined>();
+    const late: typeof extra = {
+      name: 'extra',
+      load: {
+        en: async () => {
+          await held.promise;
+          return extra.load.en();
+        },
+        it: vi.fn<Loader>(extra.load.it),
+      },
+    };
+    const parla = createParla({ catalog: { ...catalog } });
+    const view = await act(async () => {
+      const rendered = render(
+        <ParlaLoad namespaces={[late]}>
+          <span>shown</span>
+        </ParlaLoad>,
+        { wrapper: wrapperFor(parla) },
+      );
+      await Promise.resolve();
+      return rendered;
+    });
+    view.unmount();
+    await act(async () => {
+      held.resolve(undefined);
+      await vi.waitFor(() => {
+        expect(parla.loaded([late])).toBeDefined();
+      });
+      await parla.switchLocale('it');
+    });
+    expect(late.load.it).not.toHaveBeenCalled();
+  });
+
   it('has a switch load what is on screen, not what was', async () => {
     const gone: typeof extra = {
       name: 'extra',
