@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -7,7 +7,6 @@ import { build as viteBuild, createBuilder, createLogger, createServer } from 'v
 import type { Logger, Rolldown, ViteDevServer } from 'vite';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { build } from '../src/build.ts';
 import { parla } from '../src/vite.ts';
 
 import { configModule, FORMATS } from './fixture-config.ts';
@@ -43,6 +42,22 @@ function catalog(dir: string, withExtra: boolean): void {
 function chunk(dir: string, ns: string, locale = 'en'): string {
   const file = path.join(dir, 'src/parla/messages', locale, `${ns}.js`);
   return existsSync(file) ? readFileSync(file, 'utf8') : '';
+}
+
+/** An entry that reads `key` of `app`. */
+const main = (key: string): string =>
+  `import { app } from './src/parla/namespaces/app.js';\nexport const title = (parla) => parla.load([app]).then((t) => t.app.${key}());\n`;
+
+/** Every file `vite build` wrote, as one text; '' before it has. */
+function bundled(dir: string): string {
+  const dist = path.join(dir, 'dist');
+  return existsSync(dist)
+    ? readdirSync(dist, { recursive: true, encoding: 'utf8' })
+        .map((file) => path.join(dist, file))
+        .filter((file) => file.endsWith('.js'))
+        .map((file) => readFileSync(file, 'utf8'))
+        .join('\n')
+    : '';
 }
 
 /** Retries `assertion` while the watcher catches up. */
@@ -308,7 +323,7 @@ export default {
     await editAndAdd(app);
   });
 
-  it('prunes in `vite build`, and not in `vite build --watch`', async () => {
+  it('bundles pruned chunks in `vite build`, with or without `--watch`, and leaves `outDir` whole', async () => {
     rmSync(tmp, { recursive: true, force: true });
     put(
       path.join(app, 'parla.config.ts'),
@@ -319,10 +334,7 @@ export default {
       }),
     );
     put(path.join(app, 'locales/en/app.json'), { title: 'One', gone: 'Gone' });
-    put(
-      path.join(app, 'main.js'),
-      "import { app } from './src/parla/namespaces/app.js';\nexport const title = (parla) => parla.load([app]).then((t) => t.app.title());\n",
-    );
+    put(path.join(app, 'main.js'), main('title'));
     const options = {
       root: app,
       logLevel: 'silent' as const,
@@ -330,47 +342,21 @@ export default {
       build: { lib: { entry: 'main.js', formats: ['es' as const], fileName: 'main' } },
     };
     await viteBuild(options);
-    expect(chunk(app, 'app')).toContain('One');
-    expect(chunk(app, 'app')).not.toContain('Gone');
+    expect(bundled(app)).toContain('One');
+    expect(bundled(app)).not.toContain('Gone');
+    expect(chunk(app, 'app')).toContain('Gone');
 
+    rmSync(path.join(app, 'dist'), { recursive: true, force: true });
     watcher = (await viteBuild({
       ...options,
       build: { ...options.build, watch: {} },
     })) as Rolldown.RolldownWatcher;
     await eventually(() => {
-      expect(chunk(app, 'app')).toContain('Gone');
+      expect(bundled(app)).toContain('One');
     });
-  });
-
-  it('writes whole again a chunk a pruned build beside it leaves out, outside its root', async () => {
-    rmSync(tmp, { recursive: true, force: true });
-    const owner = path.join(tmp, 'i18n');
-    put(
-      path.join(owner, 'parla.config.ts'),
-      configModule({
-        locales: ['en'],
-        namespaces: { app: { format: 'icu', path: 'locales/{locale}/app.json' } },
-        usage: { include: ['main.js'], prune: true },
-      }),
-    );
-    put(path.join(owner, 'locales/en/app.json'), { title: 'One', gone: 'Gone' });
-    put(
-      path.join(owner, 'main.js'),
-      "import { app } from './src/parla/namespaces/app.js';\nexport const title = (parla) => parla.load([app]).then((t) => t.app.title());\n",
-    );
-    put(path.join(app, 'index.html'), '');
-    server = await createServer({
-      root: app,
-      logLevel: 'silent',
-      server: { port: 0, ws: false },
-      plugins: [parla({ root: '../i18n' })],
-    });
-    await server.listen();
-    expect(chunk(owner, 'app')).toContain('Gone');
-    await settle();
-    await build({ cwd: owner, usage: true });
-    await eventually(() => {
-      expect(chunk(owner, 'app')).toContain('Gone');
+    expect(bundled(app)).not.toContain('Gone');
+    await writeUntil(path.join(app, 'main.js'), main('gone'), () => {
+      expect(bundled(app)).toContain('Gone');
     });
   });
 

@@ -17,6 +17,7 @@ interface Kept {
   readonly texts: ReadonlyArray<CatalogText>;
   readonly diagnostics: ReadonlyArray<Diagnostic>;
   readonly files: ReadonlyMap<string, string>;
+  readonly pruned: ReadonlyMap<string, string>;
   /** The source locale's keys. */
   readonly keys: ReadonlyArray<string>;
   /** The keys its chunks have, when a build left some out. */
@@ -39,7 +40,7 @@ function unusedKeys(
 ): Array<Diagnostic> {
   // A namespace read where the scan cannot follow may read any key.
   return built.keys
-    .filter((key) => !used?.escaped && !isUsed(used, key))
+    .filter((key) => !used?.escapes.length && !isUsed(used, key))
     .map((key) => ({
       level: 'warning',
       code: 'unused-key',
@@ -51,9 +52,36 @@ function unusedKeys(
     }));
 }
 
+/** Where a source reads the namespace where the scan cannot follow, so no key counts as unused. */
+function unfollowed({
+  ns,
+  used,
+  pruned,
+}: {
+  ns: string;
+  used: Used | undefined;
+  pruned: boolean;
+}): Array<Diagnostic> {
+  const [first, ...more] = used?.escapes ?? [];
+  if (!first) {
+    return [];
+  }
+  const also =
+    more.length > 0 ? `, and in ${more.length} more file${more.length === 1 ? '' : 's'}` : '';
+  return [
+    {
+      level: 'info',
+      code: 'unfollowed-read',
+      namespace: ns,
+      ...first,
+      message: `read where the scan cannot follow${also}, so no key counts as unused${pruned ? ' and the build keeps every one' : ''}`,
+    },
+  ];
+}
+
 /**
  * Every namespace's output, the last build's where nothing the namespace reads has changed. With
- * `used`, unused keys warn, and with `usage.prune`, the chunks leave them out.
+ * `used`, unused keys warn, and with `usage.prune`, `out.pruned` holds the chunks without them.
  */
 export function buildNamespaces(
   config: ResolvedConfig,
@@ -87,7 +115,7 @@ export function buildNamespaces(
       // A source edit recompiles only the namespaces whose kept keys it changes.
       built.kept !== (prune ? built.keys.filter((key) => keep(key)).join('\n') : undefined)
     ) {
-      const fresh: Output = { diagnostics: [], files: new Map() };
+      const fresh: Output = { diagnostics: [], files: new Map(), pruned: new Map() };
       const keys = buildNamespace(ns, { config, names, texts, out: fresh, keep, gaps });
       placeDiagnostics(fresh.diagnostics, { files, texts, adapter });
       built = {
@@ -110,10 +138,16 @@ export function buildNamespaces(
         file: ns.file(config.sourceLocale),
       });
       placeDiagnostics(unused, { files, texts, adapter });
-      out.diagnostics.push(...unused);
+      out.diagnostics.push(
+        ...unfollowed({ ns: ns.name, used: used.get(ns.name), pruned: prune }),
+        ...unused,
+      );
     }
     for (const [file, content] of built.files) {
       out.files.set(file, content);
+    }
+    for (const [file, content] of built.pruned) {
+      out.pruned.set(file, content);
     }
   }
   builds.set(config.configFile, kept);

@@ -9,7 +9,7 @@ import { missingPlurals, samePlurals } from '../plurals.ts';
 
 import { allowsGaps, mismatches, omissions } from './checks.ts';
 import { emitFactory, treeOf } from './chunk.ts';
-import { HEADER, PRUNED } from './modules.ts';
+import { HEADER } from './modules.ts';
 import type { Entry } from './read.ts';
 
 type Messages = Map<string, { info: MessageInfo; source: string }>;
@@ -22,7 +22,7 @@ export interface LocaleInput {
   /** The source locale's messages, filled by its own call, which comes first. */
   readonly sourceInfo: Messages;
   readonly diagnostics: Array<Diagnostic>;
-  /** Whether the chunk has a key: all are compiled, for their diagnostics. */
+  /** Whether the pruned chunk has a key: all are compiled, for their diagnostics. */
   readonly keep: (key: string) => boolean;
   /** Report a fallback locale's gaps too. */
   readonly gaps: boolean;
@@ -115,8 +115,21 @@ function messageFunction(body: string): string {
   return `(${/\bp\b/.test(body) ? 'p = {}' : 'p'}) => ${body}`;
 }
 
-/** One locale's chunk of a namespace: every source key, translated or borrowed. */
-export function compileLocale(locale: string, input: LocaleInput): string {
+/** A chunk's code: its messages' constants and functions. */
+function chunkOf(scope: ModuleScope, messages: ReadonlyArray<[key: string, fn: string]>): string {
+  const consts = scope.consts.length > 0 ? `${scope.consts.join('\n')}\n` : '';
+  const text = messages.some(([, fn]) => fn.startsWith(`${TEXT}(`)) ? TEXT_MESSAGE : '';
+  return `${HEADER}${consts}${text}export default ${emitFactory(treeOf(messages))};\n`;
+}
+
+/**
+ * One locale's chunk of a namespace, every source key translated or borrowed, and when `keep` leaves
+ * some out, the chunk without them.
+ */
+export function compileLocale(
+  locale: string,
+  input: LocaleInput,
+): { whole: string; pruned: string | undefined } {
   const { config, ns, catalogs, sourceInfo, diagnostics, keep } = input;
   const source = catalogs.get(config.sourceLocale) ?? new Map<string, Entry>();
   const own = catalogs.get(locale) ?? new Map<string, Entry>();
@@ -134,20 +147,18 @@ export function compileLocale(locale: string, input: LocaleInput): string {
 
   reportUnknown(source, ctx);
 
-  const scope = new ModuleScope();
-  const messages: Array<[key: string, fn: string]> = [];
-  let pruned = false;
+  const prunes = [...source.keys()].some((key) => !keep(key));
+  const whole = { scope: new ModuleScope(), messages: new Array<[string, string]>() };
+  const pruned = { scope: new ModuleScope(), messages: new Array<[string, string]>() };
   for (const [key, srcEntry] of source) {
     const { entry = srcEntry, from } = entryFor(key, ctx);
-    const kept = keep(key);
+    const options = {
+      custom: config.functions,
+      pluralsOf: from === locale || samePlurals(from, locale) ? undefined : from,
+    };
     let compiled;
     try {
-      compiled = compileMessage(entry.model, {
-        // A message left out leaves its constants out too.
-        scope: kept ? scope : new ModuleScope(),
-        custom: config.functions,
-        pluralsOf: from === locale || samePlurals(from, locale) ? undefined : from,
-      });
+      compiled = compileMessage(entry.model, { ...options, scope: whole.scope });
     } catch (error) {
       if (!(error instanceof CompileError)) {
         throw error;
@@ -162,14 +173,15 @@ export function compileLocale(locale: string, input: LocaleInput): string {
       sourceInfo.set(key, { info: compiled.info, source: srcEntry.source });
     }
     compare(key, { compiled, ctx });
-    if (!kept) {
-      pruned = true;
-      continue;
+    whole.messages.push([key, messageFunction(compiled.body)]);
+    if (prunes && keep(key)) {
+      // Its own scope, so a message left out leaves its constants out too.
+      const kept = compileMessage(entry.model, { ...options, scope: pruned.scope });
+      pruned.messages.push([key, messageFunction(kept.body)]);
     }
-    messages.push([key, messageFunction(compiled.body)]);
   }
-
-  const consts = scope.consts.length > 0 ? `${scope.consts.join('\n')}\n` : '';
-  const text = messages.some(([, fn]) => fn.startsWith(`${TEXT}(`)) ? TEXT_MESSAGE : '';
-  return `${HEADER}${pruned ? PRUNED : ''}${consts}${text}export default ${emitFactory(treeOf(messages))};\n`;
+  return {
+    whole: chunkOf(whole.scope, whole.messages),
+    pruned: prunes ? chunkOf(pruned.scope, pruned.messages) : undefined,
+  };
 }

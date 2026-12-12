@@ -26,13 +26,13 @@ function catalogErrors({ diagnostics, config }: BuildResult): ErrorPayload | und
   return lines.length > 0 ? overlay(lines.join('\n'), loc) : undefined;
 }
 
-/** Runs `parla build` on start and on every catalog change. */
+/** Runs `parla build` on start and on every catalog change; `vite build` bundles pruned chunks. */
 export function parla(options: ParlaViteOptions = {}): Plugin {
   let root = process.cwd();
   let config: BuildResult['config'] | undefined;
   let isBuild = false;
-  // `vite build --watch` keeps every message: a dev server beside it would write them back, and on.
-  let prunes = false;
+  // `outDir` keeps every message, which a dev server beside the build reads.
+  let pruned = new Map<string, string>();
   let logger: Logger | undefined;
   // One plugin serves every environment and rebuild: each would repeat the same warnings.
   const fresh = unreported();
@@ -42,13 +42,13 @@ export function parla(options: ParlaViteOptions = {}): Plugin {
   let shown: ErrorPayload | undefined;
 
   const run = async (): Promise<BuildResult> => {
-    const result = await build({ cwd: root, config: options.config, usage: prunes });
-    ({ config } = result);
+    const result = await build({ cwd: root, config: options.config, usage: isBuild });
+    ({ config, pruned } = result);
     for (const { level, line } of formatDiagnostics(
       fresh(result.diagnostics),
       result.config.root,
     )) {
-      logger?.[level === 'error' ? 'error' : 'warn'](`[parla] ${line}`);
+      logger?.[level === 'warning' ? 'warn' : level](`[parla] ${line}`);
     }
     shown = catalogErrors(result);
     return result;
@@ -61,12 +61,6 @@ export function parla(options: ParlaViteOptions = {}): Plugin {
 
   const watched = (): Array<string> =>
     config ? [...config.watchFiles, ...config.watchFolders] : [];
-  // where a pruned build beside the dev server writes, which may be outside Vite's root
-  const served = (): Array<string> => {
-    const outDir = isBuild ? undefined : config?.outDir;
-    const locales = outDir === undefined ? [] : (config?.locales ?? []);
-    return [...watched(), ...locales.map((l) => path.join(outDir ?? '', 'messages', l))];
-  };
 
   return {
     name: 'parla',
@@ -74,12 +68,11 @@ export function parla(options: ParlaViteOptions = {}): Plugin {
     configResolved(vite): void {
       root = options.root ? path.resolve(vite.root, options.root) : vite.root;
       isBuild = vite.command === 'build';
-      prunes = isBuild && !vite.build.watch;
       ({ logger } = vite);
     },
     async buildStart(): Promise<void> {
       const result = await run();
-      for (const f of served()) {
+      for (const f of watched()) {
         this.addWatchFile(f);
       }
       if (isBuild && result.diagnostics.some((d) => d.level === 'error')) {
@@ -93,6 +86,12 @@ export function parla(options: ParlaViteOptions = {}): Plugin {
         await pending?.promise;
       },
     },
+    load: {
+      filter: { id: /[\\/]messages[\\/]/ },
+      handler(id): string | undefined {
+        return pruned.get(path.resolve(id.replace(/\?.*$/s, '')));
+      },
+    },
     configureServer(server: ViteDevServer): void {
       // a save that leaves the config as broken as before repeats nothing
       let failure: string | undefined;
@@ -101,7 +100,7 @@ export function parla(options: ParlaViteOptions = {}): Plugin {
         try {
           const result = await run();
           failure = undefined;
-          server.watcher.add(served());
+          server.watcher.add(watched());
           if (shown) {
             server.ws.send(shown);
           } else if (wasShown || result.written.length > 0) {

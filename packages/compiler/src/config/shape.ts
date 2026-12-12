@@ -32,7 +32,7 @@ const CONFIG: Record<string, readonly [Check, string]> = {
   markup: [arrayOf(isString), 'an array of tag names'],
   formats: [recordOf((f) => isObject(f) && typeof f['parse'] === 'function'), 'imported formats'],
   runtime: [isString, 'a package name'],
-  usage: [isObject, 'an object of { include, exclude, callees, prune }'],
+  usage: [isObject, 'an object of { include, exclude, callees, prune, allReaders }'],
 };
 
 const USAGE: Record<string, readonly [Check, string]> = {
@@ -40,6 +40,7 @@ const USAGE: Record<string, readonly [Check, string]> = {
   exclude: [arrayOf(isString), 'an array of globs'],
   callees: [arrayOf(isString), 'an array of hook names'],
   prune: [isBoolean, 'a boolean'],
+  allReaders: [isBoolean, 'a boolean'],
 };
 
 const NAMESPACE: Record<string, readonly [Check, string]> = {

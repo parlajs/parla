@@ -5,14 +5,16 @@ import { isNode, keyOf, memberChain, staticKeys } from './ast.ts';
 import type { Chain, Node, Segment } from './ast.ts';
 import { collectBindings, resolve } from './bindings.ts';
 import type { Binding } from './bindings.ts';
-import { escapedNamespaces } from './escapes.ts';
-import { mentionedNamespaces, mentionsLoader, namespaceImports } from './namespaces.ts';
+import { escape, escapedNamespaces } from './escapes.ts';
+import type { Reaching } from './escapes.ts';
+import { mentionedNamespaces, loaderAt, namespaceImports } from './namespaces.ts';
 import { sitesOf } from './sites.ts';
 import type { Sites } from './sites.ts';
 import { scriptView, viewName } from './templates.ts';
 import { valuesIn } from './values.ts';
 
 export { frozenReads } from './frozen.ts';
+export type { Reaching } from './escapes.ts';
 export type { Sites } from './sites.ts';
 
 export interface Range {
@@ -116,26 +118,31 @@ function passedOn(
 // JSX is common in `.js`, which oxc reads as plain JavaScript.
 const JS = /\.[cm]?js$/;
 
-/** A file's program, and whether parts of it could not be parsed. */
+/** The offset of a parser's first error, if any. */
+const errorAt = ({ errors }: ReturnType<typeof parseSync>): number | undefined =>
+  errors.length > 0 ? (errors[0]?.labels[0]?.start ?? 0) : undefined;
+
+/** A file's program, and the offset of the first part that could not be parsed. */
 function parse({ path, text }: { readonly path: string; readonly text: string }): {
   program: Program;
-  partial: boolean;
+  partial: number | undefined;
 } {
   if (TEMPLATE.test(path)) {
     const view = scriptView(path, text);
     const parsed = parseSync(viewName(path, text), view.text);
-    return { program: parsed.program, partial: view.partial || parsed.errors.length > 0 };
+    return { program: parsed.program, partial: view.partial ?? errorAt(parsed) };
   }
   const parsed = parseSync(path, text, JS.test(path) ? { lang: 'jsx' } : {});
-  return { program: parsed.program, partial: parsed.errors.length > 0 };
+  return { program: parsed.program, partial: errorAt(parsed) };
 }
 
 /** What a file reads: its keys, and the namespaces it may read in ways the scan cannot follow. */
 export interface Scan {
   readonly usages: ReadonlyArray<KeyUsage>;
-  readonly escaped: ReadonlySet<string>;
+  /** Each namespace read where the scan cannot follow, at the offset of the first such read. */
+  readonly escaped: ReadonlyMap<string, number>;
   /** Folders a module path built at run time may load from, as written; `''` for anywhere. */
-  readonly reaches: ReadonlyArray<string>;
+  readonly reaches: ReadonlyArray<Reaching>;
   /** What the file loads, and what its Vue or Svelte `useParla` reads. */
   readonly sites: Sites;
 }
@@ -238,11 +245,13 @@ export function scanUsages(
     followed,
   });
   // What the parser skipped may read any namespace the file names, or load any.
-  for (const name of partial ? mentionedNamespaces(file.text) : []) {
-    escaped.add(name);
-  }
-  if (partial && mentionsLoader(file.text)) {
-    reaches.push('');
+  if (partial !== undefined) {
+    for (const name of mentionedNamespaces(file.text).keys()) {
+      escape(escaped, { name, at: partial });
+    }
+    if (loaderAt(file.text) !== undefined) {
+      reaches.push({ folder: '', at: partial });
+    }
   }
   return {
     usages: [...usages, ...passedOn(root, { bindings, read })],

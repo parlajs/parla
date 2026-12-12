@@ -25,5 +25,6 @@ export {
   formatDiagnostic,
   type Diagnostic,
   type ErrorDiagnostic,
+  type InfoDiagnostic,
   type WarningDiagnostic,
 } from './diagnostics.ts';

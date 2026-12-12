@@ -45,13 +45,6 @@ function watchFolders(changes: EventTarget): Folders {
         return;
       }
       names = watchedNames(config.watchFiles);
-      // where a pruned build beside this one writes, so `watches` can tell
-      for (const locale of config.locales) {
-        const dir = path.join(config.outDir, 'messages', locale);
-        if (existsSync(dir)) {
-          names.set(dir, new Set());
-        }
-      }
       watched = config;
       for (const [dir, watcher] of watchers) {
         if (!names.has(dir)) {
@@ -71,8 +64,7 @@ function watchFolders(changes: EventTarget): Folders {
         watcher.close();
       }
     },
-    // the catalogs' folders, not the chunks'
-    size: () => [...names.values()].filter((set) => set.size > 0).length,
+    size: () => names.size,
   };
 }
 

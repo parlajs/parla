@@ -21,6 +21,7 @@ Commands
 Options
   -c, --config <file>   Config file (default: parla.config.ts, then .mts)
   -w, --watch           Rebuild on change (build)
+      --prune           Cut unused messages from outDir's chunks (build; production, with usage.prune)
       --strict          Treat warnings as errors
       --gaps            Also report gaps in locales with fallbacks (check)
       --json            Print diagnostics as JSON (check)
@@ -59,6 +60,7 @@ const ARGS = {
   options: {
     config: { type: 'string', short: 'c' },
     watch: { type: 'boolean', short: 'w' },
+    prune: { type: 'boolean' },
     strict: { type: 'boolean' },
     gaps: { type: 'boolean' },
     json: { type: 'boolean' },
@@ -101,6 +103,10 @@ function misuse(
     `--${values[name] === false ? 'no-' : ''}${name}`;
   if (values.gaps !== undefined && command !== 'check') {
     return `${flag('gaps')} works only with check`;
+  }
+  if (values.prune !== undefined && (command !== 'build' || values.watch)) {
+    // A watcher keeps every message, for the dev server reading `outDir`.
+    return `${flag('prune')} works only with build, without --watch`;
   }
   if (command === 'init') {
     const option = NOT_INIT.find((name) => values[name] !== undefined);
@@ -197,12 +203,13 @@ export async function runCommand(
       config: values.config,
       write,
       usage: !values.watch,
+      prune: values.prune,
       gaps: values.gaps,
     });
     const { diagnostics, config } = result;
     const reports = formatDiagnostics(diagnostics);
     const errors = reports.filter((r) => r.level === 'error').length;
-    const warnings = reports.length - errors;
+    const warnings = reports.filter((r) => r.level === 'warning').length;
     if (values.json) {
       log(JSON.stringify(diagnostics, null, 2));
     } else {

@@ -3,15 +3,29 @@ import path from 'node:path';
 
 import type { ResolvedConfig } from '../config/config.ts';
 
-import { mentionedNamespaces, mentionsLoader } from './namespaces.ts';
+import { loaderAt, mentionedNamespaces } from './namespaces.ts';
 import type { Scan } from './scan.ts';
+
+/** Where a source reads a namespace in a way the scan cannot follow. */
+interface Escape {
+  readonly file: string;
+  readonly line: number;
+  readonly column: number;
+}
 
 /** What a namespace's sources read: keys, groups whose every key may be read, or anything. */
 export interface Used {
   readonly keys: Set<string>;
   readonly prefixes: Set<string>;
-  /** Read in a way the scan cannot follow: pruning keeps every key. */
-  escaped: boolean;
+  /** Where it is read in a way the scan cannot follow, the first per file: pruning keeps every key. */
+  readonly escapes: Array<Escape>;
+}
+
+/** A 1-based line and column, as editors count. */
+function escapeAt(file: { path: string; text: string }, offset: number): Escape {
+  const before = file.text.slice(0, offset);
+  const line = before.split('\n').length;
+  return { file: file.path, line, column: offset - before.lastIndexOf('\n') };
 }
 
 const SCANNED = /\.(?:[cm]?[jt]sx?|vue|svelte|astro)$/;
@@ -31,13 +45,17 @@ async function isBinary(file: string): Promise<boolean> {
 const scanned = new Map<string, { readonly text: string; readonly scan: Scan }>();
 
 /** A file's usages, or for one the parser cannot read, the namespaces it mentions as escaped. */
-async function scanFile(file: string, callees: ReadonlyArray<string>): Promise<Scan> {
+async function scanFile(
+  file: string,
+  callees: ReadonlyArray<string>,
+): Promise<{ scan: Scan; text: string }> {
   if (!SCANNED.test(file)) {
     // A file the parser cannot read, `.mdx` say, may name a namespace's module, or load any.
     const text = (await isBinary(file)) ? '' : await readFile(file, 'utf8');
-    const reaches = mentionsLoader(text) ? [''] : [];
+    const at = loaderAt(text);
+    const reaches = at === undefined ? [] : [{ folder: '', at }];
     const sites = { loads: [], reads: [] };
-    return { usages: [], escaped: new Set(mentionedNamespaces(text)), reaches, sites };
+    return { scan: { usages: [], escaped: mentionedNamespaces(text), reaches, sites }, text };
   }
   const text = await readFile(file, 'utf8');
   // Loaded here: a config without `usage` never pays for the parser.
@@ -48,7 +66,7 @@ async function scanFile(file: string, callees: ReadonlyArray<string>): Promise<S
     hit = { text: key, scan: scanUsages({ path: file, text }, new Set(callees)) };
     scanned.set(file, hit);
   }
-  return hit.scan;
+  return { scan: hit.scan, text };
 }
 
 const inside = (folder: string, file: string): boolean =>
@@ -79,13 +97,13 @@ export async function usedKeys(
   const of = (namespace: string): Used => {
     let ns = used.get(namespace);
     if (!ns) {
-      ns = { keys: new Set(), prefixes: new Set(), escaped: false };
+      ns = { keys: new Set(), prefixes: new Set(), escapes: [] };
       used.set(namespace, ns);
     }
     return ns;
   };
   // A module path built at run time that may load any namespace's.
-  let anywhere = false;
+  let anywhere: Escape | undefined;
   const entries = glob(usage.include, {
     cwd: root,
     exclude: ['**/node_modules/**', ...usage.exclude],
@@ -96,18 +114,23 @@ export async function usedKeys(
       continue;
     }
     const file = path.resolve(root, entry.parentPath, entry.name);
-    const { usages, escaped, reaches } = await scanFile(file, usage.callees);
-    anywhere ||= reaches.some((folder) => reachesNamespaces(folder, { file, root, outDir }));
-    for (const { namespace, key, prefix } of usages) {
+    const { scan, text } = await scanFile(file, usage.callees);
+    const reach = scan.reaches.find(({ folder }) =>
+      reachesNamespaces(folder, { file, root, outDir }),
+    );
+    anywhere ??= reach && escapeAt({ path: file, text }, reach.at);
+    for (const { namespace, key, prefix } of scan.usages) {
       of(namespace)[prefix ? 'prefixes' : 'keys'].add(key);
     }
-    for (const namespace of escaped) {
-      of(namespace).escaped = true;
+    for (const [namespace, at] of scan.escaped) {
+      of(namespace).escapes.push(escapeAt({ path: file, text }, at));
     }
   }
-  if (anywhere) {
-    for (const ns of used.values()) {
-      ns.escaped = true;
+  for (const ns of used.values()) {
+    // By path, as a glob's order is the file system's.
+    ns.escapes.sort((one, other) => (one.file < other.file ? -1 : 1));
+    if (anywhere) {
+      ns.escapes.unshift(anywhere);
     }
   }
   return used;
@@ -144,4 +167,4 @@ export function isUsed(used: Used | undefined, key: string): boolean {
 
 /** Whether a build may leave out a key: never for a namespace no scan followed whole. */
 export const prunable = (used: Used | undefined, key: string): boolean =>
-  used !== undefined && !used.escaped && !isUsed(used, key);
+  used?.escapes.length === 0 && !isUsed(used, key);

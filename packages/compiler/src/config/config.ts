@@ -60,8 +60,13 @@ export interface UsageConfig {
   exclude?: Array<string>;
   /** Your own hooks that take a list of namespaces and return `{ t }`, beside Parla's. */
   callees?: Array<string>;
-  /** A build leaves out the messages no source reads; the dev server and `--watch` keep them. */
+  /** `vite build` and `parla build --prune` leave out the messages no source reads. */
   prune?: boolean;
+  /**
+   * `include` lists every source that reads this package's keys, as no package importing it does:
+   * lets a package with `exports`, `main` or `module` prune.
+   */
+  allReaders?: boolean;
 }
 
 export interface ResolvedNamespace {
