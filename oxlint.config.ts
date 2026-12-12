@@ -149,7 +149,12 @@ export default defineConfig({
     {
       // Svelte's compiler provides the runes; a component renders itself through a self-import.
       files: ['packages/svelte/**'],
-      globals: { $derived: 'readonly', $props: 'readonly', $state: 'readonly' },
+      globals: {
+        $derived: 'readonly',
+        $effect: 'readonly',
+        $props: 'readonly',
+        $state: 'readonly',
+      },
       rules: { 'import/no-cycle': 'off', 'import/no-self-import': 'off' },
     },
     {

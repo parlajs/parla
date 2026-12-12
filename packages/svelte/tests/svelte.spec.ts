@@ -6,8 +6,9 @@ import type { Catalog } from '../src/index.ts';
 
 import Gate from './Gate.svelte';
 import Held from './Held.svelte';
+import Listed from './Listed.svelte';
 import Nested from './Nested.svelte';
-import { page } from './page.svelte.ts';
+import { listed, page } from './page.svelte.ts';
 import Parent from './Parent.svelte';
 import Root from './Root.svelte';
 import Shop from './Shop.svelte';
@@ -117,6 +118,23 @@ describe('@parlajs/svelte', () => {
     flushSync();
     expect(document.querySelector('s')).toBe(ready);
     expect(text('u')).toBeUndefined();
+  });
+
+  it('ParlaLoad follows its namespaces as they change, rendering pending meanwhile', async () => {
+    const parla = createParla({ catalog: { ...catalog } });
+    listed.shown = true;
+    listed.namespaces = [shop];
+    show({ parla, child: Listed });
+    await vi.waitFor(() => {
+      expect(text('s')).toBe('shop');
+    });
+    listed.namespaces = [extra];
+    flushSync();
+    expect(text('u')).toBe('gate');
+    await vi.waitFor(() => {
+      expect(text('s')).toBe('extra');
+    });
+    expect(parla.loaded([extra])).toBeDefined();
   });
 
   it('ParlaLoad hands a failed download to the boundary', async () => {

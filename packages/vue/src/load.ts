@@ -1,5 +1,5 @@
 import type { Namespace } from '@parlajs/core';
-import { defineComponent, onBeforeMount, onServerPrefetch, shallowRef } from 'vue';
+import { computed, defineComponent, onBeforeMount, onServerPrefetch, shallowRef, watch } from 'vue';
 import type { PropType, VNodeChild } from 'vue';
 
 import { useInstance } from './install.ts';
@@ -15,18 +15,26 @@ export const ParlaLoad = defineComponent({
   },
   setup(props, { slots }) {
     const parla = useInstance();
-    // Settled already where another instance of the catalog downloaded them.
-    const loading = parla.value.load(props.namespaces) as Promise<unknown> & { status?: string };
-    const ready = shallowRef(loading.status === 'fulfilled');
-    if (!ready.value) {
-      // A rejection reaches `onErrorCaptured` and `errorHandler`; a server then renders the fallback.
-      const load = async (): Promise<void> => {
-        await loading;
-        ready.value = true;
-      };
-      onServerPrefetch(load);
-      onBeforeMount(load);
-    }
+    // One promise per list and locale: settled already where another instance downloaded them.
+    const loading = computed(
+      // oxlint-disable-next-line typescript/promise-function-async -- `async` would hide `status`
+      () => parla.value.load(props.namespaces) as Promise<unknown> & { status?: string },
+    );
+    const settled = shallowRef<Promise<unknown>>();
+    const ready = computed(
+      () => loading.value.status === 'fulfilled' || settled.value === loading.value,
+    );
+    // A rejection reaches `onErrorCaptured` and `errorHandler`; a server then renders the fallback.
+    const load = async (): Promise<void> => {
+      const promise = loading.value;
+      if (!ready.value) {
+        await promise;
+        settled.value = promise;
+      }
+    };
+    onServerPrefetch(load);
+    onBeforeMount(load);
+    watch(loading, load);
     return (): VNodeChild => (ready.value ? slots['default']?.() : slots['fallback']?.());
   },
 });

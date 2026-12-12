@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
-import { createApp, defineComponent, h, nextTick, Suspense } from 'vue';
+import { createApp, defineComponent, h, nextTick, shallowRef, Suspense } from 'vue';
 import type { App, Component, PropType, VNode } from 'vue';
 import { renderToString } from 'vue/server-renderer';
 
@@ -232,6 +232,37 @@ describe('@parlajs/vue', () => {
     await nextTick();
     expect(text('h1')).toBe('Negozio');
     expect(fallback).not.toHaveBeenCalled();
+  });
+
+  it('ParlaLoad follows its namespaces as they change, showing the fallback meanwhile', async () => {
+    const notes = {
+      name: 'notes',
+      load: { en: shopIn('Notes', ''), it: shopIn('Note', '') },
+    } as Namespace<'notes', ShopKind, 'en' | 'it'>;
+    const Notes = defineComponent({
+      setup: () => useParla([notes]),
+      template: '<h1>{{ t.notes.title() }}</h1>',
+    });
+    const parla = createParla({ catalog: { ...catalog } });
+    const onNotes = shallowRef(false);
+    const app = createApp(() =>
+      h(
+        ParlaLoad,
+        { namespaces: onNotes.value ? [notes] : [shop] },
+        { default: () => h(onNotes.value ? Notes : Heading), fallback: () => h('u', 'gate') },
+      ),
+    ).use(parla);
+    apps.push(app);
+    app.mount(document.body);
+    await vi.waitFor(() => {
+      expect(text('h1')).toBe('Shop');
+    });
+    onNotes.value = true;
+    await nextTick();
+    expect(text('u')).toBe('gate');
+    await vi.waitFor(() => {
+      expect(text('h1')).toBe('Notes');
+    });
   });
 
   it('ParlaLoad renders its namespaces on a server, without Suspense', async () => {

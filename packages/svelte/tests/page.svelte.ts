@@ -1,3 +1,5 @@
+import type { Namespace } from '../src/index.ts';
+
 interface Page {
   count: number;
   late: boolean;
@@ -5,3 +7,12 @@ interface Page {
 }
 
 export const page: Page = $state({ count: 0, late: false, posts: async () => Promise.resolve('') });
+
+class Listed {
+  shown = $state(true);
+  // Raw: a deep proxy would be another object than the namespace.
+  namespaces: ReadonlyArray<Namespace> = $state.raw([]);
+}
+
+/** What `Listed.svelte` shows, and loads in a `<ParlaLoad>`. */
+export const listed = new Listed();
