@@ -48,9 +48,9 @@ Comparisons with other libraries live in `parla-benchmark`, keeping their depend
   loader loads for a component. Adapters load through `loadShown`, which keeps nothing: a tree that
   suspends and is removed never retains. A namespace no longer shown never fails a switch, though
   released during it.
-- **A failed load is forgotten at once**, so the next `load` tries again; React's adapter keeps the
-  error a second for React's retry, then for the renders of that task: React renders twice after an
-  error, and a later mount or a reset must load.
+- **A failed load is forgotten at once**, so the next `load` tries again; React's adapter rethrows the
+  error until a second passes without a render reading it: React's retry gets new state, as a mount
+  does, and may spread a pass over many tasks, so a mount or a reset within that second gets it too.
 - **`t` is the proof of loading**: it has only the namespaces sure to be loaded, so `Loaded<L>` reads
   the list as a tuple, without its union elements; a child takes `Translations<typeof ns>` and a wider
   `t` satisfies it. No `ready` flags, no unchecked getters.

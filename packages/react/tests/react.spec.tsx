@@ -439,6 +439,50 @@ describe('@parlajs/react', () => {
     }
   });
 
+  it('hands a failure to every boundary reading it, however long their siblings render', async () => {
+    const en = vi.fn<Loader>(async () => {
+      await new Promise((resolve) => {
+        setTimeout(resolve, 20);
+      });
+      throw new Error('offline');
+    });
+    const failing: typeof broken = { name: 'broken', load: { en, it: en } };
+    const parla = createParla({ catalog: { ...catalog } });
+    const onCaughtError = vi.fn<(error: unknown) => void>();
+    const global = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+    global.IS_REACT_ACT_ENVIRONMENT = false;
+    const container = document.createElement('div');
+    document.body.append(container);
+    const root = createRoot(container, { onCaughtError });
+    try {
+      root.render(
+        <ParlaProvider parla={parla}>
+          <Boundary>
+            <Suspense fallback="a">
+              <Reads list={[failing]} />
+            </Suspense>
+          </Boundary>
+          <Boundary>
+            <Suspense fallback="b">
+              <Busy />
+              <Busy />
+              <Reads list={[failing]} />
+            </Suspense>
+          </Boundary>
+        </ParlaProvider>,
+      );
+      await vi.waitFor(() => {
+        expect(container.querySelectorAll('button')).toHaveLength(2);
+      });
+      expect(messagesOf(onCaughtError)).toStrictEqual(['offline', 'offline']);
+      expect(en).toHaveBeenCalledTimes(1);
+    } finally {
+      root.unmount();
+      container.remove();
+      global.IS_REACT_ACT_ENVIRONMENT = true;
+    }
+  });
+
   it('ParlaLoad shows its fallback until all its namespaces load, and never at a switch', async () => {
     // A catalog of its own: instances of one catalog share what they loaded.
     const consoleError = vi.spyOn(console, 'error');
@@ -519,7 +563,7 @@ describe('@parlajs/react', () => {
     expect(messagesOf(onCaughtError)).toStrictEqual(['offline']);
   });
 
-  it('loads again at once when the error boundary resets', async () => {
+  it('loads again when the error boundary resets', async () => {
     let online = false;
     const flaky: typeof extra = {
       name: 'extra',
@@ -546,6 +590,11 @@ describe('@parlajs/react', () => {
     });
     await expect(screen.findByText('offline')).resolves.toBeDefined();
     online = true;
+    // A second after the error showed: renders until then are React's.
+    vi.setSystemTime(Date.now() + 1500);
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     await act(async () => {
       screen.getByRole('button').click();
       await parla.load([flaky]);

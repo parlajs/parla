@@ -9,14 +9,20 @@ interface Read {
 
 interface Failure extends Read {
   readonly reason: unknown;
-  readonly at: number;
+  // When it failed, then when a render last read it.
+  at: number;
 }
 
-// React retries within milliseconds of a settled promise: a read later than this is another mount's.
+// Longer than a render pass takes between two reads of one failure.
 const RETRY_MS = 1000;
 
 const failed = new WeakMap<Parla, Set<Failure>>();
 const watched = new WeakSet<Promise<unknown>>();
+
+const same = (failure: Read, { namespaces, locale }: Read): boolean =>
+  failure.locale === locale &&
+  failure.namespaces.length === namespaces.length &&
+  failure.namespaces.every((ns) => namespaces.includes(ns));
 
 /** Keeps why `promise` failed, for React's retry: core forgets it at once. */
 export function watch(parla: Parla, read: Read & { readonly promise: Promise<unknown> }): void {
@@ -36,22 +42,17 @@ export function watch(parla: Parla, read: Read & { readonly promise: Promise<unk
 }
 
 /**
- * Why the namespaces failed to load, for React's retry and the renders of its task: React renders
- * twice after an error, and a later mount or a reset boundary's render must load again.
+ * Why the namespaces failed to load, until a second passes without a render reading it: React gives
+ * a retry new state, as a new mount, and may spread the renders of one pass over many tasks.
  */
-export function failureOf(parla: Parla, { namespaces, locale }: Read): Failure | undefined {
+export function failureOf(parla: Parla, read: Read): Failure | undefined {
   const failures = failed.get(parla);
+  const now = Date.now();
   for (const failure of failures ?? []) {
-    if (Date.now() - failure.at > RETRY_MS) {
+    if (now - failure.at > RETRY_MS) {
       failures?.delete(failure);
-    } else if (
-      failure.locale === locale &&
-      failure.namespaces.length === namespaces.length &&
-      failure.namespaces.every((ns) => namespaces.includes(ns))
-    ) {
-      queueMicrotask(() => {
-        failures?.delete(failure);
-      });
+    } else if (same(failure, read)) {
+      failure.at = now;
       return failure;
     }
   }
