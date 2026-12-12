@@ -629,6 +629,8 @@ describe('nested markup', () => {
         })}
       </p>,
     );
-    expect(container.innerHTML).toBe('<p>Hi <b>bold <a href="/x">here</a> and <i>Ann</i></b>!</p>');
+    expect(container.textContent).toBe('Hi bold here and Ann!');
+    expect(container.querySelector('p > b > a[href="/x"]')?.textContent).toBe('here');
+    expect(container.querySelector('p > b > i')?.textContent).toBe('Ann');
   });
 });

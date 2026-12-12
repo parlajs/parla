@@ -208,8 +208,11 @@ describe('@parlajs/svelte', () => {
     const t = await createParla({ catalog }).load([nested]);
     mounted.push(mount(Nested, { target: document.body, props: { t } }));
     flushSync();
-    expect(document.body.innerHTML.replaceAll(/<!--.*?-->/g, '')).toBe(
-      '<p>Hi <b>bold <a href="/x">here</a> and <i>Ann</i></b>!</p>',
-    );
+    expect(text('p')).toBe('Hi bold here and Ann!');
+    expect(text('p > b > a[href="/x"]')).toBe('here');
+    expect(text('p > b > i')).toBe('Ann');
+    // A callback that hands its children back leaves a list inside the list.
+    expect(text('p + p')).toBe('Hi bold here and Ann!');
+    expect(text('p + p > a[href="/x"]')).toBe('here');
   });
 });

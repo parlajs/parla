@@ -14,3 +14,9 @@
   link: (children) => ({ snippet: link, children }),
   i: (children) => ({ snippet: i, children }),
 })} /></p>
+<p><Rich value={t.nested.hi({
+  name: 'Ann',
+  b: (children) => children,
+  link: (children) => ({ snippet: link, children }),
+  i: (children) => ({ snippet: i, children }),
+})} /></p>

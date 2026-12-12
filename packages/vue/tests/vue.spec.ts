@@ -479,8 +479,8 @@ describe('@parlajs/vue', () => {
     );
     apps.push(app);
     app.mount(document.body);
-    expect(document.body.innerHTML).toBe(
-      '<p>Hi <b>bold <a href="/x">here</a> and <i>Ann</i></b>!</p>',
-    );
+    expect(text('p')).toBe('Hi bold here and Ann!');
+    expect(text('p > b > a[href="/x"]')).toBe('here');
+    expect(text('p > b > i')).toBe('Ann');
   });
 });

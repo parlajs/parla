@@ -317,7 +317,7 @@ describe('MF2', () => {
   });
 
   it('renders markup inside markup', () => {
-    const tags = {
+    const params = {
       name: 'Ann',
       b: (c: unknown): object => ({ b: c }),
       link,
@@ -325,14 +325,18 @@ describe('MF2', () => {
     };
     const tree = ['Hi ', { b: ['bold ', { link: 'here' }, ' and ', { i: 'Ann' }] }, '!'];
     expect(
-      run('mf2', 'Hi {#b}bold {#link}here{/link} and {#i}{$name}{/i}{/b}!', tags),
+      run('mf2', 'Hi {#b}bold {#link}here{/link} and {#i}{$name}{/i}{/b}!', params),
     ).toStrictEqual(tree);
-    expect(run('icu', 'Hi <b>bold <link>here</link> and <i>{name}</i></b>!', tags)).toStrictEqual(
+    expect(run('icu', 'Hi <b>bold <link>here</link> and <i>{name}</i></b>!', params)).toStrictEqual(
       tree,
     );
-    expect(run('icu', '<b><i><link>deep</link></i></b>', tags)).toStrictEqual([
+    expect(run('icu', '<b><i><link>deep</link></i></b>', params)).toStrictEqual([
       { b: [{ i: [{ link: 'deep' }] }] },
     ]);
+    const br = { b: params.b, br: (): object => ({ br: true }) };
+    const inside = [{ b: ['a', { br: true }, 'c'] }];
+    expect(run('mf2', '{#b}a{#br/}c{/b}', br)).toStrictEqual(inside);
+    expect(run('icu', '<b>a<br/>c</b>', br)).toStrictEqual(inside);
   });
 
   it('reads no callback every object inherits', () => {
