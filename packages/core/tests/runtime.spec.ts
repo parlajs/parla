@@ -251,6 +251,25 @@ describe(createRuntime, () => {
     expect(wrapped.rich(['a ', node, ' b'])).toStrictEqual({ wrapped: ['a ', node, ' b'] });
   });
 
+  it('formats a bigint with every digit, with its offset and scale', () => {
+    const big = 2n ** 64n;
+    expect(rt.f('number', big)).toBe('18,446,744,073,709,551,616');
+    expect(rt.n(big)).toBe('18,446,744,073,709,551,616');
+    expect(rt.f('integer', big, { offset: 1, scale: 10n })).toBe('184,467,440,737,095,516,159');
+    // A fractional scale has no bigint: the number is the closest there is.
+    expect(rt.f('number', 10n, { scale: 0.5 })).toBe('5');
+  });
+
+  it('formats and selects with a bigint option, as a param may set one', () => {
+    expect(rt.f('number', 5, { offset: 2n })).toBe('3');
+    expect(rt.c(3, { offset: 2n })).toBe('one');
+  });
+
+  it('renders a tag named as an inherited property without calling it', () => {
+    expect(rt.tag({}, 'toString', ['x'])).toBe('x');
+    expect(rt.tag({}, 'constructor', ['x'])).toBe('x');
+  });
+
   it('keeps markup children when no callback is passed', () => {
     expect(rt.tag({}, 'b', ['bold'])).toBe('bold');
   });
@@ -314,6 +333,11 @@ describe('an engine without full Intl', () => {
     expect(() => bare.f('date', when)).toThrow('@formatjs/intl-datetimeformat');
     vi.stubGlobal('Intl', undefined);
     expect(() => createRuntime('en').str(when)).toThrow('[parla] Intl.DateTimeFormat is missing');
+  });
+
+  it('formats a bigint as a number where NumberFormat takes numbers only', () => {
+    stubIntl({ NumberFormat: HermesNumberFormat });
+    expect(createRuntime('qaa').f('number', 12n, { offset: 2 })).toBe('#10');
   });
 
   it('prints a bigint as digits where NumberFormat takes numbers only', () => {
