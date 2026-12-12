@@ -38,8 +38,11 @@ export interface Parla<Node = string> {
   readonly pending: boolean;
   /** Why the last switch failed, until the next one starts. */
   readonly error: unknown;
-  /** Loads every namespace loaded so far for `locale`, then switches, so nothing suspends. */
-  readonly switchLocale: (locale: Locale) => Promise<void>;
+  /**
+   * Loads every namespace loaded so far for `locale`, then switches, so nothing suspends. `false` once
+   * a later switch took its place, as the locale may never have been this one.
+   */
+  readonly switchLocale: (locale: Locale) => Promise<boolean>;
   /**
    * Loads the namespaces, for the current locale by default. The same list returns the same promise,
    * carrying `status` and `value` once settled, which React's `use()` reads without suspending. A

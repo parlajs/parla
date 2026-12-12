@@ -8,7 +8,7 @@ import { useInstance } from './install.ts';
 export function useLocale(): {
   readonly locale: ComputedRef<Locale>;
   readonly locales: ComputedRef<ReadonlyArray<Locale>>;
-  readonly switchLocale: (locale: Locale) => Promise<void>;
+  readonly switchLocale: (locale: Locale) => Promise<boolean>;
   readonly pending: ComputedRef<boolean>;
   readonly error: ComputedRef<unknown>;
 } {

@@ -7,7 +7,7 @@ import { useSource } from './provider.ts';
 export function useLocale(): {
   readonly locale: Accessor<Locale>;
   readonly locales: Accessor<ReadonlyArray<Locale>>;
-  readonly switchLocale: (locale: Locale) => Promise<void>;
+  readonly switchLocale: (locale: Locale) => Promise<boolean>;
   readonly pending: Accessor<boolean>;
   readonly error: Accessor<unknown>;
 } {

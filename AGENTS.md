@@ -42,7 +42,7 @@ Comparisons with other libraries live in `parla-benchmark`, keeping their depend
 - **Import each namespace from its own module**: a barrel cost +28 MB of types and made esbuild
   ship unused chunks.
 - **`switchLocale`, not `setLocale`**: it loads first and may fail, where a `set…` from `useState` or
-  `createSignal` is synchronous.
+  `createSignal` is synchronous. It resolves `false` once a later switch took its place.
 - **A failed load is forgotten at once**, so the next `load` tries again; React's adapter keeps the
   error for the renders of one task, as React renders twice after an error and a reset must load.
 - **`t` is the proof of loading**: it has only the namespaces sure to be loaded, so `Loaded<L>` reads

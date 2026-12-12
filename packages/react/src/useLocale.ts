@@ -7,7 +7,7 @@ import { useParlaInstance } from './provider.ts';
 export function useLocale(): {
   readonly locale: Locale;
   readonly locales: ReadonlyArray<Locale>;
-  readonly switchLocale: (locale: Locale) => Promise<void>;
+  readonly switchLocale: (locale: Locale) => Promise<boolean>;
   readonly pending: boolean;
   readonly error: unknown;
 } {

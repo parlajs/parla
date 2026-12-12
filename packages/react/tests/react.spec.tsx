@@ -585,7 +585,7 @@ describe('@parlajs/react', () => {
       render(<Status />, { wrapper: wrapperFor(parla) });
     });
     expect(screen.getByText('undefined')).toBeDefined();
-    let switching: Promise<void> = Promise.resolve();
+    let switching: Promise<boolean> = Promise.resolve(true);
     await act(async () => {
       switching = parla.switchLocale('it');
       await Promise.resolve();

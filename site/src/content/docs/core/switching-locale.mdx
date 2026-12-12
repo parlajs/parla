@@ -22,7 +22,8 @@ reason in `parla.error`. Each adapter wraps it: [React](/adapters/react/overview
 | ------------------------------------------------------------------- |
 | Rejects for a locale not in the catalog                             |
 | A failed download rejects and keeps the current locale              |
-| Two calls in a row: the last one wins                               |
+| Resolves `true` once switched                                       |
+| Two calls in a row: the last one wins; the first resolves `false`   |
 | Namespaces first loaded during the switch are loaded for `next` too |
 
 ## `<html lang dir>`
