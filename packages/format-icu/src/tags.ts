@@ -1,29 +1,36 @@
 import type { Model } from 'messageformat';
 
-const TAG = /<(?<close>\/?)(?<name>[A-Za-z][\w-]*)\s*(?<self>\/?)>/g;
+import type { Marks } from './marks.ts';
 
-/** Stands for a quoted `<` until tags are split; a private-use character no catalog contains. */
-const LT = '\uE000';
+const TAG = /<(?<close>\/?)(?<name>[A-Za-z][\w-]*)\s*(?<self>\/?)>/g;
 
 /**
  * `'<` quotes up to the next `'` (FormatJS): `'<b>'` is the text `<b>`, not markup.
- * Inside, `{`, `}` and `#` are re-quoted for the ICU parser, which quotes only those.
+ * Inside, what the parser or `splitTags` would read becomes a mark, the apostrophes too.
  */
-export function quoteTags(source: string): string {
+export function quoteTags(source: string, marks: Marks): string {
+  const { lt, open, close, hash, quote } = marks;
   // `''` first: an escaped apostrophe never opens a quote
   return source.replaceAll(/''|'(?<quoted><(?:[^']|'')*)'/g, (match, ...args) => {
     const { quoted } = args.at(-1) as { quoted?: string };
-    return quoted === undefined
-      ? match
-      : quoted.replaceAll(/[{}#]/g, (c) => `'${c}'`).replaceAll('<', LT);
+    if (quoted === undefined) {
+      return match;
+    }
+    const text = quoted
+      .replaceAll("''", `${quote}'`)
+      .replaceAll('<', lt)
+      .replaceAll('{', open)
+      .replaceAll('}', close)
+      .replaceAll('#', hash);
+    return `${quote}${text}${quote}`;
   });
 }
 
 /** ICU tags (`<link>…</link>`, a FormatJS convention) become MF2 markup. */
-export function splitTags(text: string): Model.Pattern {
+export function splitTags(text: string, { lt }: Marks): Model.Pattern {
   const out: Model.Pattern = [];
   const push = (slice: string): void => {
-    out.push(slice.replaceAll(LT, '<'));
+    out.push(slice.replaceAll(lt, '<'));
   };
   let last = 0;
   for (const m of text.matchAll(TAG)) {

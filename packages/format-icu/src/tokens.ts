@@ -69,3 +69,43 @@ export function keepNumbers(tokens: ReadonlyArray<Token>, offset?: string): Arra
     return token;
   });
 }
+
+/** A content's text as read outside a plural, where `'#'` keeps its apostrophes. */
+function outsidePlural(raw: string): string {
+  return raw.replaceAll(QUOTED, (quoted) => {
+    if (quoted === "''") {
+      return "'";
+    }
+    return quoted[1] === '#' ? quoted : quoted.slice(1, -1).replaceAll("''", "'");
+  });
+}
+
+/**
+ * In a select inside a plural, `#` is text, as in ICU and FormatJS: the parser, not strict, reads it
+ * as the plural's. Strict, it takes no custom function.
+ */
+export function selectHashes(
+  tokens: ReadonlyArray<Token>,
+  { plural = false, text = false } = {},
+): Array<Token> {
+  return tokens.map((token): Token => {
+    if ('cases' in token) {
+      const inner =
+        token.type === 'select' ? { plural, text: plural } : { plural: true, text: false };
+      return {
+        ...token,
+        cases: token.cases.map((c) => ({ ...c, tokens: selectHashes(c.tokens, inner) })),
+      };
+    }
+    if (token.type === 'function' && token.param) {
+      return { ...token, param: selectHashes(token.param, { plural, text }) };
+    }
+    if (!text) {
+      return token;
+    }
+    if (token.type === 'octothorpe') {
+      return { type: 'content', value: '#', ctx: token.ctx };
+    }
+    return token.type === 'content' ? { ...token, value: outsidePlural(token.ctx.text) } : token;
+  });
+}

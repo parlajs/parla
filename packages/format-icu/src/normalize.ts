@@ -1,5 +1,6 @@
 import type { Model } from 'messageformat';
 
+import type { Marks } from './marks.ts';
 import { dateFunction, numberFunction } from './styles.ts';
 import { splitTags } from './tags.ts';
 
@@ -47,11 +48,11 @@ function normalizeExpression<E extends Model.Expression>(expr: E): E {
   ) as E;
 }
 
-function normalizePattern(pattern: Model.Pattern): Model.Pattern {
+function normalizePattern(pattern: Model.Pattern, marks: Marks): Model.Pattern {
   const out: Model.Pattern = [];
   for (const part of pattern) {
     if (typeof part === 'string') {
-      out.push(...splitTags(part));
+      out.push(...splitTags(part, marks));
     } else if (part.type === 'expression') {
       out.push(normalizeExpression(part));
     } else {
@@ -61,18 +62,18 @@ function normalizePattern(pattern: Model.Pattern): Model.Pattern {
   return out;
 }
 
-export function normalize(msg: Model.Message): Model.Message {
+export function normalize(msg: Model.Message, marks: Marks): Model.Message {
   const declarations = msg.declarations.map((d) => ({
     ...d,
     value: normalizeExpression(d.value),
   })) as Array<Model.Declaration>;
   if (msg.type === 'message') {
-    return { type: 'message', declarations, pattern: normalizePattern(msg.pattern) };
+    return { type: 'message', declarations, pattern: normalizePattern(msg.pattern, marks) };
   }
   return {
     type: 'select',
     declarations,
     selectors: msg.selectors,
-    variants: msg.variants.map((v) => ({ keys: v.keys, value: normalizePattern(v.value) })),
+    variants: msg.variants.map((v) => ({ keys: v.keys, value: normalizePattern(v.value, marks) })),
   };
 }
