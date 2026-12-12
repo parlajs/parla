@@ -1,4 +1,4 @@
-import { speaks } from './speaks.ts';
+import { SAY, speaks } from './speaks.ts';
 
 interface Word {
   readonly lang: string;
@@ -29,6 +29,12 @@ const yell = { upper: turns(20, 24, 20), lower: turns(-26, -32, -26) };
 /** A scream jumps with each syllable. */
 const jump: Array<Keyframe> = [0, -4, 0].map((px) => ({ translate: `0 ${px}px` }));
 
+/** The word in the hero's bubble: its first word's animation keeps the time for all of them. */
+function shown(): number {
+  const time = document.querySelector('.home-speaks .say')?.getAnimations()[0]?.currentTime;
+  return typeof time === 'number' ? Math.floor(time / (SAY * 1000)) % speaks.length : 0;
+}
+
 /** Speaks the word, then calls `done`. */
 function say({ lang, text, pitch = 1 }: Word, done: () => void): void {
   if (!('speechSynthesis' in globalThis)) {
@@ -55,23 +61,17 @@ function write(word: SVGTextElement, { lang, text }: Word): void {
   word.setAttribute('lengthAdjust', 'spacingAndGlyphs');
 }
 
-/** The logo's easter egg: "parla" is Italian for "speaks", so a click says it in another language. */
+/** The logo's easter egg: "parla" is Italian for "speaks", so a click says it in the bubble's language. */
 export function babbleOnClick({ logo, word }: { logo: HTMLElement; word: SVGTextElement }): void {
   const lips = {
     upper: logo.querySelector('.home-upper-lip'),
     lower: logo.querySelector('.home-lower-lip'),
   };
-  let last = -1;
   let recent: Array<number> = [];
   let back: ReturnType<typeof setTimeout> | undefined;
   logo.addEventListener('click', (event) => {
     recent = [...recent.filter((at) => event.timeStamp - at < RAGE), event.timeStamp];
-    // Italian first, then never the same language twice in a row
-    last =
-      last === -1
-        ? 0
-        : (last + 1 + Math.floor(Math.random() * (speaks.length - 1))) % speaks.length;
-    const [lang, text] = speaks[last];
+    const [lang, text] = speaks[shown()];
     const screaming = recent.length >= SCREAM_AT;
     const spoken = screaming ? scream : { lang, text };
     write(word, spoken);

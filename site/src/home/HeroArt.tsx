@@ -1,12 +1,10 @@
 'use client';
 import type { CSSProperties, ReactNode } from 'react';
 
-import { speaks } from './speaks.ts';
+import { SAY, speaks } from './speaks.ts';
 
 import './home.css';
 
-/** Seconds each word shows. */
-const SAY = 2;
 const cycle = speaks.length * SAY;
 const at = (seconds: number): string => `${((seconds / cycle) * 100).toFixed(3)}%`;
 // Percentages of the whole cycle, so they follow the number of words
