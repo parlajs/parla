@@ -52,40 +52,37 @@ function unusedKeys(
     }));
 }
 
-/** Where a source reads the namespace where the scan cannot follow, so no key counts as unused. */
-function unfollowed({
-  ns,
-  used,
-  pruned,
-}: {
-  ns: string;
-  used: Used | undefined;
-  pruned: boolean;
-}): Array<Diagnostic> {
-  const [first, ...more] = used?.escapes ?? [];
-  if (!first) {
+/** With `usage.prune`, the files that read the namespace where the scan cannot follow. */
+function unfollowed(ns: string, used: Used | undefined): Array<Diagnostic> {
+  const [file, ...more] = used?.escapes ?? [];
+  if (file === undefined) {
     return [];
   }
   const also =
-    more.length > 0 ? `, and in ${more.length} more file${more.length === 1 ? '' : 's'}` : '';
+    more.length > 0 ? `, and ${more.length} more file${more.length === 1 ? '' : 's'}` : '';
   return [
     {
       level: 'info',
       code: 'unfollowed-read',
       namespace: ns,
-      ...first,
-      message: `read where the scan cannot follow${also}, so no key counts as unused${pruned ? ' and the build keeps every one' : ''}`,
+      file,
+      message: `read where the scan cannot follow${also}, so pruning keeps every key`,
     },
   ];
 }
 
 /**
  * Every namespace's output, the last build's where nothing the namespace reads has changed. With
- * `used`, unused keys warn, and with `usage.prune`, `out.pruned` holds the chunks without them.
+ * `used`, unused keys warn, and with `cuts`, `out.pruned` holds the chunks without them.
  */
 export function buildNamespaces(
   config: ResolvedConfig,
-  { out, used, gaps }: { out: Output; used: ReadonlyMap<string, Used> | undefined; gaps: boolean },
+  {
+    out,
+    used,
+    gaps,
+    cuts,
+  }: { out: Output; used: ReadonlyMap<string, Used> | undefined; gaps: boolean; cuts: boolean },
 ): void {
   const ifaces = interfaceNames(config.namespaces.map((ns) => ns.name));
   const exports = exportNames(ifaces);
@@ -97,7 +94,7 @@ export function buildNamespaces(
     watchFiles: 0,
     watchFolders: 0,
   });
-  const prune = used !== undefined && config.usage?.prune === true;
+  const prune = config.usage?.prune === true;
   const last = builds.get(config.configFile);
   const kept = new Map<string, Kept>();
   for (const ns of config.namespaces) {
@@ -106,14 +103,14 @@ export function buildNamespaces(
     const settings = JSON.stringify([shared, ns.format, names, files, gaps]);
     const adapter = config.formats[ns.format];
     const texts = files.map((file) => readText(file));
-    const keep = (key: string): boolean => !prune || !prunable(used.get(ns.name), key);
+    const keep = (key: string): boolean => !cuts || !prunable(used?.get(ns.name), key);
     let built = last?.get(ns.name);
     if (
       built?.settings !== settings ||
       built.adapter !== adapter ||
       texts.some((text, i) => text !== built?.texts[i]) ||
       // A source edit recompiles only the namespaces whose kept keys it changes.
-      built.kept !== (prune ? built.keys.filter((key) => keep(key)).join('\n') : undefined)
+      built.kept !== (cuts ? built.keys.filter((key) => keep(key)).join('\n') : undefined)
     ) {
       const fresh: Output = { diagnostics: [], files: new Map(), pruned: new Map() };
       const keys = buildNamespace(ns, { config, names, texts, out: fresh, keep, gaps });
@@ -123,7 +120,7 @@ export function buildNamespaces(
         adapter,
         texts,
         keys,
-        kept: prune ? keys.filter((key) => keep(key)).join('\n') : undefined,
+        kept: cuts ? keys.filter((key) => keep(key)).join('\n') : undefined,
         ...fresh,
       };
     }
@@ -138,10 +135,7 @@ export function buildNamespaces(
         file: ns.file(config.sourceLocale),
       });
       placeDiagnostics(unused, { files, texts, adapter });
-      out.diagnostics.push(
-        ...unfollowed({ ns: ns.name, used: used.get(ns.name), pruned: prune }),
-        ...unused,
-      );
+      out.diagnostics.push(...(prune ? unfollowed(ns.name, used.get(ns.name)) : []), ...unused);
     }
     for (const [file, content] of built.files) {
       out.files.set(file, content);

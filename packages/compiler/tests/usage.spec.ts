@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { build } from '../src/build.ts';
 import type { BuildResult } from '../src/build.ts';
 import { runCommand } from '../src/command.ts';
+import type { Diagnostic } from '../src/diagnostics.ts';
 import { scanUsages } from '../src/usage/scan.ts';
 import { isUsed } from '../src/usage/used.ts';
 
@@ -52,7 +53,7 @@ import { b } from './parla/namespaces/b.js';
 `;
 
 const escaped = (text: string, callees?: ReadonlySet<string>): Array<string> => [
-  ...scanUsages({ path: 'a.tsx', text: `${IMPORTS}${text}` }, callees).escaped.keys(),
+  ...scanUsages({ path: 'a.tsx', text: `${IMPORTS}${text}` }, callees).escaped,
 ];
 
 /** The keys a file reads, called or not, and what it escapes. */
@@ -60,7 +61,7 @@ function scanned(file: string, text: string): { keys: Array<string>; escaped: Ar
   const scan = scanUsages({ path: file, text });
   return {
     keys: [...new Set(scan.usages.filter(({ key }) => key).map(({ key }) => key))],
-    escaped: [...scan.escaped.keys()],
+    escaped: [...scan.escaped],
   };
 }
 
@@ -72,7 +73,7 @@ const { t } = useParla([a]);
 
 /** The folders a file's loaders may reach, as written. */
 const reaches = (text: string): ReadonlyArray<string> =>
-  scanUsages({ path: 'a.ts', text: `${IMPORTS}${text}` }).reaches.map(({ folder }) => folder);
+  scanUsages({ path: 'a.ts', text: `${IMPORTS}${text}` }).reaches;
 
 /** Each text's reached folders, by text, so a failure names it. */
 const reachesEach = (
@@ -87,10 +88,22 @@ const escapedEach = (texts: Array<string>): Record<string, Array<string>> =>
 const unused = ({ diagnostics }: BuildResult): Array<string> =>
   diagnostics.filter((d) => d.code === 'unused-key').map((d) => `${d.namespace}:${d.key}`);
 
-/** A build, and the messages it compiled. */
+const unfollowed = ({ diagnostics }: BuildResult): Array<Diagnostic> =>
+  diagnostics.filter((d) => d.code === 'unfollowed-read');
+
+/** `unfollowed-read` for a namespace `src/Hoisted.tsx` reads, and `more` files. */
+const readByHoisted = (namespace: string, more: string): Diagnostic => ({
+  level: 'info',
+  code: 'unfollowed-read',
+  namespace,
+  file: path.join(dir, 'src/Hoisted.tsx'),
+  message: `read where the scan cannot follow, and ${more}, so pruning keeps every key`,
+});
+
+/** A build, as `vite build` runs it or a watcher, and the messages it compiled. */
 async function rebuild(usage = true): Promise<{ result: BuildResult; sources: Array<string> }> {
   parsed.parlaUsageTest = [];
-  const result = await build({ cwd: dir, usage });
+  const result = await build({ cwd: dir, bundle: usage });
   lastBuild = result;
   return { result, sources: parsed.parlaUsageTest };
 }
@@ -286,12 +299,21 @@ const ready = parla.load([a]);`;
   it('reads Vue’s handler statements, unquoted values, dynamic arguments and `.prop`', () => {
     const template = `<template>
   <p @click="n = 1; t.a.go()" v-on:keyup="log(); t.a.up()" :title=t.a.bare() :[t.a.attr()]="1" .tip="t.a.prop()" />
-  <Comp #[t.a.slot()]="{ x }" />
+  <Comp #[t.a.slot()]="{ x }" v-for="[k, v = t.a.pair()] in list" />
 </template>`;
     expect(scanned('A.vue', `${VUE_SCRIPT}${template}`)).toStrictEqual({
-      keys: ['go', 'up', 'bare', 'attr', 'prop', 'slot'],
+      keys: ['go', 'up', 'bare', 'attr', 'prop', 'slot', 'pair'],
       escaped: [],
     });
+    // A default in a slot's or a loop's pattern runs code.
+    for (const attribute of [
+      '#default="{ x = t.a.d() }"',
+      'v-slot="{ z = t.a.f() }"',
+      'v-for="({ y = t.a.e() }) in list"',
+    ]) {
+      const comp = `<template><Comp ${attribute} /></template>`;
+      expect(scanned('A.vue', `${VUE_SCRIPT}${comp}`).escaped).toStrictEqual(['a']);
+    }
   });
 
   it('reads Svelte’s keyed `each`, `await`, and spread props', () => {
@@ -306,7 +328,14 @@ const ready = parla.load([a]);`;
       keys: ['key', 'row', 'done', 'failed', 'title'],
       escaped: [],
     });
-    // A default in a pattern runs code, which `{ label = … }` alone cannot hold.
+    // A pattern runs code through a default or a computed key: read as an expression, most give
+    // their keys, and `{ label = … }`, which is not one, keeps the namespace whole.
+    expect(
+      scanned(
+        'A.svelte',
+        `${svelte}{#each xs as [k, v = t.a.d()]}{/each}{#each xs as { [t.a.k()]: v }}{/each}`,
+      ),
+    ).toStrictEqual({ keys: ['d', 'k'], escaped: [] });
     expect(
       scanned('A.svelte', `${svelte}{#each xs as { label = t.a.x() }}{label}{/each}`).escaped,
     ).toStrictEqual(['a']);
@@ -317,18 +346,9 @@ const ready = parla.load([a]);`;
     expect(
       scanned('A.vue', `${VUE_SCRIPT}<template><p @click="n = = 1; t.a.go()" /></template>`),
     ).toStrictEqual({ keys: [], escaped: ['a'] });
-    // Each at the parser's first error, once however often the file names it.
-    const ts = `${IMPORTS}const { t } = useParla([a]);\nt.a.title(;\nconst again = '../parla/namespaces/a.js';`;
-    const at = ts.indexOf('(;') + 1;
-    expect([...scanUsages({ path: 'A.ts', text: ts }).escaped]).toStrictEqual([
-      ['a', at],
-      ['b', at],
-    ]);
-    const vue = `${VUE_SCRIPT.replace('</script>', 'import(name);\n</script>')}<template><p :title="t.a.x(" /></template>`;
-    expect(scanUsages({ path: 'A.vue', text: vue }).reaches).toContainEqual({
-      folder: '',
-      at: vue.indexOf('t.a.x('),
-    });
+    expect(
+      scanned('A.ts', `${IMPORTS}const { t } = useParla([a]);\nt.a.title(;`).escaped,
+    ).toStrictEqual(['a', 'b']);
     // Pug, and a kebab-case shorthand, which names a camelCase variable.
     for (const template of ['<template lang="pug">p= t.a.title()</template>', '<Child :my-t />']) {
       expect(scanned('A.vue', `${VUE_SCRIPT}${template}`).escaped).toStrictEqual(['a']);
@@ -392,24 +412,22 @@ describe('usage', () => {
     }
     expect(cut('messages/en/b.js')).not.toContain('Bye');
     expect(read('namespaces/a.d.ts')).toContain('gone');
-    expect(readdirSync(path.join(dir, 'src/parla'))).toStrictEqual([
-      'catalog.d.ts',
-      'catalog.js',
-      'messages',
-      'namespaces',
-    ]);
   });
 
-  it('prunes only from a build that scans', async () => {
+  it('cuts chunks only for a build that ships them', async () => {
     config({ include: ['src/**'], prune: true });
     const { result } = await rebuild(false);
     expect(unused(result)).toStrictEqual([]);
     expect(result.pruned.size).toBe(0);
+    // A check scans, and compiles each message once.
+    const checked = await build({ cwd: dir, usage: true });
+    expect(unused(checked)).toStrictEqual(['a:gone', 'a:extra.p']);
+    expect(checked.pruned.size).toBe(0);
   });
 
   it('refuses to prune in a package with an entry point, unless every reader is listed', async () => {
     const refused =
-      'usage.prune: this package has an entry point, so a package importing it may call keys include does not list: set usage.allReaders to true if none does';
+      'usage.prune: a package importing this one may read keys include misses: set usage.allReaders if none does';
     config({ include: ['src/**'], prune: true });
     put('package.json', '{ "type": "module", "exports": "./src/parla/catalog.js" }');
     await expect(rebuild()).rejects.toThrow(refused);
@@ -426,61 +444,25 @@ describe('usage', () => {
     await expect(build({ cwd: path.join(dir, 'app'), usage: true })).rejects.toThrow(refused);
   });
 
-  it('keeps whole a namespace read where the scan cannot follow, and says where', async () => {
+  it('keeps whole a namespace read where the scan cannot follow, and with prune names a file', async () => {
     config({ include: ['src/**'], exclude: ['src/skipped/**'], prune: true });
-    put('src/Hoisted.tsx', `${IMPORTS}const list = [b];\nuseParla(list);\n`);
-    put('src/Passed.tsx', `${IMPORTS}const { t } = useParla([b]);\nshow(t);\n`);
+    put('src/Hoisted.tsx', `${IMPORTS}const list = [a, b];\nuseParla(list);\n`);
+    for (const file of ['src/Passed.tsx', 'src/Passed2.tsx']) {
+      put(file, `${IMPORTS}const { t } = useParla([b]);\nshow(t);\n`);
+    }
     put('src/page.mdx', "import { a } from '../parla/namespaces/a.js';\n\n<Title t={a} />\n");
     const { result } = await rebuild();
     // Neither warns: a source the scan cannot follow may read any key.
     expect(unused(result)).toStrictEqual([]);
     expect(cut('messages/en/a.js')).toContain('Gone');
     expect(cut('messages/en/b.js')).toContain('Bye');
-    expect(result.diagnostics.filter((d) => d.code === 'unfollowed-read')).toStrictEqual([
-      {
-        level: 'info',
-        code: 'unfollowed-read',
-        namespace: 'a',
-        file: path.join(dir, 'src/page.mdx'),
-        line: 1,
-        column: 40,
-        message:
-          'read where the scan cannot follow, so no key counts as unused and the build keeps every one',
-      },
-      {
-        level: 'info',
-        code: 'unfollowed-read',
-        namespace: 'b',
-        file: path.join(dir, 'src/Hoisted.tsx'),
-        line: 3,
-        column: 15,
-        message:
-          'read where the scan cannot follow, and in 1 more file, so no key counts as unused and the build keeps every one',
-      },
+    expect(unfollowed(result)).toStrictEqual([
+      readByHoisted('a', '1 more file'),
+      readByHoisted('b', '2 more files'),
     ]);
-  });
-
-  it('says where without prune, counting the other files, and nothing for a namespace none names', async () => {
-    config({ include: ['src/Passed*.tsx'] });
-    for (const n of [1, 2, 3]) {
-      put(`src/Passed${n}.tsx`, `${IMPORTS}const { t } = useParla([b]);\nshow(t);\n`);
-    }
-    const { result } = await rebuild();
-    expect(result.diagnostics.filter((d) => d.code === 'unfollowed-read')).toMatchObject([
-      {
-        namespace: 'b',
-        file: path.join(dir, 'src/Passed1.tsx'),
-        message:
-          'read where the scan cannot follow, and in 2 more files, so no key counts as unused',
-      },
-    ]);
-    expect(unused(result)).toStrictEqual([
-      'a:title',
-      'a:gone',
-      'a:errors.x',
-      'a:errors.y',
-      'a:extra.p',
-    ]);
+    config({ include: ['src/**'], exclude: ['src/skipped/**'] });
+    const plain = await rebuild();
+    expect(unfollowed(plain.result)).toStrictEqual([]);
   });
 
   it('keeps every namespace whole when a module path is built at run time', async () => {
@@ -576,73 +558,5 @@ describe('usage', () => {
     expect(lines).toContain(
       'warning [unused-key] a › en › gone, extra.p: no source in usage reads it (en/a.json:1:21)',
     );
-  });
-});
-
-describe('parla build --prune', () => {
-  beforeEach(fixture);
-
-  const errors: Array<string> = [];
-  /** Runs `parla <args>` and its first build: the exit code. */
-  const parla = async (...args: Array<string>): Promise<number> => {
-    errors.length = 0;
-    const run = await runCommand(args, {
-      cwd: dir,
-      log: () => {
-        // the summary
-      },
-      error: (line) => {
-        errors.push(line);
-      },
-    });
-    run.close();
-    return run.code;
-  };
-
-  it('leaves `outDir` whole without it', async () => {
-    config({ include: ['src/**'], exclude: ['src/skipped/**'], prune: true });
-    await expect(parla('build')).resolves.toBe(0);
-    expect(read('messages/en/a.js')).toContain('Gone');
-    expect(read('messages/en/b.js')).toContain('Bye');
-  });
-
-  it('prunes the chunks in `outDir` in place, and not the types', async () => {
-    config({ include: ['src/**'], exclude: ['src/skipped/**'], prune: true });
-    await expect(parla('build', '--prune')).resolves.toBe(0);
-    for (const locale of ['en', 'it']) {
-      expect(read(`messages/${locale}/a.js`)).toContain(`Title ${locale}`);
-      expect(read(`messages/${locale}/a.js`)).not.toContain('Gone');
-    }
-    expect(read('messages/en/b.js')).not.toContain('Bye');
-    expect(read('namespaces/a.d.ts')).toContain('gone');
-  });
-
-  it('is undone by the next build without it, in the same process or a watcher', async () => {
-    config({ include: ['src/**'], exclude: ['src/skipped/**'], prune: true });
-    await parla('build', '--prune');
-    // Nothing recompiles: the build reuses the whole chunks it kept.
-    const { result, sources } = await rebuild();
-    expect(sources).toStrictEqual([]);
-    expect(result.written).toContain(path.join(dir, 'src/parla/messages/en/a.js'));
-    expect(read('messages/en/a.js')).toContain('Gone');
-
-    await parla('build', '--prune');
-    await parla('build', '--watch');
-    expect(read('messages/en/a.js')).toContain('Gone');
-  });
-
-  it('needs `usage.prune`, and works only with build, without --watch', async () => {
-    config({ include: ['src/**'] });
-    await expect(parla('build', '--prune')).resolves.toBe(1);
-    expect(errors).toStrictEqual(['parla: --prune needs usage.prune in the config']);
-    expect(existsSync(path.join(dir, 'src/parla'))).toBe(false);
-    for (const args of [
-      ['check', '--prune'],
-      ['build', '--watch', '--prune'],
-    ]) {
-      // oxlint-disable-next-line no-await-in-loop -- one run at a time, each reading `errors`
-      await expect(parla(...args)).resolves.toBe(1);
-      expect(errors).toStrictEqual(['parla: --prune works only with build, without --watch']);
-    }
   });
 });

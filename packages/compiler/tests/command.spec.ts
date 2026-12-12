@@ -70,6 +70,28 @@ const MISSING =
 const UNKNOWN =
   'warning [unknown-key] app › it › old: not in "en", so dropped: add it there or remove it (locales/it/app.json:3:3)';
 
+/** `app` in en, whose `b` no source reads. */
+function pruneFixture(usage: object): void {
+  fixture();
+  put(
+    'parla.config.ts',
+    configModule({
+      locales: ['en'],
+      namespaces: { app: { format: 'icu', path: 'locales/{locale}/app.json' } },
+      usage,
+    }),
+  );
+  put('locales/en/app.json', { a: 'Read', b: 'Unread' });
+  put(
+    'src/App.ts',
+    "import { app } from './parla/namespaces/app.js';\nconst { t } = useParla([app]);\nt.app.a();\n",
+  );
+}
+
+const PRUNE = { include: ['src/*.ts'], prune: true };
+
+const chunk = (): string => readFileSync(path.join(tmp, 'src/parla/messages/en/app.js'), 'utf8');
+
 /** Runs `parla <args>` in the fixture, keeping what it prints. */
 async function parla(
   ...args: Array<string>
@@ -189,6 +211,42 @@ describe('parla', () => {
       const { run, err } = await parla('build', '--gaps');
       expect(run.code).toBe(1);
       expect(err).toStrictEqual(['parla: --gaps works only with check']);
+    });
+  });
+
+  describe('--prune', () => {
+    it('cuts the messages no source reads from outDir', async () => {
+      pruneFixture(PRUNE);
+      await parla('build', '--prune');
+      expect(chunk()).not.toContain('Unread');
+    });
+
+    it('is undone by the next build without it, or a watcher', async () => {
+      pruneFixture(PRUNE);
+      await parla('build', '--prune');
+      await parla('build');
+      expect(chunk()).toContain('Unread');
+      await parla('build', '--prune');
+      const { run } = await parla('build', '--watch');
+      run.close();
+      expect(chunk()).toContain('Unread');
+    });
+
+    it('needs usage.prune, and works only with build, without --watch', async () => {
+      pruneFixture({ include: ['src/*.ts'] });
+      const missing = await parla('build', '--prune');
+      expect(missing.run.code).toBe(1);
+      expect(missing.err).toStrictEqual(['parla: pruning outDir needs usage.prune in the config']);
+      expect(existsSync(path.join(tmp, 'src/parla'))).toBe(false);
+      for (const args of [
+        ['check', '--prune'],
+        ['build', '--watch', '--prune'],
+      ]) {
+        // oxlint-disable-next-line no-await-in-loop -- one run at a time
+        const { run, err } = await parla(...args);
+        expect(run.code).toBe(1);
+        expect(err).toStrictEqual(['parla: --prune works only with build, without --watch']);
+      }
     });
   });
 

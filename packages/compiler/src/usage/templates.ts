@@ -1,18 +1,17 @@
 import { parseSync } from 'oxc-parser';
 
-import { braceExpressions } from './braces.ts';
+import { braceExpressions, RUNS } from './braces.ts';
 import type { Expression } from './braces.ts';
 
 type Range = readonly [start: number, end: number];
 
 const MUSTACHE = /\{\{(?<expr>[\s\S]*?)\}\}/g;
-// A slot's value is a parameter list, and `v-for`'s reads only what follows `in` or `of`. A value may
-// go unquoted, `:title=t.a.title()`, and `.title` binds a DOM property.
+// A value may go unquoted, `:title=t.a.title()`, and `.title` binds a DOM property.
 const DIRECTIVE =
   /\s(?<name>v-[\w-]+|[:@#.])[^\s=>]*=(?:(?<quote>["'])(?<expr>[\s\S]*?)\k<quote>|(?<bare>[^\s"'=<>`]+))/g;
 // A dynamic argument, `:[name]="…"`, is an expression of its own.
 const DYNAMIC = /\s(?:v-[\w-]+:|[:@#.])\[(?<expr>[^\]\s]*)\]/g;
-const LOOP = /^[\s\S]*?\s(?:in|of)\s/;
+const LOOP = /^(?<alias>[\s\S]*?)\s+(?:in|of)\s/;
 // Vue 3.4's same-name shorthand, `:t` or `v-bind:t`, reads the variable its argument names.
 const SHORTHAND = /\s(?::|v-bind:)(?<arg>[\w$-]+)(?=[\s/>])/g;
 // A template in Pug or another language, whose expressions the scan cannot find.
@@ -26,13 +25,22 @@ function* vueExpressions(text: string): Generator<Expression> {
   }
   for (const match of text.matchAll(DIRECTIVE)) {
     const { name, quote, expr = '', bare = '' } = match.groups ?? {};
-    if (name === '#' || name === 'v-slot') {
-      continue;
-    }
     const value = quote ? expr : bare;
     const end = match.index + match[0].length - (quote ? 1 : 0);
-    const skip = name === 'v-for' ? (LOOP.exec(value)?.[0].length ?? 0) : 0;
-    yield [end - value.length + skip, end, name === '@' || name === 'v-on'];
+    const start = end - value.length;
+    // A slot's parameters and `v-for`'s alias are patterns: read only where they may run code.
+    if (name === '#' || name === 'v-slot') {
+      if (RUNS.test(value)) {
+        yield [start, end];
+      }
+      continue;
+    }
+    const loop = name === 'v-for' ? LOOP.exec(value) : null;
+    const alias = loop?.groups?.['alias'] ?? '';
+    if (RUNS.test(alias)) {
+      yield [start, start + alias.length];
+    }
+    yield [start + (loop?.[0].length ?? 0), end, name === '@' || name === 'v-on'];
   }
   for (const match of text.matchAll(DYNAMIC)) {
     const expr = match.groups?.['expr'] ?? '';
@@ -75,13 +83,11 @@ export function blocksOf(
   return { blocks, scripts };
 }
 
-/** Where a Vue file holds what the scan cannot read: a template in Pug, or a kebab-case shorthand. */
-function foreignAt(text: string): number | undefined {
-  const foreign = FOREIGN.exec(text)?.index;
+/** Whether a Vue file holds what the scan cannot read: a template in Pug, or a kebab-case shorthand. */
+const isForeign = (text: string): boolean =>
+  FOREIGN.test(text) ||
   // A kebab-case shorthand names a camelCase variable, which no offset holds.
-  const kebab = [...text.matchAll(SHORTHAND)].find(({ groups }) => groups?.['arg']?.includes('-'));
-  return foreign ?? kebab?.index;
-}
+  [...text.matchAll(SHORTHAND)].some(({ groups }) => groups?.['arg']?.includes('-'));
 
 /** How an expression is wrapped to parse alone: `(expr)`, or a handler's statements as `{…}`. */
 function wrapping(
@@ -96,13 +102,9 @@ function wrapping(
 
 /**
  * A Vue, Svelte or Astro file as one script, every character at its own offset: the scripts, and
- * the template expressions that parse as `;(expr);`, blanks for the rest. `partial` is the offset
- * of the first that did not.
+ * the template expressions that parse as `;(expr);`, blanks for the rest. `partial` when one did not.
  */
-export function scriptView(
-  path: string,
-  text: string,
-): { text: string; partial: number | undefined } {
+export function scriptView(path: string, text: string): { text: string; partial: boolean } {
   // By UTF-16 unit, as offsets count: a spread would split by code point.
   const view = Array.from({ length: text.length }, (_, i): string =>
     text[i] === '\n' ? '\n' : ' ',
@@ -121,7 +123,7 @@ export function scriptView(
   const expressions = isVue ? vueExpressions(text) : braceExpressions(text, blocks);
   // Written in order, so a `)` the next expression's `;` would overwrite makes `(a)(b)`, which parses.
   const written = new Set<number>();
-  let partial = isVue ? foreignAt(text) : undefined;
+  let partial = isVue && isForeign(text);
   for (const [start, end, handler] of [...expressions].toSorted(([a], [b]) => a - b)) {
     const inBlock = blocks.some(([from, to]) => from <= start && start < to);
     if (inBlock || /^\s*$/.test(text.slice(start, end))) {
@@ -130,7 +132,7 @@ export function scriptView(
     // Parenthesised: `{ on: x }` alone would be a block.
     const wrap = wrapping(name, { code: text.slice(start, end), handler });
     if (wrap === undefined) {
-      partial = Math.min(partial ?? start, start);
+      partial = true;
       continue;
     }
     copy(start, end);

@@ -92,16 +92,13 @@ usage: { include: ['src/**/*.{ts,tsx,svelte,vue}'], exclude: ['src/parla/**'], p
 ```
 
 `check` and `build` read these sources as the [x18n plugin](/tooling/x18n#what-it-reads) does, and
-warn for each message none reads. With `prune`, `vite build` bundles chunks without those messages,
-and leaves `outDir` whole, for a dev server beside it. Without Vite, `parla build --prune` cuts them
-from `outDir`'s chunks, for a production build no dev server shares the folder with, as in CI:
-`"build": "parla build --prune && next build"`. The next build without `--prune`, the watcher's or
-the dev server's, writes them whole again. `t`'s types keep every message, so a key you add
-type-checks before any code uses it.
+warn for each message none reads. With `prune`, `vite build` bundles chunks without them and
+`parla build --prune` cuts them from `outDir`, until a build without it writes them back; `t`'s types
+keep every message.
 `callees` names your own hooks that take a list and return `{ t }`, beside `useParla`.
 
 A key chosen at run time keeps its whole group, and a namespace read where the scan cannot follow
-keeps every key, warns for none, and says where, as `unfollowed-read`: a list not written in a call
+keeps every key, warns for none, and with `prune` names a file, as `unfollowed-read`: a list not written in a call
 whose result a name holds, a `t`, a hook's result or a promise of `t` passed on, `import *`, a
 re-export, or a mention in a file, or part of one, it cannot parse, such as `.mdx`. A namespace
 imported through an alias, or a module path built at run time, a glob or a context whose folder may

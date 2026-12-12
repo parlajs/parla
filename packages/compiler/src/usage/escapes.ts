@@ -20,26 +20,9 @@ interface Scanned {
 
 /** What a file may read where the scan cannot follow: namespaces, and folders a loader may reach. */
 export interface Escapes {
-  /** Each namespace, at the offset of its first escape. */
-  readonly namespaces: Map<string, number>;
-  /** Folders as written, relative to the file or root-relative; `''` where the path is unknown. */
-  readonly reaches: Array<Reaching>;
-}
-
-/** A folder a loader may load any module below, and the loader's offset. */
-export interface Reaching {
-  readonly folder: string;
-  readonly at: number;
-}
-
-/** Keeps a namespace's first escape. */
-export function escape(
-  namespaces: Map<string, number>,
-  { name, at }: { name: string; at: number },
-): void {
-  if (!namespaces.has(name)) {
-    namespaces.set(name, at);
-  }
+  readonly namespaces: Set<string>;
+  /** As written, relative to the file or root-relative; `''` where the path is unknown. */
+  readonly reaches: Array<string>;
 }
 
 /** What the walk records: lists a followed load reads, and members by their object. */
@@ -74,22 +57,22 @@ function namedImports(program: Node): Set<string> {
 }
 
 function walk(program: Node, { callees, imports, followed }: Scanned): Seen {
-  const escapes: Escapes = { namespaces: new Map(), reaches: [] };
+  const escapes: Escapes = { namespaces: new Set(), reaches: [] };
   const seen: Seen = { listed: new Set(), memberOf: new Map(), escapes };
   const named = namedImports(program);
   const reexported = (node: Node): void => {
     const name = namespaceOf(node['source']);
     if (name !== undefined) {
-      escape(escapes.namespaces, { name, at: node.start });
+      escapes.namespaces.add(name);
     }
   };
   const loader = (node: Node): void => {
     for (const reach of loaderReach(node) ?? []) {
       const name = 'module' in reach ? namespaceOfPath(reach.module) : undefined;
       if ('folder' in reach) {
-        escapes.reaches.push({ folder: reach.folder, at: node.start });
+        escapes.reaches.push(reach.folder);
       } else if (name !== undefined) {
-        escape(escapes.namespaces, { name, at: node.start });
+        escapes.namespaces.add(name);
       }
     }
   };
@@ -127,7 +110,7 @@ function walk(program: Node, { callees, imports, followed }: Scanned): Seen {
         return element.type === 'Identifier' && named.has(name) && !imports.has(name);
       });
       if (aliased) {
-        escapes.reaches.push({ folder: '', at: call.start });
+        escapes.reaches.push('');
       }
       for (const element of followed.has(call) ? elements : []) {
         seen.listed.add(element);
@@ -187,13 +170,13 @@ export function escapedNamespaces(program: Node, scanned: Scanned): Escapes {
     const imported = imports.get(name);
     if (imported !== undefined) {
       if (!seen.listed.has(id)) {
-        escape(seen.escapes.namespaces, { name: imported, at: id.start });
+        seen.escapes.namespaces.add(imported);
       }
       continue;
     }
     const binding = read.has(id) ? undefined : resolve(bindings, { name, position: id.start });
     for (const namespace of heldBy(binding, { id, seen, scanned })) {
-      escape(seen.escapes.namespaces, { name: namespace, at: id.start });
+      seen.escapes.namespaces.add(namespace);
     }
   }
   return seen.escapes;

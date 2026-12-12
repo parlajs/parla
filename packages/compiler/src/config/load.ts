@@ -57,7 +57,7 @@ function checkUsage(usage: UsageConfig, root: string): Required<UsageConfig> {
   const entry = pkg?.exports ?? pkg?.main ?? pkg?.module;
   if (usage.prune && entry !== undefined && usage.allReaders !== true) {
     throw new ConfigError(
-      'usage.prune: this package has an entry point, so a package importing it may call keys include does not list: set usage.allReaders to true if none does',
+      'usage.prune: a package importing this one may read keys include misses: set usage.allReaders if none does',
     );
   }
   // Each field on its own: a spread would let an `undefined` one replace its default.

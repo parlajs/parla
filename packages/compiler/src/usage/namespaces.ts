@@ -18,23 +18,16 @@ export const namespaceOf = (source: unknown): string | undefined => {
 // A module path in any text, `.mdx` say: `…/namespaces/checkout.js'`.
 const MENTION = /(?<=\/namespaces\/)[\w.-]+?(?=(?:\.js)?["'])/g;
 
-/** The namespaces whose modules a text names, each at its first mention. */
-export function mentionedNamespaces(text: string): Map<string, number> {
-  const out = new Map<string, number>();
-  for (const { 0: name, index } of text.matchAll(MENTION)) {
-    if (!out.has(name)) {
-      out.set(name, index);
-    }
-  }
-  return out;
-}
+/** The namespaces whose modules a text names. */
+export const mentionedNamespaces = (text: string): Array<string> =>
+  [...text.matchAll(MENTION)].map(([name]) => name);
 
 // A loader whose path is not one plain string: a glob, a context, or `import(path)` built at run time.
 const LOADER =
   /import\.meta\.(?:glob|webpackContext)|require\.context|\b(?:import|require)\s*\((?!\s*(?<quote>["'])[^"'`$]*\k<quote>\s*\))/;
 
-/** Where a text the parser could not read loads a module by a path it builds, if it does. */
-export const loaderAt = (text: string): number | undefined => LOADER.exec(text)?.index;
+/** Whether a text the parser could not read loads a module by a path it builds. */
+export const mentionsLoader = (text: string): boolean => LOADER.test(text);
 
 /** Local names of the namespace objects a file imports, to their namespace. */
 export function namespaceImports(program: Node): Map<string, string> {

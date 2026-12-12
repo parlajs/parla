@@ -3,29 +3,15 @@ import path from 'node:path';
 
 import type { ResolvedConfig } from '../config/config.ts';
 
-import { loaderAt, mentionedNamespaces } from './namespaces.ts';
+import { mentionedNamespaces, mentionsLoader } from './namespaces.ts';
 import type { Scan } from './scan.ts';
-
-/** Where a source reads a namespace in a way the scan cannot follow. */
-interface Escape {
-  readonly file: string;
-  readonly line: number;
-  readonly column: number;
-}
 
 /** What a namespace's sources read: keys, groups whose every key may be read, or anything. */
 export interface Used {
   readonly keys: Set<string>;
   readonly prefixes: Set<string>;
-  /** Where it is read in a way the scan cannot follow, the first per file: pruning keeps every key. */
-  readonly escapes: Array<Escape>;
-}
-
-/** A 1-based line and column, as editors count. */
-function escapeAt(file: { path: string; text: string }, offset: number): Escape {
-  const before = file.text.slice(0, offset);
-  const line = before.split('\n').length;
-  return { file: file.path, line, column: offset - before.lastIndexOf('\n') };
+  /** The files that read it in a way the scan cannot follow: pruning keeps every key. */
+  readonly escapes: Array<string>;
 }
 
 const SCANNED = /\.(?:[cm]?[jt]sx?|vue|svelte|astro)$/;
@@ -45,17 +31,13 @@ async function isBinary(file: string): Promise<boolean> {
 const scanned = new Map<string, { readonly text: string; readonly scan: Scan }>();
 
 /** A file's usages, or for one the parser cannot read, the namespaces it mentions as escaped. */
-async function scanFile(
-  file: string,
-  callees: ReadonlyArray<string>,
-): Promise<{ scan: Scan; text: string }> {
+async function scanFile(file: string, callees: ReadonlyArray<string>): Promise<Scan> {
   if (!SCANNED.test(file)) {
     // A file the parser cannot read, `.mdx` say, may name a namespace's module, or load any.
     const text = (await isBinary(file)) ? '' : await readFile(file, 'utf8');
-    const at = loaderAt(text);
-    const reaches = at === undefined ? [] : [{ folder: '', at }];
+    const reaches = mentionsLoader(text) ? [''] : [];
     const sites = { loads: [], reads: [] };
-    return { scan: { usages: [], escaped: mentionedNamespaces(text), reaches, sites }, text };
+    return { usages: [], escaped: new Set(mentionedNamespaces(text)), reaches, sites };
   }
   const text = await readFile(file, 'utf8');
   // Loaded here: a config without `usage` never pays for the parser.
@@ -66,7 +48,7 @@ async function scanFile(
     hit = { text: key, scan: scanUsages({ path: file, text }, new Set(callees)) };
     scanned.set(file, hit);
   }
-  return { scan: hit.scan, text };
+  return hit.scan;
 }
 
 const inside = (folder: string, file: string): boolean =>
@@ -102,35 +84,37 @@ export async function usedKeys(
     }
     return ns;
   };
-  // A module path built at run time that may load any namespace's.
-  let anywhere: Escape | undefined;
-  const entries = glob(usage.include, {
+  // The first file whose module path, built at run time, may load any namespace's.
+  let anywhere: string | undefined;
+  const files: Array<string> = [];
+  for await (const entry of glob(usage.include, {
     cwd: root,
     exclude: ['**/node_modules/**', ...usage.exclude],
     withFileTypes: true,
-  });
-  for await (const entry of entries) {
-    if (!entry.isFile()) {
-      continue;
-    }
-    const file = path.resolve(root, entry.parentPath, entry.name);
-    const { scan, text } = await scanFile(file, usage.callees);
-    const reach = scan.reaches.find(({ folder }) =>
-      reachesNamespaces(folder, { file, root, outDir }),
-    );
-    anywhere ??= reach && escapeAt({ path: file, text }, reach.at);
-    for (const { namespace, key, prefix } of scan.usages) {
-      of(namespace)[prefix ? 'prefixes' : 'keys'].add(key);
-    }
-    for (const [namespace, at] of scan.escaped) {
-      of(namespace).escapes.push(escapeAt({ path: file, text }, at));
+  })) {
+    if (entry.isFile()) {
+      files.push(path.resolve(root, entry.parentPath, entry.name));
     }
   }
-  for (const ns of used.values()) {
-    // By path, as a glob's order is the file system's.
-    ns.escapes.sort((one, other) => (one.file < other.file ? -1 : 1));
-    if (anywhere) {
-      ns.escapes.unshift(anywhere);
+  // By path, as a glob's order is the file system's and a diagnostic names the first.
+  for (const file of files.toSorted()) {
+    // oxlint-disable-next-line no-await-in-loop -- one at a time: a large app's files at once would run out of handles
+    const { usages, escaped, reaches } = await scanFile(file, usage.callees);
+    if (reaches.some((folder) => reachesNamespaces(folder, { file, root, outDir }))) {
+      anywhere ??= file;
+    }
+    for (const { namespace, key, prefix } of usages) {
+      of(namespace)[prefix ? 'prefixes' : 'keys'].add(key);
+    }
+    for (const namespace of escaped) {
+      of(namespace).escapes.push(file);
+    }
+  }
+  if (anywhere !== undefined) {
+    for (const { escapes } of used.values()) {
+      if (!escapes.includes(anywhere)) {
+        escapes.unshift(anywhere);
+      }
     }
   }
   return used;

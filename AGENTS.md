@@ -119,11 +119,11 @@ Comparisons with other libraries live in `parla-benchmark`, keeping their depend
 - **Unused messages are pruned from the bundle, never from types**: a key just added would fail
   `tsc` until code used it. A dev server beside a build reads `outDir`, so `vite build` serves pruned
   chunks from memory, and only `build --prune` cuts `outDir`'s, for a build no dev server shares;
-  every other build writes them whole, as each compares its chunks with the disk. Never in a
-  package with an entry point unless `usage.allReaders` says nothing importing it reads its keys:
-  `private` does not, as a workspace's apps import its libraries. A namespace read where the scan
-  cannot follow is kept whole, and an `info` diagnostic says where. The compiler and the x18n
-  plugin share one usage scanner.
+  every other build writes them whole. Never in a package with an entry point unless
+  `usage.allReaders` says nothing importing it reads its keys: `private` does not, as a workspace's
+  apps import its libraries. A namespace read where the scan cannot follow is kept whole, and with
+  `usage.prune` an `info` diagnostic names a file. The compiler and the x18n plugin share one usage
+  scanner.
 - **A config's imports are tested in a process of their own**: under vitest, Vite resolves them, not Node.
 
 ## Commands

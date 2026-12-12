@@ -42,7 +42,7 @@ export function parla(options: ParlaViteOptions = {}): Plugin {
   let shown: ErrorPayload | undefined;
 
   const run = async (): Promise<BuildResult> => {
-    const result = await build({ cwd: root, config: options.config, usage: isBuild });
+    const result = await build({ cwd: root, config: options.config, bundle: isBuild });
     ({ config, pruned } = result);
     for (const { level, line } of formatDiagnostics(
       fresh(result.diagnostics),

@@ -56,8 +56,9 @@ function wordAt(text: string, { range, word }: { range: Range; word: RegExp }): 
   return undefined;
 }
 
-// A pattern runs code only through a default or a computed key.
-const RUNS = /[=[]/;
+// A pattern runs code only through a default or a computed key. Read as an expression, most give
+// their keys; `{ v = t.a.b() }` fails to parse, which keeps the file's namespaces whole.
+export const RUNS = /[=[]/;
 
 /** `{#each xs as x, i (x.id)}`: the list, the key, and the pattern where it may run code. */
 function eachParts(text: string, [start, end]: Range): Array<Range> {
