@@ -8,6 +8,7 @@ import { build } from '../src/build.ts';
 import type { BuildResult } from '../src/build.ts';
 import { runCommand } from '../src/command.ts';
 import type { Diagnostic } from '../src/diagnostics.ts';
+import { mentionedNamespaces } from '../src/usage/namespaces.ts';
 import { scanUsages } from '../src/usage/scan.ts';
 import { readsOf } from '../src/usage/used.ts';
 
@@ -170,6 +171,18 @@ show(t.a);`,
     expect(escaped("await import('./parla/namespaces/c.js');")).toStrictEqual(['c']);
     expect(escaped("export * from './parla/namespaces/c.js';")).toStrictEqual(['c']);
     expect(escaped("require('./parla/namespaces/c');")).toStrictEqual(['c']);
+    expect(
+      ['c.ts', 'c.mjs', 'c.d.ts', 'c.js?v=1', 'c.tsx#x'].map((file) =>
+        escaped(`await import('./parla/namespaces/${file}');`),
+      ),
+    ).toStrictEqual([['c'], ['c'], ['c'], ['c'], ['c']]);
+    expect(escaped("import mod = require('./parla/namespaces/c.js');")).toStrictEqual(['c']);
+    expect(
+      escaped("const req = createRequire(import.meta.url);\nreq('./parla/namespaces/c.js');"),
+    ).toStrictEqual(['c']);
+    expect(
+      mentionedNamespaces("from '../parla/namespaces/c.d.ts';\n'../parla/namespaces/d.js?v=1'"),
+    ).toStrictEqual(['c', 'd']);
     expect(escaped("import { c } from '#ns/c';\nconst { t } = useParla([c]);")).toStrictEqual([]);
     expect(reaches("import { c } from '#ns/c';\nconst { t } = useParla([c]);")).toStrictEqual(['']);
     expect(escaped('const { t } = useParla([a]);\n<p><t.a.title /></p>;')).toStrictEqual(['a']);
@@ -195,6 +208,8 @@ show(t.a);`,
     const pairs: Array<[string, Array<string>]> = [
       [`await import(\`./parla/namespaces/\${name}.js\`);`, ['./parla/namespaces/']],
       ["require('./parla/namespaces/check' + name);", ['./parla/namespaces/']],
+      ["req('./parla/namespaces/' + name + '.js');", ['./parla/namespaces/']],
+      ["fetch('https://cdn/namespaces/' + name);", []],
       ["import.meta.glob(['../parla/**/*.js', '!../parla/x.js']);", ['../parla/']],
       ["import.meta.glob('/src/parla/namespaces/*.js');", ['/src/parla/namespaces/']],
       [

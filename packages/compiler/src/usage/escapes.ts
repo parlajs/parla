@@ -128,6 +128,13 @@ function walk(program: Node, { text, callees, imports, followed, values }: Scann
     ExportAllDeclaration(node): void {
       reexported(node as unknown as Node);
     },
+    TSImportEqualsDeclaration(declaration): void {
+      const reference = (declaration as unknown as Node)['moduleReference'] as Node;
+      const name = namespaceOf(reference['expression']);
+      if (name !== undefined) {
+        escapes.namespaces.add(name);
+      }
+    },
     ImportExpression(node): void {
       loader(node as unknown as Node);
     },

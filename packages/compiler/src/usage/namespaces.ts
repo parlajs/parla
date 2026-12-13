@@ -2,8 +2,8 @@ import { isNode, stringValue, WRAPPERS } from './ast.ts';
 import type { Node } from './ast.ts';
 
 // Parla writes each namespace to `namespaces/<name>.js`, so the path names it whatever the binding.
-// A bundler needs no extension.
-const NAMESPACE_MODULE = /\/namespaces\/(?<name>[^/]+?)(?:\.js)?$/;
+// A bundler needs no extension, and may take another, or a query.
+const NAMESPACE_MODULE = /\/namespaces\/(?<name>[^/?#]+?)(?:\.d)?(?:\.[cm]?[jt]sx?)?(?:[?#].*)?$/;
 
 /** The namespace a module path names, as `…/namespaces/checkout.js`. */
 export const namespaceOfPath = (path: string): string | undefined =>
@@ -16,7 +16,8 @@ export const namespaceOf = (source: unknown): string | undefined => {
 };
 
 // A module path in any text, `.mdx` say: `…/namespaces/checkout.js'`.
-const MENTION = /(?<=\/namespaces\/)[\w.-]+?(?=(?:\.js)?["'])/g;
+const MENTION =
+  /(?<=\/namespaces\/)[\w.-]+?(?=(?:\.d)?(?:\.[cm]?[jt]sx?)?(?:[?#][^"'`\s]*)?["'`])/g;
 
 /** The namespaces whose modules a text names. */
 export const mentionedNamespaces = (text: string): Array<string> =>
