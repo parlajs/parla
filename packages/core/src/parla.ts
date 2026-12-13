@@ -50,8 +50,6 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
       list.map(([name, id]) => [name, perLocale.get(locale)?.values.get(loaderOf(id, locale))]),
     );
 
-  const retained = (): Array<number> => [...held].flat();
-
   const isLoaded = (id: number, locale: string): boolean =>
     perLocale.get(locale)?.values.has(loaderOf(id, locale)) === true;
 
@@ -197,13 +195,19 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
       };
       // Listeners never run inside the caller's own render.
       await Promise.resolve();
-      // What is kept and on screen, started in the current locale, and `also`.
-      const missingIn = (also: ReadonlyArray<number>): Array<number> =>
-        [...loose, ...retained()].filter(
-          (id) => !isLoaded(id, locale) && (started(id, parla.locale) || also.includes(id)),
+      // What is kept and on screen, started in the current locale, and in `kept` from `from` on, retained.
+      const missingIn = (from: number): Array<number> => {
+        const kept = [...loose];
+        // Not `[...held].flat()`: a switch with nothing to load spent most of its time there.
+        for (const ids of held) {
+          kept.push(...ids);
+        }
+        return kept.filter(
+          (id) => !isLoaded(id, locale) && (started(id, parla.locale) || kept.includes(id, from)),
         );
+      };
       // Once, also what is retained off screen: it may show next, and its failure fails nothing.
-      let missing = missingIn(retained());
+      let missing = missingIn(loose.size);
       try {
         while (current() && missing.length > 0) {
           report({ pending: true });
@@ -228,7 +232,7 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
             }),
           ]);
           // In the same microtask as the switch: a load between the two would be missing after it.
-          missing = missingIn([]);
+          missing = missingIn(Infinity);
         }
       } catch (error) {
         report({ error });
