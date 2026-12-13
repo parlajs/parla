@@ -26,7 +26,7 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
   const { resolve: resolveList, loaderOf } = namespaceIds(locales);
   const listeners = new Set<() => void>();
   const perLocale = sharedBy(options);
-  const translations = new Map<string, Promise<object>>();
+  const translations = new Map<string, Settled>();
   const reads = new Map<string, Reads>();
   // What `loaded` may return: what this instance loaded or retained.
   const asked = new Set<number>();
@@ -73,8 +73,9 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
   ): Promise<object> => {
     try {
       await Promise.all(list.map(async ([, id]) => accessor(id, locale)));
-      const value = valuesOf(list, locale);
-      void Object.assign(translations.get(key) as object, { status: 'fulfilled', value });
+      const promise = translations.get(key) as Settled;
+      const value = promise.value ?? valuesOf(list, locale);
+      void Object.assign(promise, { status: 'fulfilled', value });
       return value;
     } catch (error) {
       void Object.assign(translations.get(key) as object, { status: 'rejected', reason: error });
@@ -91,15 +92,14 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
       for (const [, id] of list) {
         asked.add(id);
       }
-      if (list.every(([, id]) => isLoaded(id, locale))) {
-        // Loaded already, e.g. by `switchLocale`: fulfilled from the start, so a switch never suspends.
-        const value = valuesOf(list, locale);
-        promise = Object.assign(Promise.resolve(value), { status: 'fulfilled', value });
-      } else {
-        promise = fetchTranslations(list, { locale, key });
-      }
-      translations.set(key, promise);
     }
+    if (!promise?.value && list.every(([, id]) => isLoaded(id, locale))) {
+      // Loaded by a switch, or before `fetchTranslations` resumed: fulfilled now, so nothing suspends.
+      const value = valuesOf(list, locale);
+      promise = Object.assign(promise ?? Promise.resolve(value), { status: 'fulfilled', value });
+    }
+    promise ??= fetchTranslations(list, { locale, key });
+    translations.set(key, promise);
     return promise;
   };
 

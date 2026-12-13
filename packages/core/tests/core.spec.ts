@@ -575,6 +575,35 @@ describe(createParla, () => {
     releaseC();
   });
 
+  it.each(Array.from({ length: 6 }, (_, i) => i))(
+    'reads at a switch a list loaded during it, though the switch lands %i microtasks after its download',
+    async (microtasks) => {
+      const { common, checkout } = makeNamespaces();
+      const [b, held] = heldIn(common, 'it');
+      const c = { ...checkout, load: { ...checkout.load, it: hung } };
+      const parla = createParla({ catalog });
+      await parla.load([b, c]);
+      const releaseB = parla.retain([b]);
+      const releaseC = parla.retain([c]);
+      const read: Array<boolean> = [];
+      parla.subscribe(() => {
+        read.push(parla.loaded([b], parla.locale) !== undefined);
+      });
+      const switching = parla.switchLocale('it');
+      void parla.load([b], 'it');
+      held.resolve(undefined);
+      await held.promise;
+      for (let i = 0; i < microtasks; i += 1) {
+        // oxlint-disable-next-line no-await-in-loop -- one microtask each
+        await Promise.resolve();
+      }
+      releaseC();
+      await switching;
+      expect([parla.locale, read.at(-1)]).toStrictEqual(['it', true]);
+      releaseB();
+    },
+  );
+
   it('switches without waiting for a namespace released during the switch', async () => {
     const { common } = makeNamespaces();
     const hanging = {
