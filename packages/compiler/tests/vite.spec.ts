@@ -44,10 +44,6 @@ function chunk(dir: string, ns: string, locale = 'en'): string {
   return existsSync(file) ? readFileSync(file, 'utf8') : '';
 }
 
-/** An entry that reads `key` of `app`. */
-const main = (key: string): string =>
-  `import { app } from './src/parla/namespaces/app.js';\nexport const title = (parla) => parla.load([app]).then((t) => t.app.${key}());\n`;
-
 /** Every file `vite build` wrote, as one text; '' before it has. */
 function bundled(dir: string): string {
   const dist = path.join(dir, 'dist');
@@ -323,41 +319,29 @@ export default {
     await editAndAdd(app);
   });
 
-  it('bundles pruned chunks in `vite build`, with or without `--watch`, and leaves `outDir` whole', async () => {
+  it('bundles every message in `vite build`, those no source reads too', async () => {
     rmSync(tmp, { recursive: true, force: true });
     put(
       path.join(app, 'parla.config.ts'),
       configModule({
         locales: ['en'],
         namespaces: { app: { format: 'icu', path: 'locales/{locale}/app.json' } },
-        usage: { include: ['main.js'], prune: true },
+        usage: { include: ['main.js'] },
       }),
     );
     put(path.join(app, 'locales/en/app.json'), { title: 'One', gone: 'Gone' });
-    put(path.join(app, 'main.js'), main('title'));
-    const options = {
+    put(
+      path.join(app, 'main.js'),
+      "import { app } from './src/parla/namespaces/app.js';\nexport const title = (parla) => parla.load([app]).then((t) => t.app.title());\n",
+    );
+    await viteBuild({
       root: app,
-      logLevel: 'silent' as const,
+      logLevel: 'silent',
       plugins: [parla()],
-      build: { lib: { entry: 'main.js', formats: ['es' as const], fileName: 'main' } },
-    };
-    await viteBuild(options);
+      build: { lib: { entry: 'main.js', formats: ['es'], fileName: 'main' } },
+    });
     expect(bundled(app)).toContain('One');
-    expect(bundled(app)).not.toContain('Gone');
-    expect(chunk(app, 'app')).toContain('Gone');
-
-    rmSync(path.join(app, 'dist'), { recursive: true, force: true });
-    watcher = (await viteBuild({
-      ...options,
-      build: { ...options.build, watch: {} },
-    })) as Rolldown.RolldownWatcher;
-    await eventually(() => {
-      expect(bundled(app)).toContain('One');
-    });
-    expect(bundled(app)).not.toContain('Gone');
-    await writeUntil(path.join(app, 'main.js'), main('gone'), () => {
-      expect(bundled(app)).toContain('Gone');
-    });
+    expect(bundled(app)).toContain('Gone');
   });
 
   it('follows a config that lists catalogs from disk in `vite build --watch`', async () => {

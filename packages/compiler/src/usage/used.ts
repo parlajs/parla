@@ -11,7 +11,7 @@ import { sourceFiles } from './sources.ts';
 export interface Used {
   readonly keys: Set<string>;
   readonly prefixes: Set<string>;
-  /** The files that read it in a way the scan cannot follow: pruning keeps every key. */
+  /** The files that read it in a way the scan cannot follow, so every key counts as read. */
   readonly escapes: Array<string>;
 }
 
@@ -28,9 +28,6 @@ async function isBinary(file: string): Promise<boolean> {
   }
 }
 
-// A file's scan by its text and hooks: builds in one process, as `vite build --watch`, parse what changed.
-const scanned = new Map<string, { readonly text: string; readonly scan: Scan }>();
-
 /** A file's usages, or for one the parser cannot read, the namespaces it mentions as escaped. */
 async function scanFile(file: string, callees: ReadonlyArray<string>): Promise<Scan> {
   if (!SCANNED.test(file)) {
@@ -43,13 +40,7 @@ async function scanFile(file: string, callees: ReadonlyArray<string>): Promise<S
   const text = await readFile(file, 'utf8');
   // Loaded here: a config without `usage` never pays for the parser.
   const { scanUsages } = await import('./scan.ts');
-  const key = `${callees.join(',')}\0${text}`;
-  let hit = scanned.get(file);
-  if (hit?.text !== key) {
-    hit = { text: key, scan: scanUsages({ path: file, text }, new Set(callees)) };
-    scanned.set(file, hit);
-  }
-  return hit.scan;
+  return scanUsages({ path: file, text }, new Set(callees));
 }
 
 const inside = (folder: string, file: string): boolean =>
@@ -144,7 +135,3 @@ export function isUsed(used: Used | undefined, key: string): boolean {
   }
   return [...used.prefixes].some((prefix) => key === prefix || key.startsWith(`${prefix}.`));
 }
-
-/** Whether a build may leave out a key: never for a namespace no scan followed whole. */
-export const prunable = (used: Used | undefined, key: string): boolean =>
-  used?.escapes.length === 0 && !isUsed(used, key);

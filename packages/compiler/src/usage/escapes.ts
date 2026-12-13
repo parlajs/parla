@@ -158,7 +158,7 @@ function heldBy(
 /**
  * What a file may read in ways the scan cannot follow: namespaces imported other than by name,
  * re-exported, listed where no followed load reads the list, or a `t` passed on, and the folders
- * a module path built at run time may reach. Pruning keeps them whole.
+ * a module path built at run time may reach. Their keys all count as read.
  */
 export function escapedNamespaces(program: Node, scanned: Scanned): Escapes {
   const { imports, bindings, read } = scanned;

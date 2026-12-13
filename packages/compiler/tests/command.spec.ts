@@ -71,7 +71,7 @@ const UNKNOWN =
   'warning [unknown-key] app › it › old: not in "en", so dropped: add it there or remove it (locales/it/app.json:3:3)';
 
 /** `app` in en, whose `b` no source reads. */
-function pruneFixture(usage: object): void {
+function unusedFixture(usage: object): void {
   fixture();
   put(
     'parla.config.ts',
@@ -88,7 +88,7 @@ function pruneFixture(usage: object): void {
   );
 }
 
-const PRUNE = { include: ['src/*.ts'], prune: true };
+const USAGE = { include: ['src/*.ts'] };
 
 const chunk = (): string => readFileSync(path.join(tmp, 'src/parla/messages/en/app.js'), 'utf8');
 
@@ -218,61 +218,24 @@ describe('parla', () => {
     });
   });
 
-  describe('--prune', () => {
-    it('cuts the messages no source reads from outDir', async () => {
-      pruneFixture(PRUNE);
-      await parla('build', '--prune');
-      expect(chunk()).not.toContain('Unread');
-    });
-
-    it('is undone by the next build without it, or a watcher', async () => {
-      pruneFixture(PRUNE);
-      await parla('build', '--prune');
-      await parla('build');
-      expect(chunk()).toContain('Unread');
-      await parla('build', '--prune');
-      // `--no-prune`, harmless, as a watcher never prunes.
-      const { run } = await parla('build', '--watch', '--no-prune');
-      run.close();
-      expect(chunk()).toContain('Unread');
-    });
-
-    it('needs usage.prune, and works only with build, without --watch', async () => {
-      pruneFixture({ include: ['src/*.ts'] });
-      const missing = await parla('build', '--prune');
-      expect(missing.run.code).toBe(1);
-      expect(missing.err).toStrictEqual(['parla: pruning outDir needs usage.prune in the config']);
-      expect(existsSync(path.join(tmp, 'src/parla'))).toBe(false);
-      for (const [args, message] of [
-        [['check', '--no-prune'], '--no-prune works only with build'],
-        [['build', '--watch', '--prune'], '--prune works only without --watch'],
-      ] as const) {
-        // oxlint-disable-next-line no-await-in-loop -- one run at a time
-        const { run, err } = await parla(...args);
-        expect(run.code).toBe(1);
-        expect(err).toStrictEqual([`parla: ${message}`]);
-      }
-    });
-  });
-
   describe('--unused', () => {
-    it('reports the messages no source reads, in check alone', async () => {
-      pruneFixture(PRUNE);
+    it('reports the messages no source reads, in check alone, and a build cuts none', async () => {
+      unusedFixture(USAGE);
       const plain = await parla('check');
       expect(codes(plain.out)).toStrictEqual([]);
       const asked = await parla('check', '--unused');
       expect(codes(asked.out)).toStrictEqual([
-        'warning [unused-key] app › en › b: no source in usage reads it, so pruning leaves it out (locales/en/app.json:3:3)',
+        'warning [unused-key] app › en › b: no source in usage reads it (locales/en/app.json:3:3)',
       ]);
-      for (const args of [['build'], ['build', '--prune']]) {
-        // oxlint-disable-next-line no-await-in-loop -- one run at a time
-        const { run, out } = await parla(...args);
-        expect({ args, code: run.code, unused: codes(out) }).toStrictEqual({
-          args,
-          code: 0,
-          unused: [],
-        });
-      }
+      const built = await parla('build');
+      expect({ code: built.run.code, unused: codes(built.out) }).toStrictEqual({
+        code: 0,
+        unused: [],
+      });
+      expect(chunk()).toContain('Unread');
+      const pruned = await parla('build', '--prune');
+      expect(pruned.run.code).toBe(1);
+      expect(pruned.err[0]).toMatch(/^parla: Unknown option '--prune'/);
     });
 
     it('needs usage, and works only with check', async () => {
@@ -282,7 +245,7 @@ describe('parla', () => {
       expect(missing.err).toStrictEqual([
         'parla: reporting unused messages needs usage in the config',
       ]);
-      pruneFixture(PRUNE);
+      unusedFixture(USAGE);
       for (const args of [
         ['build', '--unused'],
         ['build', '--watch', '--unused'],

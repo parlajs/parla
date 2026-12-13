@@ -26,13 +26,11 @@ function catalogErrors({ diagnostics, config }: BuildResult): ErrorPayload | und
   return lines.length > 0 ? overlay(lines.join('\n'), loc) : undefined;
 }
 
-/** Runs `parla build` on start and on every catalog change; `vite build` bundles pruned chunks. */
+/** Runs `parla build` on start and on every catalog change. */
 export function parla(options: ParlaViteOptions = {}): Plugin {
   let root = process.cwd();
   let config: BuildResult['config'] | undefined;
   let isBuild = false;
-  // `outDir` keeps every message, which a dev server beside the build reads.
-  let pruned = new Map<string, string>();
   let logger: Logger | undefined;
   // One plugin serves every environment and rebuild: each would repeat the same warnings.
   const fresh = unreported();
@@ -42,13 +40,13 @@ export function parla(options: ParlaViteOptions = {}): Plugin {
   let shown: ErrorPayload | undefined;
 
   const run = async (): Promise<BuildResult> => {
-    const result = await build({ cwd: root, config: options.config, bundle: isBuild });
-    ({ config, pruned } = result);
+    const result = await build({ cwd: root, config: options.config });
+    ({ config } = result);
     for (const { level, line } of formatDiagnostics(
       fresh(result.diagnostics),
       result.config.root,
     )) {
-      logger?.[level === 'warning' ? 'warn' : level](`[parla] ${line}`);
+      logger?.[level === 'error' ? 'error' : 'warn'](`[parla] ${line}`);
     }
     shown = catalogErrors(result);
     return result;
@@ -84,12 +82,6 @@ export function parla(options: ParlaViteOptions = {}): Plugin {
       // On a branch switch, a page may import a namespace the build is about to generate.
       async handler(): Promise<void> {
         await pending?.promise;
-      },
-    },
-    load: {
-      filter: { id: /[\\/]messages[\\/]/ },
-      handler(id): string | undefined {
-        return pruned.get(path.resolve(id.replace(/\?.*$/s, '')));
       },
     },
     configureServer(server: ViteDevServer): void {

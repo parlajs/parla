@@ -14,8 +14,6 @@ import type { CatalogText, Entry } from './read.ts';
 export interface Output {
   readonly diagnostics: Array<Diagnostic>;
   readonly files: Map<string, string>;
-  /** The chunks `usage.prune` cuts, by the path of the whole one. */
-  readonly pruned: Map<string, string>;
 }
 
 interface Read {
@@ -75,18 +73,16 @@ export function buildNamespace(
     names: { iface, exported },
     texts,
     out,
-    keep,
     gaps,
   }: {
     config: ResolvedConfig;
     names: { readonly iface: string; readonly exported: string };
     texts: ReadonlyArray<CatalogText>;
     out: Output;
-    keep: (key: string) => boolean;
     gaps: boolean;
   },
 ): ReadonlyArray<string> {
-  const { diagnostics, files, pruned } = out;
+  const { diagnostics, files } = out;
   if (exported !== ns.name) {
     // two names for one namespace is what tools like codemods and x18n trip over
     diagnostics.push({
@@ -125,20 +121,10 @@ export function buildNamespace(
   // The source locale first, so every translation has its source message to compare against.
   const locales = [config.sourceLocale, ...config.locales.filter((l) => l !== config.sourceLocale)];
   for (const locale of locales) {
-    const file = path.join('messages', locale, `${ns.name}.js`);
-    const chunk = compileLocale(locale, {
-      ...read,
-      config,
-      ns,
-      sourceInfo,
-      diagnostics,
-      keep,
-      gaps,
-    });
-    files.set(file, chunk.whole);
-    if (chunk.pruned !== undefined) {
-      pruned.set(file, chunk.pruned);
-    }
+    files.set(
+      path.join('messages', locale, `${ns.name}.js`),
+      compileLocale(locale, { ...read, config, ns, sourceInfo, diagnostics, gaps }),
+    );
   }
   files.set(
     path.join('namespaces', `${ns.name}.js`),

@@ -21,7 +21,6 @@ Commands
 Options
   -c, --config <file>   Config file (default: parla.config.ts, then .mts)
   -w, --watch           Rebuild on change (build)
-      --prune           Cut unused messages from outDir's chunks (build; production, with usage.prune)
       --strict          Treat warnings as errors
       --gaps            Also report gaps in locales with fallbacks (check)
       --unused          Also report messages no source in usage reads (check)
@@ -61,7 +60,6 @@ const ARGS = {
   options: {
     config: { type: 'string', short: 'c' },
     watch: { type: 'boolean', short: 'w' },
-    prune: { type: 'boolean' },
     strict: { type: 'boolean' },
     gaps: { type: 'boolean' },
     unused: { type: 'boolean' },
@@ -106,13 +104,6 @@ function misuse(
   const checkOnly = (['gaps', 'unused'] as const).find((name) => values[name] !== undefined);
   if (checkOnly && command !== 'check') {
     return `${flag(checkOnly)} works only with check`;
-  }
-  if (values.prune !== undefined && command !== 'build') {
-    return `${flag('prune')} works only with build`;
-  }
-  if (values.prune === true && values.watch) {
-    // A watcher keeps every message, for the dev server reading `outDir`.
-    return '--prune works only without --watch';
   }
   if (command === 'init') {
     const option = NOT_INIT.find((name) => values[name] !== undefined);
@@ -209,7 +200,6 @@ export async function runCommand(
       config: values.config,
       write,
       unused: values.unused,
-      prune: values.prune,
       gaps: values.gaps,
     });
     const { diagnostics, config } = result;
