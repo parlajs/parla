@@ -1,5 +1,57 @@
 # @parlajs/compiler
 
+## 0.4.0
+
+### Minor Changes
+
+- [#264](https://github.com/parlajs/parla/pull/264) [`1a62660`](https://github.com/parlajs/parla/commit/1a62660d4040e5bedc4609a374030d53122d9aca) - feat!: only `parla check --unused` reports unused messages, and no build cuts them
+
+  Drop `usage.prune` and run `parla check --unused`, which needs `usage`: `check` and `build` no longer warn `unused-key`. `build()` takes `unused: true` in place of `usage: true`. A namespace read where the scan cannot follow is reported as `unfollowed-read`, whose `level` is `'info'`.
+
+- [#268](https://github.com/parlajs/parla/pull/268) [`9c06053`](https://github.com/parlajs/parla/commit/9c06053f19badba5c51227714133687119a34a20) - feat: the usage scan reads `.astro` files with Astro's compiler, through `astro` 7.3 or later, an optional peer: with an older one or none, what each names counts as read, and `missing-parser` warns
+
+- [#268](https://github.com/parlajs/parla/pull/268) [`9c06053`](https://github.com/parlajs/parla/commit/9c06053f19badba5c51227714133687119a34a20) - feat!: `scanUsages` and `frozenReads` from `@parlajs/compiler/usage` return promises
+
+  Await them.
+
+- [#268](https://github.com/parlajs/parla/pull/268) [`9c06053`](https://github.com/parlajs/parla/commit/9c06053f19badba5c51227714133687119a34a20) - feat: the usage scan reads `.svelte` files with `svelte/compiler`, an optional peer: without it, what each names counts as read, and `missing-parser` (x18n: `parla-missing-parser`) warns
+
+- [#268](https://github.com/parlajs/parla/pull/268) [`9c06053`](https://github.com/parlajs/parla/commit/9c06053f19badba5c51227714133687119a34a20) - feat: the usage scan reads `.vue` files with `vue/compiler-sfc`, an optional peer: without it, what each names counts as read, and `missing-parser` warns
+
+### Patch Changes
+
+- [#257](https://github.com/parlajs/parla/pull/257) [`afce6f8`](https://github.com/parlajs/parla/commit/afce6f825abcb147d07aa3e4ba758182e904d6d6) - perf: a select's params per branch are found in time linear in its keys, where 10,000 keys took 2 s
+
+- [#257](https://github.com/parlajs/parla/pull/257) [`afce6f8`](https://github.com/parlajs/parla/commit/afce6f825abcb147d07aa3e4ba758182e904d6d6) - fix: a select's params are typed per branch after a plural or in one, as when it comes first, and a key needs only the `*` variants it can reach
+
+- [#257](https://github.com/parlajs/parla/pull/257) [`afce6f8`](https://github.com/parlajs/parla/commit/afce6f825abcb147d07aa3e4ba758182e904d6d6) - fix: a select's `"other"` needs only its catch-all branch's params, where it needed every branch's
+
+- [#269](https://github.com/parlajs/parla/pull/269) [`fe8f70f`](https://github.com/parlajs/parla/commit/fe8f70f596e9459ffbbd5da152ab0aa0d0fcaea1) - perf: a rebuild in watch mode takes 15% less time, as `Intl` is asked about a locale's digits once
+
+- [#269](https://github.com/parlajs/parla/pull/269) [`fe8f70f`](https://github.com/parlajs/parla/commit/fe8f70f596e9459ffbbd5da152ab0aa0d0fcaea1) - perf: the usage scan takes 7% less time
+
+- [#257](https://github.com/parlajs/parla/pull/257) [`afce6f8`](https://github.com/parlajs/parla/commit/afce6f825abcb147d07aa3e4ba758182e904d6d6) - fix: a key written twice in one JSON object is a `key-conflict` error, where `JSON.parse` kept the last silently
+
+- [#252](https://github.com/parlajs/parla/pull/252) [`d98e381`](https://github.com/parlajs/parla/commit/d98e381ae122d42d3d48d14c7527bc9b72e63def) - docs: the READMEs cover every framework adapter
+
+- [#267](https://github.com/parlajs/parla/pull/267) [`2076be5`](https://github.com/parlajs/parla/commit/2076be556ecbc2f6a3bdaea420024f3eb87f3da0) - perf: a message whose selectors pick apart texts joins them, one after another, instead of writing a case per combination: 13 two-way selects took 1.5 MB, now under 1 kB
+
+- [#257](https://github.com/parlajs/parla/pull/257) [`afce6f8`](https://github.com/parlajs/parla/commit/afce6f825abcb147d07aa3e4ba758182e904d6d6) - fix: an `@` in a message no longer starts a JSDoc tag on its key, where `@deprecated` struck it through
+
+- [#264](https://github.com/parlajs/parla/pull/264) [`1a62660`](https://github.com/parlajs/parla/commit/1a62660d4040e5bedc4609a374030d53122d9aca) - fix: `parla-unloaded-namespace` takes no `{ [name]: […] }` for a `namespaces` option
+
+- [#264](https://github.com/parlajs/parla/pull/264) [`1a62660`](https://github.com/parlajs/parla/commit/1a62660d4040e5bedc4609a374030d53122d9aca) - fix: `parla check --unused` reads names that start with a dot, skips `.git`, warns of an `include` that matches no file, and excludes a folder written with a trailing slash
+
+- [#264](https://github.com/parlajs/parla/pull/264) [`1a62660`](https://github.com/parlajs/parla/commit/1a62660d4040e5bedc4609a374030d53122d9aca) - fix: `usage.exclude` skips `node_modules`, and a glob led by `**`, wherever `include` reaches, as in `../shared`
+
+- [#264](https://github.com/parlajs/parla/pull/264) [`1a62660`](https://github.com/parlajs/parla/commit/1a62660d4040e5bedc4609a374030d53122d9aca) - fix: `usage.exclude` applies in a folder whose path holds glob characters, such as `[`
+
+- [#264](https://github.com/parlajs/parla/pull/264) [`1a62660`](https://github.com/parlajs/parla/commit/1a62660d4040e5bedc4609a374030d53122d9aca) - fix: the usage scan follows a namespace loaded by a dropped `load`, a `namespaces` prop or option, or a list built elsewhere, reads no key from a React hook's dependency array, and skips a `.load` on an installed package that depends on no Parla package, `yaml.load(text)`
+
+- [#264](https://github.com/parlajs/parla/pull/264) [`1a62660`](https://github.com/parlajs/parla/commit/1a62660d4040e5bedc4609a374030d53122d9aca) - fix: the usage scan reads more of Vue, Svelte and Astro templates
+
+- [#264](https://github.com/parlajs/parla/pull/264) [`1a62660`](https://github.com/parlajs/parla/commit/1a62660d4040e5bedc4609a374030d53122d9aca) - fix: the usage scan keeps whole a namespace passed on through `arguments`, imported by `import x = require(…)`, loaded by `createRequire`, or named with another extension or a query, and reads a file nested too deeply to scan as one it cannot parse
+
 ## 0.3.0
 
 ### Minor Changes

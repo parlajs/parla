@@ -1,5 +1,35 @@
 # @parlajs/react
 
+## 0.3.0
+
+### Minor Changes
+
+- [#265](https://github.com/parlajs/parla/pull/265) [`8f67cff`](https://github.com/parlajs/parla/commit/8f67cff5a1f2dcdbdfacc6d750e5dea415f74491) - feat!: `@parlajs/core/adapter` holds what the adapters share, and `@parlajs/core/app` what they re-export
+
+  An adapter imports `checkInstance` and `parlaMessage` from `@parlajs/core/adapter`, and loads through
+  its `loadShown`.
+
+- [#265](https://github.com/parlajs/parla/pull/265) [`8f67cff`](https://github.com/parlajs/parla/commit/8f67cff5a1f2dcdbdfacc6d750e5dea415f74491) - feat!: `switchLocale` resolves `false` once a later switch took its place
+
+  Persist a locale only when `await switchLocale(locale)` is `true`.
+
+- [#265](https://github.com/parlajs/parla/pull/265) [`8f67cff`](https://github.com/parlajs/parla/commit/8f67cff5a1f2dcdbdfacc6d750e5dea415f74491) - feat!: a switch loads only what is on screen, which `useParla` and `<ParlaLoad>` retain while shown
+
+  Code outside a framework that shows namespaces a component shows too calls `parla.retain([…])`, and
+  the function it returns once it stops: its release ends what a `load` that finished before it kept.
+
+- [#266](https://github.com/parlajs/parla/pull/266) [`6088196`](https://github.com/parlajs/parla/commit/6088196288509c2fccad6c322150cc0d071bfa39) - refactor!: `direction(locale)` is now `textDirection(locale)`
+
+  Rename the import: `import { textDirection } from '@parlajs/react'`.
+
+### Patch Changes
+
+- [#265](https://github.com/parlajs/parla/pull/265) [`8f67cff`](https://github.com/parlajs/parla/commit/8f67cff5a1f2dcdbdfacc6d750e5dea415f74491) - fix: a failed download reaches every boundary that reads it, though the page takes seconds to render
+
+- [#253](https://github.com/parlajs/parla/pull/253) [`d93e20a`](https://github.com/parlajs/parla/commit/d93e20a8850a086aee13712fae6f96b35e0cc8eb) - docs: the READMEs leave peer versions to the manifest
+- Updated dependencies [[`8f67cff`](https://github.com/parlajs/parla/commit/8f67cff5a1f2dcdbdfacc6d750e5dea415f74491), [`fe8f70f`](https://github.com/parlajs/parla/commit/fe8f70f596e9459ffbbd5da152ab0aa0d0fcaea1), [`fe8f70f`](https://github.com/parlajs/parla/commit/fe8f70f596e9459ffbbd5da152ab0aa0d0fcaea1), [`fe8f70f`](https://github.com/parlajs/parla/commit/fe8f70f596e9459ffbbd5da152ab0aa0d0fcaea1), [`fe8f70f`](https://github.com/parlajs/parla/commit/fe8f70f596e9459ffbbd5da152ab0aa0d0fcaea1), [`d98e381`](https://github.com/parlajs/parla/commit/d98e381ae122d42d3d48d14c7527bc9b72e63def), [`8f67cff`](https://github.com/parlajs/parla/commit/8f67cff5a1f2dcdbdfacc6d750e5dea415f74491), [`8f67cff`](https://github.com/parlajs/parla/commit/8f67cff5a1f2dcdbdfacc6d750e5dea415f74491), [`8f67cff`](https://github.com/parlajs/parla/commit/8f67cff5a1f2dcdbdfacc6d750e5dea415f74491), [`8f67cff`](https://github.com/parlajs/parla/commit/8f67cff5a1f2dcdbdfacc6d750e5dea415f74491), [`8f67cff`](https://github.com/parlajs/parla/commit/8f67cff5a1f2dcdbdfacc6d750e5dea415f74491), [`8f67cff`](https://github.com/parlajs/parla/commit/8f67cff5a1f2dcdbdfacc6d750e5dea415f74491), [`8f67cff`](https://github.com/parlajs/parla/commit/8f67cff5a1f2dcdbdfacc6d750e5dea415f74491), [`8f67cff`](https://github.com/parlajs/parla/commit/8f67cff5a1f2dcdbdfacc6d750e5dea415f74491), [`6088196`](https://github.com/parlajs/parla/commit/6088196288509c2fccad6c322150cc0d071bfa39)]:
+  - @parlajs/core@0.3.0
+
 ## 0.2.1
 
 ### Patch Changes
