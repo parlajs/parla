@@ -19,6 +19,7 @@ const SCRIPT = `import { useParla } from '@parlajs/vue';\n${IMPORTS}const { t } 
 
 /** A file per framework, whose script reads `a` once. */
 const FILES = {
+  astro: `---\n${SCRIPT}---\n<p>{t.a.x()}</p>`,
   svelte: `<script>\n${SCRIPT}</script>\n<p>{t.a.x()}</p>`,
   vue: `<script setup>\n${SCRIPT}</script>\n<template><p>{{ t.a.x() }}</p></template>`,
 } as const;
@@ -62,7 +63,7 @@ describe('a template whose framework’s compiler is not installed', () => {
         level: 'warning',
         code: 'missing-parser',
         file: path.join(dir, `src/A.${framework}`),
-        message: `\`${framework}\` is not installed, so what each .${framework} file names counts as read`,
+        message: `${framework === 'astro' ? '`astro` 7.3 or later' : `\`${framework}\``} is not installed, so what each .${framework} file names counts as read`,
       })),
     ]);
   });

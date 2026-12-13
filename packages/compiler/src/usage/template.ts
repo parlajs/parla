@@ -1,6 +1,5 @@
 import { parserOf } from './parsers/load.ts';
 import type { Framework } from './parsers/missing.ts';
-import { templateParts } from './templates.ts';
 import { scriptView } from './view.ts';
 import type { ScriptView, TemplateParts } from './view.ts';
 
@@ -13,14 +12,11 @@ export const frameworkOf = (path: string): Framework | undefined =>
 // What a file whose parser gave up holds: nothing it can place, so what it names counts as read.
 const UNREAD: TemplateParts = { scripts: [], expressions: [], partial: true, jsx: false };
 
-/** A file's parts, by its framework's parser, or by the scan's own tokenizer until one reads it. */
+/** A file's parts, by its framework's parser; undefined when the app has not installed it. */
 async function partsOf(
   file: { path: string; text: string },
   framework: Framework,
 ): Promise<TemplateParts | undefined> {
-  if (framework === 'astro') {
-    return templateParts(file.text);
-  }
   const parse = await parserOf(framework);
   if (!parse) {
     return undefined;

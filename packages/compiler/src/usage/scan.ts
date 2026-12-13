@@ -227,12 +227,12 @@ export async function scanUsages(
   if (!PARSED.test(file.path)) {
     return unparsed(file.text, undefined);
   }
-  // Nested past the parser's stack, which crashes the process: a framework's may be native too.
-  if (tooDeep(file.text)) {
+  const framework = frameworkOf(file.path);
+  // Nested past the parser's stack, which crashes the process, as Astro's would.
+  if (tooDeep(file.text, framework === 'astro')) {
     return { ...unparsed(file.text, callees), unscanned: true };
   }
   try {
-    const framework = frameworkOf(file.path);
     const view = framework ? await templateView(file, framework) : undefined;
     if (view && 'missing' in view) {
       return { ...unparsed(file.text, callees), missing: view.missing };

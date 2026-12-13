@@ -26,8 +26,8 @@ export default defineConfig({
       ],
     },
     'packages/compiler': {
-      // imported by a specifier the scan computes, as an optional peer
-      ignoreDependencies: ['svelte', 'vue'],
+      // imported by a specifier the scan computes, as an optional peer; Astro's compiler through `astro`
+      ignoreDependencies: ['astro', 'svelte', 'vue', '@astrojs/compiler-rs'],
     },
     'packages/format-icu': {
       // the types of `@messageformat/parser` import `moo`; `skipLibCheck: false` needs them

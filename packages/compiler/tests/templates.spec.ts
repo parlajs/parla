@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { importPeer } from '../src/usage/parsers/peer.ts';
+import { countsUtf16, importPeer } from '../src/usage/parsers/peer.ts';
 import { scanUsages } from '../src/usage/scan.ts';
 
 const IMPORTS = "import { a } from './parla/namespaces/a.js';\n";
@@ -88,22 +88,20 @@ describe('template blocks', () => {
     await expect(scanEach('A.astro', astro)).resolves.toStrictEqual(readsX(astro));
   });
 
-  it('reads Astro’s frontmatter closed by an indented fence, and keeps whole one it cannot find', async () => {
+  it('reads Astro’s frontmatter as Astro’s compiler fences it, and keeps whole one that does not parse', async () => {
     const body = `${IMPORTS}const t = await parla.load([a]);`;
-    const indented = [
+    const fenced = [
       `---\n${body}\n  ---\n<p>{t.a.x()}</p>`,
       `---\n${body}\n\t---\n<p>{t.a.x()}</p>`,
-    ];
-    await expect(scanEach('A.astro', indented)).resolves.toStrictEqual(readsX(indented));
-    const unfenced = [
       `---${body}\n---\n<p>{t.a.x()}</p>`,
       `---js\n${body}\n---\n<p>{t.a.x()}</p>`,
       `---\n${body} ---\n<p>{t.a.x()}</p>`,
     ];
-    const whole = { keys: [], escaped: ['a'] };
-    await expect(scanEach('A.astro', unfenced)).resolves.toStrictEqual(
-      Object.fromEntries(unfenced.map((text) => [text, whole])),
-    );
+    await expect(scanEach('A.astro', fenced)).resolves.toStrictEqual(readsX(fenced));
+    const broken = `---\n${body}\nimport x\n---\n<p>{t.a.x()}</p>`;
+    await expect(scanEach('A.astro', [broken])).resolves.toStrictEqual({
+      [broken]: { keys: [], escaped: ['a'] },
+    });
   });
 
   it('reads typed Svelte heads, Astro comments and Vue classes without keeping a namespace whole', async () => {
@@ -250,12 +248,20 @@ describe('template parsers', () => {
     );
   });
 
+  it('takes Astro’s compiler from 0.4, which counts offsets as JavaScript does', () => {
+    expect(
+      ['0.3.2', '0.4.0', '0.5.3', '1.0.0'].map((version) => countsUtf16(version)),
+    ).toStrictEqual([false, true, true, true]);
+  });
+
   it('places each key past text in other scripts and emoji', async () => {
     const markup = '<p title="é😀">é😀{t.a.x()}</p>{t.a.y()}';
     await expect(keysAt('A.svelte', `${SVELTE}<!-- 😀 -->${markup}`)).resolves.toStrictEqual([
       'x',
       'y',
     ]);
+    const astro = `---\n// 😀\n${IMPORTS}const t = await parla.load([a]);\n---\n<!-- 😀 -->${markup}`;
+    await expect(keysAt('A.astro', astro)).resolves.toStrictEqual(['x', 'y']);
     const vue = `${VUE}<template><!-- 😀 --><p title="é😀">é😀{{ t.a.x() }}</p><p :title="t.a.y()" /></template><style>p::after { content: '😀'; color: v-bind('t.a.z()'); }</style>`;
     await expect(keysAt('A.vue', vue)).resolves.toStrictEqual(['x', 'y', 'z']);
   });
@@ -273,6 +279,26 @@ describe('template parsers', () => {
     const deep = `${SVELTE}${'<div>'.repeat(3000)}{t.a.x()}${'</div>'.repeat(3000)}`;
     const scan = await scanUsages({ path: 'A.svelte', text: deep });
     expect([scan.unscanned, [...scan.escaped]]).toStrictEqual([true, ['a']]);
+  });
+
+  it('reads an Astro script Astro’s compiler parses, but not a JSON one', async () => {
+    const astro = [
+      `${ASTRO}<script type="application/json">{ "x": "{" }</script><p>{t.a.x()}</p>`,
+      `${ASTRO}<script is:inline>window.n = 1;</script><p>{t.a.x()}</p>`,
+    ];
+    await expect(scanEach('A.astro', astro)).resolves.toStrictEqual(readsX(astro));
+    const broken = `${ASTRO}<script is:inline>window.n = {</script><p>{t.a.x()}</p>`;
+    await expect(scanEach('A.astro', [broken])).resolves.toStrictEqual({
+      [broken]: { keys: ['x'], escaped: ['a'] },
+    });
+  });
+
+  it('reads as nested too deeply an Astro file past what its native compiler can take', async () => {
+    const deep = `${ASTRO}${'<div>'.repeat(3000)}{t.a.x()}${'</div>'.repeat(3000)}`;
+    const scan = await scanUsages({ path: 'A.astro', text: deep });
+    expect([scan.unscanned, [...scan.escaped]]).toStrictEqual([true, ['a']]);
+    const flat = `${ASTRO}${'<div><br><img src="x" /></div>'.repeat(3000)}{t.a.x()}`;
+    await expect(scanEach('A.astro', [flat])).resolves.toStrictEqual(readsX([flat]));
   });
 
   it('reads `v-pre` content as text, as Vue does', async () => {
