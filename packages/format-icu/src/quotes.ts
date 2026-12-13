@@ -123,7 +123,7 @@ class Scan {
 
 /**
  * Reads quotes as FormatJS does, where the parser differs: `'<`, `'>`, a style's, and `'#` outside a
- * plural's case, where `#` is text; an unclosed quote is an error. A quote becomes marks of its
+ * plural's case, where `#` is text too; an unclosed quote is an error. A quote becomes marks of its
  * length, which positions keep.
  */
 export function quote(source: string, marks: Marks): string {
@@ -143,8 +143,8 @@ export function quote(source: string, marks: Marks): string {
     } else {
       if (char === '}' && scan.stack.length > 1) {
         scan.stack.pop();
-      } else if (char === '#' && scan.stack.findLast((f) => f !== 'style') === 'text') {
-        // A select's case is text, `#` too: the parser, not strict, reads a plural's `#` there.
+      } else if (char === '#' && frame !== 'plural') {
+        // Only a plural's own case reads `#`: the parser, not strict, reads it in a select's or a style.
         scan.out[scan.i] = marks.hash;
       }
       scan.i += 1;
