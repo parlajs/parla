@@ -305,6 +305,19 @@ const ready = parla.load([a]);`;
       keys('const { a: m } = await parla.load([a]);\nuseMemo(() => m.title(), [m]);'),
       keys('const { t } = useParla([a]);\nuseMemo(() => t.a.title(), [t.a!, t.a.errors]);'),
     ]).toStrictEqual([['title', 'hello'], ['title'], ['title']]);
+    const compares = [
+      'useImperativeHandle(ref, () => ({}), [t]);',
+      'React.useCallback(() => 0, [t]);',
+    ].map((hook) => `const { t } = useParla([a]);\n${hook}`);
+    const reads = [
+      'useReducer((s) => s, [t]);',
+      'useCustom(() => 0, [t]);',
+      'useImperativeHandle(() => ({}), [t]);',
+    ].map((hook) => `const { t } = useParla([a]);\n${hook}`);
+    expect(escapedEach([...compares, ...reads])).toStrictEqual({
+      ...Object.fromEntries(compares.map((text) => [text, []])),
+      ...Object.fromEntries(reads.map((text) => [text, ['a']])),
+    });
   });
 
   it('tells apart a `t` per block of one function', () => {

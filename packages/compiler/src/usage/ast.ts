@@ -46,6 +46,10 @@ export function segmentOf({ computed, property }: Node): Segment | undefined {
   return name === undefined ? undefined : { name, start: start + 1, end: end - 1 };
 }
 
+/** A callee's name, `f` in `f()` or `x.f()`; undefined for any other. */
+export const calleeName = (callee: Node): string | undefined =>
+  callee.type === 'Identifier' ? (callee['name'] as string) : segmentOf(callee)?.name;
+
 /** `t.cart.items` → root `t`, segments `cart` and `items`; undefined unless its root is a name or `name()`. */
 export function memberChain(node: Node): Chain | undefined {
   const members: Array<Node> = [];

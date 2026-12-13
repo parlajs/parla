@@ -1,9 +1,17 @@
 import { Visitor } from 'oxc-parser';
 
-import { segmentOf, WRAPPERS } from './ast.ts';
+import { calleeName, WRAPPERS } from './ast.ts';
 import type { Node } from './ast.ts';
 
-const HOOK = /^use[A-Z]/;
+// React's hooks that only compare the array at this argument: `useReducer` reads its own.
+const DEPENDENCIES: ReadonlyMap<string, number> = new Map([
+  ['useEffect', 1],
+  ['useLayoutEffect', 1],
+  ['useInsertionEffect', 1],
+  ['useMemo', 1],
+  ['useCallback', 1],
+  ['useImperativeHandle', 2],
+]);
 
 /** What hooks' dependency arrays hold, `[t.a, m]`, past wrappers: a hook only compares them. */
 export function hookDeps(program: Node): Set<Node> {
@@ -11,11 +19,10 @@ export function hookDeps(program: Node): Set<Node> {
   new Visitor({
     CallExpression(expression): void {
       const call = expression as unknown as Node;
-      const callee = call['callee'] as Node;
-      const [effect, list, ...rest] = call['arguments'] as Array<Node>;
-      const hook = callee.type === 'Identifier' ? callee['name'] : segmentOf(callee)?.name;
+      const at = DEPENDENCIES.get(calleeName(call['callee'] as Node) ?? '');
+      const args = call['arguments'] as Array<Node>;
+      const [effect, list, ...rest] = at === undefined ? [] : args.slice(at - 1);
       if (
-        !HOOK.test(String(hook)) ||
         !effect?.type.endsWith('FunctionExpression') ||
         list?.type !== 'ArrayExpression' ||
         rest.length > 0
