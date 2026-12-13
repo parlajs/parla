@@ -3,7 +3,7 @@ import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { checkInstance, loadShown, showing } from '../src/adapter.ts';
 import {
   createParla,
-  direction,
+  textDirection,
   escapeHtml,
   matchLocale,
   parseAcceptLanguage,
@@ -1081,12 +1081,12 @@ describe(matchLocale, () => {
   });
 });
 
-describe(direction, () => {
+describe(textDirection, () => {
   it('follows the script, written or likely', () => {
     const tags = ['ar', 'he', 'ur-PK', 'pa-PK', 'ku-IQ', 'az-Arab', 'ur-Aran', 'ks_Arab_IN', 'iw'];
-    expect(tags.filter((tag) => direction(tag) !== 'rtl')).toStrictEqual([]);
+    expect(tags.filter((tag) => textDirection(tag) !== 'rtl')).toStrictEqual([]);
     const others = ['en', 'zh-TW', 'ar-Latn', 'pa-IN', 'ks-Deva', 'de-IT-x-sappada', 'not a tag'];
-    expect(others.filter((tag) => direction(tag) !== 'ltr')).toStrictEqual([]);
+    expect(others.filter((tag) => textDirection(tag) !== 'ltr')).toStrictEqual([]);
   });
 
   it('agrees with ICU on every two-letter language', () => {
@@ -1098,7 +1098,7 @@ describe(direction, () => {
     );
     // Node 22 has the getter only.
     const icu = locales.map((l) => (l.textInfo ?? l.getTextInfo()).direction);
-    expect(tags.filter((tag, i) => direction(tag) !== icu[i])).toStrictEqual([]);
+    expect(tags.filter((tag, i) => textDirection(tag) !== icu[i])).toStrictEqual([]);
   });
 
   it('follows the script subtag, then the language, where Intl.Locale is missing', () => {
@@ -1107,9 +1107,9 @@ describe(direction, () => {
       vi.unstubAllGlobals();
     });
     const tags = ['ar', 'he-IL', 'pa-Arab', 'ur_PK', 'ar-EG-u-nu-latn'];
-    expect(tags.filter((tag) => direction(tag) !== 'rtl')).toStrictEqual([]);
+    expect(tags.filter((tag) => textDirection(tag) !== 'rtl')).toStrictEqual([]);
     const others = ['en', 'ar-Latn', 'zh-Hant', '1234', 'en-US-u-nu-arab', 'en-x-arab'];
-    expect(others.filter((tag) => direction(tag) !== 'ltr')).toStrictEqual([]);
+    expect(others.filter((tag) => textDirection(tag) !== 'ltr')).toStrictEqual([]);
   });
 });
 

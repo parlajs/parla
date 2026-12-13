@@ -46,11 +46,11 @@ switched.
 ## `<html lang dir>`
 
 ```ts
-import { direction } from '@parlajs/core';
+import { textDirection } from '@parlajs/core';
 
 const sync = () => {
   document.documentElement.lang = parla.locale;
-  document.documentElement.dir = direction(parla.locale);
+  document.documentElement.dir = textDirection(parla.locale);
 };
 sync();
 parla.subscribe(sync);
