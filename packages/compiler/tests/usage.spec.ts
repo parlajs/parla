@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -23,6 +23,11 @@ function put(file: string, content: unknown): void {
   const target = path.join(dir, file);
   mkdirSync(path.dirname(target), { recursive: true });
   writeFileSync(target, typeof content === 'string' ? content : JSON.stringify(content));
+}
+
+/** A symbolic link at `file` to `target`; a junction, Windows' link to a folder, takes no privilege. */
+function link(target: string, file: string, type: 'file' | 'junction'): void {
+  symlinkSync(path.join(dir, target), path.join(dir, file), type);
 }
 
 const read = (file: string): string => readFileSync(path.join(dir, 'src/parla', file), 'utf8');
@@ -558,6 +563,18 @@ describe('usage', () => {
     const { result } = await rebuild();
     expect(unused(result)).toStrictEqual(['a:gone', 'a:extra.p']);
     expect(cut('messages/en/a.js')).not.toContain('Gone');
+  });
+
+  it('reads files and folders through symbolic links, and ends a loop of them', async () => {
+    config({ include: ['src/**/*.tsx'], exclude: ['src/skipped/**'] });
+    put('linked/Bye.tsx', `${IMPORTS}const { t } = useParla([b]);\nt.b.bye();\n`);
+    put('shared/deep/Extra.tsx', `${IMPORTS}const { t } = useParla([a]);\nt.a.extra.p();\n`);
+    link('linked/Bye.tsx', 'src/Bye.tsx', 'file');
+    link('shared', 'src/shared', 'junction');
+    link('shared', 'shared/deep/loop', 'junction');
+    link('missing.tsx', 'src/Broken.tsx', 'file');
+    const { result } = await rebuild();
+    expect(unused(result)).toStrictEqual(['a:gone']);
   });
 
   it('takes a usage field set to undefined as left out', async () => {

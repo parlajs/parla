@@ -1,10 +1,11 @@
-import { glob, open, readFile } from 'node:fs/promises';
+import { open, readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import type { ResolvedConfig } from '../config/config.ts';
 
 import { mentionedNamespaces, mentionsLoader } from './namespaces.ts';
 import type { Scan } from './scan.ts';
+import { sourceFiles } from './sources.ts';
 
 /** What a namespace's sources read: keys, groups whose every key may be read, or anything. */
 export interface Used {
@@ -86,16 +87,7 @@ export async function usedKeys(
   };
   // The first file whose module path, built at run time, may load any namespace's.
   let anywhere: string | undefined;
-  const files: Array<string> = [];
-  for await (const entry of glob(usage.include, {
-    cwd: root,
-    exclude: ['**/node_modules/**', ...usage.exclude],
-    withFileTypes: true,
-  })) {
-    if (entry.isFile()) {
-      files.push(path.resolve(root, entry.parentPath, entry.name));
-    }
-  }
+  const files = await sourceFiles(usage, root);
   // By path, as a glob's order is the file system's and a diagnostic names the first.
   for (const file of files.toSorted()) {
     // oxlint-disable-next-line no-await-in-loop -- one at a time: a large app's files at once would run out of handles
