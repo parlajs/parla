@@ -1,6 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
-import { createApp, defineComponent, h, nextTick, shallowRef, Suspense } from 'vue';
+import {
+  createApp,
+  defineComponent,
+  h,
+  nextTick,
+  onErrorCaptured,
+  shallowRef,
+  Suspense,
+} from 'vue';
 import type { App, Component, PropType, VNode } from 'vue';
 import { renderToString } from 'vue/server-renderer';
 
@@ -428,7 +436,16 @@ describe('@parlajs/vue', () => {
       },
     } as Namespace<'down', ShopKind, 'en' | 'it'>;
     const parla = createParla({ catalog: { ...catalog } });
-    const app = createApp(() => h(ParlaLoad, { namespaces: [down] }, { default: () => h('s') }));
+    const app = createApp({
+      setup() {
+        const { pending } = useLocale();
+        // A new array at each render, as a template's.
+        return (): Array<VNode> => [
+          h('i', String(pending.value)),
+          h(ParlaLoad, { namespaces: [down] }, { default: () => h('s') }),
+        ];
+      },
+    });
     apps.push(app.use(parla));
     const errors: Array<unknown> = [];
     app.config.errorHandler = (error): void => {
@@ -444,13 +461,48 @@ describe('@parlajs/vue', () => {
       expect(parla.pending).toBe(true);
     });
     await nextTick();
-    expect(attempts).toBe(1);
+    expect([text('i'), attempts]).toStrictEqual(['true', 1]);
     held.resolve(undefined);
     await switching;
     await vi.waitFor(() => {
       expect(document.querySelector('s')).not.toBeNull();
     });
     expect([attempts, errors]).toStrictEqual([1, [new Error('offline')]]);
+  });
+
+  it('ParlaLoad downloads a failed namespace once, though the parent showing it passes a new array', async () => {
+    let attempts = 0;
+    const down = {
+      name: 'down',
+      load: {
+        en: async () => {
+          attempts += 1;
+          return offline();
+        },
+        it: offline,
+      },
+    } as Namespace<'down', ShopKind, 'en' | 'it'>;
+    const Page = defineComponent({
+      components: { ParlaLoad },
+      setup() {
+        const failure = shallowRef<Error>();
+        onErrorCaptured((error) => {
+          failure.value = error;
+          return false;
+        });
+        return { failure, down };
+      },
+      template:
+        '<em v-if="failure">{{ failure.message }}</em><ParlaLoad :namespaces="[down]"><s /></ParlaLoad>',
+    });
+    const app = createApp(Page).use(createParla({ catalog: { ...catalog } }));
+    apps.push(app);
+    app.mount(document.body);
+    await vi.waitFor(() => {
+      expect(text('em')).toBe('offline');
+    });
+    await wait(100);
+    expect(attempts).toBe(1);
   });
 
   it('keeps the locale where a namespace still downloading fails for the switch', async () => {

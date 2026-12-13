@@ -17,9 +17,18 @@ export const ParlaLoad = defineComponent({
   setup(props, { slots }) {
     const parla = useInstance();
     const instance = parla.value;
+    // A template makes a new array at each render; Vue 3.5.0 passes a computed no previous value.
+    let last: ReadonlyArray<Namespace> = [];
+    const namespaces = computed(() => {
+      const list = props.namespaces;
+      if (list.length !== last.length || list.some((ns, i) => ns !== last[i])) {
+        last = list;
+      }
+      return last;
+    });
     // Retained while shown, so a switch loads them.
     watch(
-      () => props.namespaces,
+      namespaces,
       (list, _, onCleanup) => {
         onCleanup(instance.retain(list));
       },
@@ -32,7 +41,7 @@ export const ParlaLoad = defineComponent({
       // oxlint-disable-next-line typescript/promise-function-async -- `async` would hide `status`
       () =>
         loadShown(instance, {
-          namespaces: props.namespaces,
+          namespaces: namespaces.value,
           locale: locale.value,
         }) as Promise<unknown> & { status?: string },
     );
