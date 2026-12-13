@@ -381,6 +381,48 @@ describe('@parlajs/vue', () => {
     expect(text('h1')).toBe('Negozio');
   });
 
+  it('ParlaLoad downloads a failed namespace again for a new locale, not at a re-render', async () => {
+    let attempts = 0;
+    const held = Promise.withResolvers<undefined>();
+    const down = {
+      name: 'down',
+      load: {
+        en: async () => {
+          attempts += 1;
+          return offline();
+        },
+        it: async () => {
+          await held.promise;
+          return shop.load.it();
+        },
+      },
+    } as Namespace<'down', ShopKind, 'en' | 'it'>;
+    const parla = createParla({ catalog: { ...catalog } });
+    const app = createApp(() => h(ParlaLoad, { namespaces: [down] }, { default: () => h('s') }));
+    apps.push(app.use(parla));
+    const errors: Array<unknown> = [];
+    app.config.errorHandler = (error): void => {
+      errors.push(error);
+    };
+    app.mount(document.body);
+    await vi.waitFor(() => {
+      expect(errors).toHaveLength(1);
+    });
+    // `pending` re-renders the tree.
+    const switching = parla.switchLocale('it');
+    await vi.waitFor(() => {
+      expect(parla.pending).toBe(true);
+    });
+    await nextTick();
+    expect(attempts).toBe(1);
+    held.resolve(undefined);
+    await switching;
+    await vi.waitFor(() => {
+      expect(document.querySelector('s')).not.toBeNull();
+    });
+    expect([attempts, errors]).toStrictEqual([1, [new Error('offline')]]);
+  });
+
   it('keeps the locale where a namespace still downloading fails for the switch', async () => {
     const failing: typeof shop = {
       name: 'shop',
