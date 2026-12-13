@@ -447,10 +447,39 @@ describe('@parlajs/vue', () => {
     expect(listeners.size).toBe(0);
   });
 
+  it.each([['ParlaLoad'], ['useParla']])(
+    '%s keeps nothing for switches after rendering on a server',
+    async (reader) => {
+      const kept: typeof shop = {
+        name: 'shop',
+        load: { en: shop.load.en, it: vi.fn<Loader>(shop.load.it) },
+      };
+      const Kept = defineComponent({
+        setup: () => useParla([kept]),
+        template: '<h1>{{ t.shop.title() }}</h1>',
+      });
+      const parla = createParla({ catalog: { ...catalog } });
+      await parla.load([kept]);
+      // Ends what the load kept.
+      parla.retain([kept])();
+      // An instance reused across renders, as a static build renders a page per locale.
+      const app = createApp(() =>
+        reader === 'ParlaLoad' ? h(ParlaLoad, { namespaces: [kept] }) : h(Kept),
+      ).use(parla);
+      await expect(renderToString(app)).resolves.toBe(
+        reader === 'ParlaLoad' ? '<!---->' : '<h1>Shop</h1>',
+      );
+      await parla.switchLocale('it');
+      expect(kept.load.it).not.toHaveBeenCalled();
+    },
+  );
+
   it('shows a locale switched to while a Suspense waits', async () => {
     const info = vi.spyOn(console, 'info').mockReturnValue();
-    const parla = createParla({ catalog });
+    const parla = createParla({ catalog: { ...catalog } });
     await parla.load([shop]);
+    // Only what the waiting tree retains has the switch load it.
+    parla.retain([shop])();
     const data = Promise.withResolvers<string>();
     const Slow = defineComponent({
       async setup() {
