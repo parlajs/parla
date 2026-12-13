@@ -1,5 +1,51 @@
 # @parlajs/core
 
+## 0.3.0
+
+### Minor Changes
+
+- [#265](https://github.com/parlajs/parla/pull/265) [`8f67cff`](https://github.com/parlajs/parla/commit/8f67cff5a1f2dcdbdfacc6d750e5dea415f74491) - feat!: `@parlajs/core/adapter` holds what the adapters share, and `@parlajs/core/app` what they re-export
+
+  An adapter imports `checkInstance` and `parlaMessage` from `@parlajs/core/adapter`, and loads through
+  its `loadShown`.
+
+- [#265](https://github.com/parlajs/parla/pull/265) [`8f67cff`](https://github.com/parlajs/parla/commit/8f67cff5a1f2dcdbdfacc6d750e5dea415f74491) - feat!: `switchLocale` resolves `false` once a later switch took its place
+
+  Persist a locale only when `await switchLocale(locale)` is `true`.
+
+- [#265](https://github.com/parlajs/parla/pull/265) [`8f67cff`](https://github.com/parlajs/parla/commit/8f67cff5a1f2dcdbdfacc6d750e5dea415f74491) - feat!: a switch loads only what is on screen, which `useParla` and `<ParlaLoad>` retain while shown
+
+  Code outside a framework that shows namespaces a component shows too calls `parla.retain([…])`, and
+  the function it returns once it stops: its release ends what a `load` that finished before it kept.
+
+- [#266](https://github.com/parlajs/parla/pull/266) [`6088196`](https://github.com/parlajs/parla/commit/6088196288509c2fccad6c322150cc0d071bfa39) - refactor!: `direction(locale)` is now `textDirection(locale)`
+
+  Rename the import: `import { textDirection } from '@parlajs/react'`.
+
+### Patch Changes
+
+- [#269](https://github.com/parlajs/parla/pull/269) [`fe8f70f`](https://github.com/parlajs/parla/commit/fe8f70f596e9459ffbbd5da152ab0aa0d0fcaea1) - perf: an instance nothing subscribes to takes 300 bytes less memory, a tenth of it
+
+- [#269](https://github.com/parlajs/parla/pull/269) [`fe8f70f`](https://github.com/parlajs/parla/commit/fe8f70f596e9459ffbbd5da152ab0aa0d0fcaea1) - perf: an instance's first `load` takes a fifth less time
+
+- [#269](https://github.com/parlajs/parla/pull/269) [`fe8f70f`](https://github.com/parlajs/parla/commit/fe8f70f596e9459ffbbd5da152ab0aa0d0fcaea1) - perf: the runtime is 52 bytes smaller gzipped
+
+- [#269](https://github.com/parlajs/parla/pull/269) [`fe8f70f`](https://github.com/parlajs/parla/commit/fe8f70f596e9459ffbbd5da152ab0aa0d0fcaea1) - perf: a text param is written 13% faster
+
+- [#252](https://github.com/parlajs/parla/pull/252) [`d98e381`](https://github.com/parlajs/parla/commit/d98e381ae122d42d3d48d14c7527bc9b72e63def) - docs: the READMEs cover every framework adapter
+
+- [#265](https://github.com/parlajs/parla/pull/265) [`8f67cff`](https://github.com/parlajs/parla/commit/8f67cff5a1f2dcdbdfacc6d750e5dea415f74491) - fix: without `Intl.Locale`, `matchLocale` and `direction` read no extension subtag as a script or region
+
+- [#265](https://github.com/parlajs/parla/pull/265) [`8f67cff`](https://github.com/parlajs/parla/commit/8f67cff5a1f2dcdbdfacc6d750e5dea415f74491) - fix: a failed load is tried again at the next call, not a second later
+
+- [#265](https://github.com/parlajs/parla/pull/265) [`8f67cff`](https://github.com/parlajs/parla/commit/8f67cff5a1f2dcdbdfacc6d750e5dea415f74491) - fix: `matchLocale` matches `es_ES` to a supported `es-ES` before `es`
+
+- [#265](https://github.com/parlajs/parla/pull/265) [`8f67cff`](https://github.com/parlajs/parla/commit/8f67cff5a1f2dcdbdfacc6d750e5dea415f74491) - fix: `:number` keeps every digit of a bigint, and a bigint option formats
+
+- [#265](https://github.com/parlajs/parla/pull/265) [`8f67cff`](https://github.com/parlajs/parla/commit/8f67cff5a1f2dcdbdfacc6d750e5dea415f74491) - fix: a route's `parla.load` while Svelte holds a switch back loads the locale on screen too, so its page no longer throws
+
+- [#265](https://github.com/parlajs/parla/pull/265) [`8f67cff`](https://github.com/parlajs/parla/commit/8f67cff5a1f2dcdbdfacc6d750e5dea415f74491) - fix: a listener that throws no longer stops a switch nor the listeners after it
+
 ## 0.2.1
 
 ### Patch Changes
