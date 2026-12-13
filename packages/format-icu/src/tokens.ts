@@ -50,17 +50,34 @@ export function limitVariants(tokens: ReadonlyArray<Token>): void {
   }
 }
 
-/** `{n}` in a plural of `n` with an offset is a plain number: the converter takes it for `#`. */
-export function keepNumbers(tokens: ReadonlyArray<Token>, offset?: string): Array<Token> {
+/** The arguments of plurals with an offset. */
+function offsetArgs(tokens: ReadonlyArray<Token>, out = new Set<string>()): Set<string> {
+  for (const token of tokens) {
+    if ('cases' in token) {
+      if (token.pluralOffset) {
+        out.add(token.arg);
+      }
+      for (const c of token.cases) {
+        offsetArgs(c.tokens, out);
+      }
+    }
+  }
+  return out;
+}
+
+/** `{n}` is plain where a plural of `n` has an offset: the converter's `.input` offsets every one. */
+export function keepNumbers(
+  tokens: ReadonlyArray<Token>,
+  offset: ReadonlySet<string> = offsetArgs(tokens),
+): Array<Token> {
   return tokens.map((token) => {
-    if (token.type === 'argument' && token.arg === offset) {
+    if (token.type === 'argument' && offset.has(token.arg)) {
       return { type: 'function', arg: token.arg, key: 'number', ctx: token.ctx };
     }
     if ('cases' in token) {
-      const own = token.pluralOffset ? token.arg : offset;
       return {
         ...token,
-        cases: token.cases.map((c) => ({ ...c, tokens: keepNumbers(c.tokens, own) })),
+        cases: token.cases.map((c) => ({ ...c, tokens: keepNumbers(c.tokens, offset) })),
       };
     }
     return token;

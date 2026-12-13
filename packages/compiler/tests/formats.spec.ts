@@ -127,6 +127,7 @@ describe('ICU, against intl-messageformat', () => {
 
   it.each([
     '{n, plural, offset:1 =0 {none} =1 {{n}} one {{n} and # more} other {{n} and # more}}',
+    '{ n } of {n, plural, offset:1 =0 {none} other {# more}}',
     '{n, plural, one {{n, number, ::.0} item} other {{n, number, ::.0} items}}',
     '{n, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}',
     '{n, plural, other {{g, select, a {# in select} other {#}}}}',
