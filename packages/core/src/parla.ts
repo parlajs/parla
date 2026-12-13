@@ -68,18 +68,24 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
     { locale, key }: { locale: string; key: string },
   ): Promise<object> => {
     try {
-      await Promise.all(list.map(async ([, id]) => accessor(id, locale)));
+      await Promise.all(
+        list.map(async ([, id]) => {
+          try {
+            await accessor(id, locale);
+          } catch (error) {
+            // A switch loads what did load: one that never did would fail every switch after it.
+            if (!held.has(id) && !locales.some((l) => isLoaded(id, l))) {
+              asked.delete(id);
+              loose.delete(id);
+            }
+            throw error;
+          }
+        }),
+      );
       const value = valuesOf(list, locale);
       void Object.assign(translations.get(key) as object, { status: 'fulfilled', value });
       return value;
     } catch (error) {
-      // A switch loads what did load: one that never did would fail every switch after it.
-      for (const [, id] of list) {
-        if (!locales.some((l) => isLoaded(id, l))) {
-          asked.delete(id);
-          loose.delete(id);
-        }
-      }
       void Object.assign(translations.get(key) as object, { status: 'rejected', reason: error });
       // Forgotten at once, so the next `load` tries again.
       translations.delete(key);

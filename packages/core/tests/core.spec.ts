@@ -450,6 +450,53 @@ describe(createParla, () => {
     expect([parla.locale, parla.error]).toStrictEqual(['it', undefined]);
   });
 
+  it('keeps for switches a namespace still downloading in a list that failed on another', async () => {
+    const { common, checkout, calls } = makeNamespaces();
+    const held = Promise.withResolvers<undefined>();
+    const slow = {
+      ...checkout,
+      load: {
+        ...checkout.load,
+        en: async (): Promise<MessageModule> => {
+          await held.promise;
+          return checkout.load.en();
+        },
+      },
+    };
+    const offline = {
+      name: 'offline',
+      load: {
+        en: async (): Promise<MessageModule> => Promise.reject(new Error('offline')),
+        it: common.load.it,
+      },
+    };
+    const parla = createParla({ catalog });
+    const first = parla.load([slow]);
+    await expect(parla.load([offline, slow])).rejects.toThrow('offline');
+    held.resolve(undefined);
+    await first;
+    await parla.switchLocale('it');
+    expect(calls).toStrictEqual(['en/checkout', 'it/checkout']);
+    expect(parla.loaded([slow])).toBeDefined();
+  });
+
+  it('reads after a switch what is retained, though its load failed before', async () => {
+    const { checkout } = makeNamespaces();
+    const flaky = {
+      ...checkout,
+      load: {
+        ...checkout.load,
+        en: async (): Promise<MessageModule> => Promise.reject(new Error('offline')),
+      },
+    };
+    const parla = createParla({ catalog });
+    const release = parla.retain([flaky]);
+    await expect(parla.load([flaky])).rejects.toThrow('offline');
+    await parla.switchLocale('it');
+    expect(parla.loaded([flaky])).toBeDefined();
+    release();
+  });
+
   it('loads for a switch what is retained, though never loaded', async () => {
     const { checkout, calls } = makeNamespaces();
     const parla = createParla({ catalog });
