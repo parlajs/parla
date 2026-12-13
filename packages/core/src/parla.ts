@@ -185,17 +185,14 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
         loose.delete(id);
         held.set(id, (held.get(id) ?? 0) + 1);
       }
-      let released = false;
       return () => {
-        if (!released) {
-          released = true;
-          for (const id of retained) {
-            const count = (held.get(id) ?? 1) - 1;
-            if (count > 0) {
-              held.set(id, count);
-            } else {
-              held.delete(id);
-            }
+        // Emptied, so a second call releases nothing.
+        for (const id of retained.splice(0)) {
+          const count = (held.get(id) ?? 1) - 1;
+          if (count > 0) {
+            held.set(id, count);
+          } else {
+            held.delete(id);
           }
         }
       };
