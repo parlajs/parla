@@ -52,15 +52,13 @@ export const ParlaLoad = defineComponent({
     // A rejection reaches `onErrorCaptured` and `errorHandler`; a server then renders the fallback.
     const load = async (): Promise<void> => {
       const promise = loading.value;
-      if (!ready.value) {
-        try {
-          await promise;
-          settled.value = promise;
-        } catch (error) {
-          // A locale or list no longer shown fails nothing.
-          if (promise === loading.value) {
-            throw error;
-          }
+      try {
+        await promise;
+        settled.value = promise;
+      } catch (error) {
+        // A locale or list no longer shown fails nothing.
+        if (promise === loading.value) {
+          throw error;
         }
       }
     };
