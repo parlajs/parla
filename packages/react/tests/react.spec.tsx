@@ -3,7 +3,7 @@ import { Component, startTransition, StrictMode, Suspense, useLayoutEffect, useS
 import type { ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { Mock } from 'vitest';
 
 import { createParla, ParlaLoad, ParlaProvider, useLocale, useParla } from '../src/index.ts';
@@ -129,20 +129,38 @@ function English(): ReactNode {
   return <span>ready</span>;
 }
 
+function Reads({ list }: { list: ReadonlyArray<Namespace> }): ReactNode {
+  useParla(list);
+  return <b>ready</b>;
+}
+
 function Status(): ReactNode {
   const { pending, error } = useLocale();
   return <span>{pending ? 'pending' : String((error as Error | undefined)?.message)}</span>;
 }
 
-class Boundary extends Component<{ children: ReactNode }, { error?: Error }> {
-  override state: { error?: Error } = {};
+class Boundary extends Component<{ children: ReactNode }, { error: Error | undefined }> {
+  override state: { error: Error | undefined } = { error: undefined };
 
   static getDerivedStateFromError(error: Error): { error: Error } {
     return { error };
   }
 
   override render(): ReactNode {
-    return this.state.error ? <span>{this.state.error.message}</span> : this.props.children;
+    const { error } = this.state;
+    if (!error) {
+      return this.props.children;
+    }
+    // Resets, as a retry button does.
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          this.setState({ error: undefined });
+        }}>
+        {error.message}
+      </button>
+    );
   }
 }
 
@@ -193,7 +211,9 @@ describe('@parlajs/react', () => {
     const warn = vi.spyOn(console, 'warn').mockReturnValue();
     render(<ParlaProvider parla={createParla({ catalog })} />);
     expect(warn).not.toHaveBeenCalled();
-    render(<ParlaProvider parla={{ ...createParla({ catalog }) }} />);
+    const other = createParla({ catalog });
+    // Without the symbol only this copy's instances have.
+    render(<ParlaProvider parla={Object.fromEntries(Object.entries(other)) as typeof other} />);
     expect(warn.mock.calls).toStrictEqual([
       ['[parla] this instance comes from another copy of @parlajs/core: dedupe it'],
     ]);
@@ -421,6 +441,50 @@ describe('@parlajs/react', () => {
     }
   });
 
+  it('hands a failure to every boundary reading it, however long their siblings render', async () => {
+    const en = vi.fn<Loader>(async () => {
+      await new Promise((resolve) => {
+        setTimeout(resolve, 20);
+      });
+      throw new Error('offline');
+    });
+    const failing: typeof broken = { name: 'broken', load: { en, it: en } };
+    const parla = createParla({ catalog: { ...catalog } });
+    const onCaughtError = vi.fn<(error: unknown) => void>();
+    const global = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+    global.IS_REACT_ACT_ENVIRONMENT = false;
+    const container = document.createElement('div');
+    document.body.append(container);
+    const root = createRoot(container, { onCaughtError });
+    try {
+      root.render(
+        <ParlaProvider parla={parla}>
+          <Boundary>
+            <Suspense fallback="a">
+              <Reads list={[failing]} />
+            </Suspense>
+          </Boundary>
+          <Boundary>
+            <Suspense fallback="b">
+              <Busy />
+              <Busy />
+              <Reads list={[failing]} />
+            </Suspense>
+          </Boundary>
+        </ParlaProvider>,
+      );
+      await vi.waitFor(() => {
+        expect(container.querySelectorAll('button')).toHaveLength(2);
+      });
+      expect(messagesOf(onCaughtError)).toStrictEqual(['offline', 'offline']);
+      expect(en).toHaveBeenCalledTimes(1);
+    } finally {
+      root.unmount();
+      container.remove();
+      global.IS_REACT_ACT_ENVIRONMENT = true;
+    }
+  });
+
   it('ParlaLoad shows its fallback until all its namespaces load, and never at a switch', async () => {
     // A catalog of its own: instances of one catalog share what they loaded.
     const consoleError = vi.spyOn(console, 'error');
@@ -455,6 +519,48 @@ describe('@parlajs/react', () => {
       expect(fallback).not.toHaveBeenCalled();
       expect(consoleError).not.toHaveBeenCalled();
     } finally {
+      root.unmount();
+      container.remove();
+      global.IS_REACT_ACT_ENVIRONMENT = true;
+    }
+  });
+
+  it('never shows the fallback for a switch between a commit and its effects', async () => {
+    const parla = createParla({ catalog: { ...catalog } });
+    // Loaded by a page that left: nothing keeps it for switches.
+    await parla.load([shop]);
+    parla.retain([shop])();
+    const fallback = vi.fn<() => ReactNode>(() => 'loading');
+    function Fallback(): ReactNode {
+      return fallback();
+    }
+    const global = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+    global.IS_REACT_ACT_ENVIRONMENT = false;
+    const container = document.createElement('div');
+    document.body.append(container);
+    // Runs in the microtask after the commit, before React's passive effects.
+    const observer = new MutationObserver(() => {
+      if (container.querySelector('h1')?.textContent === 'Shop') {
+        observer.disconnect();
+        void parla.switchLocale('it');
+      }
+    });
+    observer.observe(container, { childList: true, subtree: true });
+    const root = createRoot(container);
+    try {
+      root.render(
+        <ParlaProvider parla={parla}>
+          <Suspense fallback={<Fallback />}>
+            <Shop />
+          </Suspense>
+        </ParlaProvider>,
+      );
+      await vi.waitFor(() => {
+        expect(container.querySelector('h1')?.textContent).toBe('Negozio');
+      });
+      expect(fallback).not.toHaveBeenCalled();
+    } finally {
+      observer.disconnect();
       root.unmount();
       container.remove();
       global.IS_REACT_ACT_ENVIRONMENT = true;
@@ -501,6 +607,232 @@ describe('@parlajs/react', () => {
     expect(messagesOf(onCaughtError)).toStrictEqual(['offline']);
   });
 
+  it('loads again when the error boundary resets', async () => {
+    let online = false;
+    const flaky: typeof extra = {
+      name: 'extra',
+      load: { en: async () => (online ? extra.load.en() : offline()), it: extra.load.it },
+    };
+    function Hi(): ReactNode {
+      const { t } = useParla([flaky]);
+      return <b>{t.extra.hello()}</b>;
+    }
+    const parla = createParla({ catalog: { ...catalog } });
+    const onCaughtError = vi.fn<(error: unknown) => void>();
+    await act(async () => {
+      render(
+        <ParlaProvider parla={parla}>
+          <Boundary>
+            <Suspense fallback="loading">
+              <Hi />
+            </Suspense>
+          </Boundary>
+        </ParlaProvider>,
+        { onCaughtError },
+      );
+      await expect(parla.load([flaky])).rejects.toThrow('offline');
+    });
+    await expect(screen.findByText('offline')).resolves.toBeDefined();
+    online = true;
+    // A second after the error showed: renders until then are React's.
+    vi.setSystemTime(Date.now() + 1500);
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    await act(async () => {
+      screen.getByRole('button').click();
+      await parla.load([flaky]);
+    });
+    expect(screen.getByText('Hello')).toBeDefined();
+    expect(messagesOf(onCaughtError)).toStrictEqual(['offline']);
+  });
+
+  it('loads again when the error boundary resets more often than once a second', async () => {
+    let online = false;
+    const en = vi.fn<Loader>(async () => (online ? extra.load.en() : offline()));
+    const flaky: typeof extra = { name: 'extra', load: { en, it: extra.load.it } };
+    function Hi(): ReactNode {
+      const { t } = useParla([flaky]);
+      return <b>{t.extra.hello()}</b>;
+    }
+    const parla = createParla({ catalog: { ...catalog } });
+    const onCaughtError = vi.fn<(error: unknown) => void>();
+    await act(async () => {
+      render(
+        <ParlaProvider parla={parla}>
+          <Boundary>
+            <Suspense fallback="loading">
+              <Hi />
+            </Suspense>
+          </Boundary>
+        </ParlaProvider>,
+        { onCaughtError },
+      );
+      await expect(parla.load([flaky])).rejects.toThrow('offline');
+    });
+    await expect(screen.findByText('offline')).resolves.toBeDefined();
+    online = true;
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const downloads = en.mock.calls.length;
+    let now = Date.now();
+    // A reset each half second, each read within a second of the last.
+    for (let reset = 0; reset < 20 && screen.queryByRole('button'); reset += 1) {
+      now += 500;
+      vi.setSystemTime(now);
+      // oxlint-disable-next-line no-await-in-loop -- one reset after another
+      await act(async () => {
+        screen.getByRole('button').click();
+        await nextTask();
+        await nextTask();
+      });
+    }
+    expect(screen.getByText('Hello')).toBeDefined();
+    // Resets within the first seconds showed the error again, without a download.
+    expect(messagesOf(onCaughtError).length).toBeGreaterThan(5);
+    expect(en).toHaveBeenCalledTimes(downloads + 1);
+  });
+
+  it('throws a failure only for the list and locale that failed', async () => {
+    const loaders = { en: vi.fn<Loader>(offline), it: vi.fn<Loader>(offline) };
+    const failing: typeof broken = { name: 'broken', load: loaders };
+    const parla = createParla({ catalog: { ...catalog } });
+    const onCaughtError = vi.fn<(error: unknown) => void>();
+    const show = async (list: ReadonlyArray<Namespace>): Promise<void> => {
+      await act(async () => {
+        render(
+          <ParlaProvider parla={parla}>
+            <Boundary>
+              <Suspense fallback="loading">
+                <Reads list={list} />
+              </Suspense>
+            </Boundary>
+          </ParlaProvider>,
+          { onCaughtError },
+        );
+        // Not `parla.load`: inside `act`, it would download before the render does.
+        await nextTask();
+        await nextTask();
+      });
+      await screen.findAllByRole('button');
+      cleanup();
+    };
+    // Left before its download failed: no render read the failure.
+    const left = await act(async () => {
+      const view = render(<ParlaLoad namespaces={[failing]} />, { wrapper: wrapperFor(parla) });
+      await Promise.resolve();
+      return view;
+    });
+    left.unmount();
+    await act(async () => {
+      await expect(parla.load([failing])).rejects.toThrow('offline');
+    });
+    await show([failing, extra]);
+    await act(async () => {
+      await parla.switchLocale('it');
+    });
+    await show([failing]);
+    expect([loaders.en.mock.calls.length, loaders.it.mock.calls.length]).toStrictEqual([2, 1]);
+  });
+
+  it('loads again a list whose failure came after its reader left', async () => {
+    const answer = Promise.withResolvers<undefined>();
+    let online = false;
+    const en = vi.fn<Loader>(async () => {
+      await answer.promise;
+      return online ? extra.load.en() : offline();
+    });
+    const flaky: typeof extra = { name: 'extra', load: { en, it: extra.load.it } };
+    const parla = createParla({ catalog: { ...catalog } });
+    const left = render(<ParlaLoad namespaces={[flaky]} />, { wrapper: wrapperFor(parla) });
+    left.unmount();
+    await act(async () => {
+      answer.resolve(undefined);
+      await nextTask();
+      await nextTask();
+    });
+    online = true;
+    // Long past React's retry of a render, which never came.
+    vi.setSystemTime(Date.now() + 5000);
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    render(
+      <Boundary>
+        <Suspense fallback="loading">
+          <Reads list={[flaky]} />
+        </Suspense>
+      </Boundary>,
+      { wrapper: wrapperFor(parla) },
+    );
+    await act(async () => {
+      await vi.waitFor(() => {
+        expect(parla.loaded([flaky])).toBeDefined();
+      });
+    });
+    expect(screen.getByText('ready')).toBeDefined();
+    expect(en).toHaveBeenCalledTimes(2);
+  });
+
+  it('has a switch skip what a tree left while it downloaded', async () => {
+    const held = Promise.withResolvers<undefined>();
+    const late: typeof extra = {
+      name: 'extra',
+      load: {
+        en: async () => {
+          await held.promise;
+          return extra.load.en();
+        },
+        it: vi.fn<Loader>(extra.load.it),
+      },
+    };
+    const parla = createParla({ catalog: { ...catalog } });
+    const view = await act(async () => {
+      const rendered = render(
+        <ParlaLoad namespaces={[late]}>
+          <span>shown</span>
+        </ParlaLoad>,
+        { wrapper: wrapperFor(parla) },
+      );
+      await Promise.resolve();
+      return rendered;
+    });
+    view.unmount();
+    await act(async () => {
+      held.resolve(undefined);
+      await vi.waitFor(() => {
+        expect(parla.loaded([late])).toBeDefined();
+      });
+      await parla.switchLocale('it');
+    });
+    expect(late.load.it).not.toHaveBeenCalled();
+  });
+
+  it('has a switch load what is on screen, not what was', async () => {
+    const gone: typeof extra = {
+      name: 'extra',
+      load: { en: extra.load.en, it: vi.fn<Loader>(extra.load.it) },
+    };
+    const parla = createParla({ catalog: { ...catalog } });
+    const view = await act(async () => {
+      const rendered = render(
+        <ParlaLoad namespaces={[gone]}>
+          <span>shown</span>
+        </ParlaLoad>,
+        { wrapper: wrapperFor(parla) },
+      );
+      await parla.load([gone]);
+      return rendered;
+    });
+    expect(screen.getByText('shown')).toBeDefined();
+    view.unmount();
+    await act(async () => {
+      await parla.switchLocale('it');
+    });
+    expect(gone.load.it).not.toHaveBeenCalled();
+  });
+
   it('hands a namespace built for other locales to the error boundary', () => {
     const onCaughtError = vi.fn<(error: unknown) => void>();
     act(() => {
@@ -537,7 +869,7 @@ describe('@parlajs/react', () => {
       render(<Status />, { wrapper: wrapperFor(parla) });
     });
     expect(screen.getByText('undefined')).toBeDefined();
-    let switching: Promise<void> = Promise.resolve();
+    let switching: Promise<boolean> = Promise.resolve(true);
     await act(async () => {
       switching = parla.switchLocale('it');
       await Promise.resolve();

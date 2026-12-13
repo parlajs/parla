@@ -23,7 +23,7 @@ const parla = createParla({
 const t = await parla.load([checkout]);
 t.checkout.cart.items({ count: 3 }); // "3 items"
 
-await parla.switchLocale('it'); // loads what's loaded so far, then switches
+await parla.switchLocale('it'); // loads what is on screen, then switches
 ```
 
 Docs: [`@parlajs/core`](https://parlajs.github.io/parla/core/api/),

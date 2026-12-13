@@ -7,16 +7,21 @@ description: What a framework adapter builds on in @parlajs/core.
 Built on [`@parlajs/core`](/core/api), as [React](/adapters/react/overview)'s, [Solid](/adapters/solid/overview)'s,
 [Svelte](/adapters/svelte/overview)'s and [Vue](/adapters/vue/overview)'s are.
 
-| A framework needs          | Core gives                                                                                   |
-| -------------------------- | -------------------------------------------------------------------------------------------- |
-| To re-render on a switch   | `subscribe(listener)` and `locale`                                                           |
-| Suspense                   | `load(list)`: the same list returns the same promise, with `status` and `value` once settled |
-| No Suspense                | `loaded(list)`: `t`, or `undefined` until loaded                                             |
-| Its own node for rich text | `wrapRich(parts)`, typing `Parla<Node>` and `Translations<NS, Node>`                         |
-| One shared locale state    | `@parlajs/core` as a peer dependency; `checkInstance(parla)` warns if another copy made it   |
+| A framework needs          | Core gives                                                                                 |
+| -------------------------- | ------------------------------------------------------------------------------------------ |
+| To re-render on a switch   | `subscribe(listener)` and `locale`                                                         |
+| Suspense                   | `loadShown(parla, { namespaces })`: a `load` that keeps nothing for switches               |
+| No Suspense                | `loaded(list)`: `t`, or `undefined` until loaded                                           |
+| Switches to load its `t`   | `retain(list)` while shown, then the function it returns                                   |
+| Its own node for rich text | `wrapRich(parts)`, typing `Parla<Node>` and `Translations<NS, Node>`                       |
+| One shared locale state    | `@parlajs/core` as a peer dependency; `checkInstance(parla)` warns if another copy made it |
+
+`loadShown` and `checkInstance` come from `@parlajs/core/adapter`. The same list returns the same
+promise, with `status` and `value` once settled.
 
 ```ts
 import { createParla as createCore } from '@parlajs/core';
+import { loadShown } from '@parlajs/core/adapter';
 import type { Loaded, Namespace, Parla, ParlaOptions, WrapRich } from '@parlajs/core';
 
 // Called only when a part is not a string; all-text messages stay strings.
@@ -26,7 +31,7 @@ export function createParla(options: ParlaOptions<MyNode>): Parla<MyNode> {
   return createCore<MyNode>({ wrapRich, ...options });
 }
 
-// `t` for some namespaces, kept current across switches.
+// `t` for some namespaces, kept current across switches until the returned function is called.
 export function watch<const L extends ReadonlyArray<Namespace>>(
   parla: Parla<MyNode>,
   list: L,
@@ -35,10 +40,15 @@ export function watch<const L extends ReadonlyArray<Namespace>>(
   const update = (): void => {
     const t = parla.loaded(list);
     set(t);
-    if (!t) void parla.load(list).then(update, reportError);
+    if (!t) void loadShown(parla, { namespaces: list }).then(update, reportError);
   };
   update();
-  return parla.subscribe(update);
+  const release = parla.retain(list);
+  const unsubscribe = parla.subscribe(update);
+  return () => {
+    release();
+    unsubscribe();
+  };
 }
 ```
 

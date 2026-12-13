@@ -1,4 +1,4 @@
-import { checkInstance, parlaMessage } from '@parlajs/core';
+import { checkInstance, parlaMessage } from '@parlajs/core/adapter';
 import { getContext, setContext } from 'svelte';
 
 import type { Parla } from './parla.ts';

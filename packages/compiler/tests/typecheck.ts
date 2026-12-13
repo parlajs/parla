@@ -36,6 +36,7 @@ export function typecheck(
       types: [],
       paths: {
         '@parlajs/core': [path.join(repo, 'packages/core/src/index.ts')],
+        '@parlajs/core/*': [path.join(repo, 'packages/core/src/*.ts')],
         '@parlajs/react': [path.join(repo, 'packages/react/src/index.ts')],
         '@parlajs/solid': [path.join(repo, 'packages/solid/src/index.ts')],
         '@parlajs/svelte': [path.join(repo, 'packages/svelte/src/index.ts')],

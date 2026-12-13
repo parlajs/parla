@@ -1,5 +1,5 @@
-import { checkInstance, parlaMessage } from '@parlajs/core';
 import type { Locale } from '@parlajs/core';
+import { checkInstance, parlaMessage } from '@parlajs/core/adapter';
 import {
   createComponent,
   createContext,

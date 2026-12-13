@@ -1,7 +1,7 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
+import { checkInstance, loadShown, showing } from '../src/adapter.ts';
 import {
-  checkInstance,
   createParla,
   direction,
   escapeHtml,
@@ -39,6 +39,16 @@ const amountChunk: Loader = async () =>
     default: (rt: MessageRuntime): object => ({ n: (): string => rt.str(12_345.5) }),
   });
 
+const unreachable: Loader = async () => Promise.reject(new Error('offline'));
+
+const hung: Loader = async () => new Promise(() => {});
+
+// Resolves after a while, to race what should have settled at once.
+const stillPending = async (): Promise<string> =>
+  new Promise((resolve) => {
+    setTimeout(resolve, 50, 'pending');
+  });
+
 type Built = Namespace<string, NamespaceKind, 'en' | 'it'>;
 
 function makeNamespaces(): {
@@ -70,19 +80,67 @@ function makeNamespaces(): {
   return { common, checkout, calls };
 }
 
+// `ns`, whose download in `locale` waits for `held.resolve`.
+function heldIn(ns: Built, locale: 'en' | 'it'): [Built, PromiseWithResolvers<undefined>] {
+  const held = Promise.withResolvers<undefined>();
+  const loader = locale === 'en' ? ns.load.en : ns.load.it;
+  const load = async (): Promise<MessageModule> => {
+    await held.promise;
+    return loader();
+  };
+  return [{ ...ns, load: { ...ns.load, [locale]: load } }, held];
+}
+
 describe(checkInstance, () => {
   it('warns once for an instance another copy made, never for its own', () => {
     const warn = vi.spyOn(console, 'warn').mockReturnValue();
     onTestFinished(() => {
       warn.mockRestore();
     });
-    const foreign = { ...createParla({ catalog }) };
-    checkInstance(createParla({ catalog }));
+    const own = createParla({ catalog });
+    // Without the symbol only this copy's instances have.
+    const foreign = Object.fromEntries(Object.entries(own)) as typeof own;
+    checkInstance(own);
     checkInstance(foreign);
     checkInstance(foreign);
     expect(warn.mock.calls).toStrictEqual([
       ['[parla] this instance comes from another copy of @parlajs/core: dedupe it'],
     ]);
+  });
+});
+
+describe(showing, () => {
+  it('has load without a locale also load the one shown, until stopped', async () => {
+    const { common, checkout, calls } = makeNamespaces();
+    const parla = createParla({ catalog: { ...catalog } });
+    const stop = showing(parla, 'en');
+    await parla.switchLocale('it');
+    const t = await parla.load([common]);
+    expect(t).toBe(parla.loaded([common]));
+    expect(parla.loaded([common], 'en')).toBeDefined();
+    await parla.load([checkout], 'it');
+    // A later adapter's stays when an earlier one stops.
+    const again = showing(parla, 'en');
+    stop();
+    await parla.load([checkout]);
+    again();
+    const after = makeNamespaces();
+    await parla.load([after.common]);
+    expect(calls).toStrictEqual(['it/common', 'en/common', 'it/checkout', 'en/checkout']);
+    expect(after.calls).toStrictEqual(['it/common']);
+  });
+
+  it("keeps each adapter's locale until its own stop", async () => {
+    const { common, calls } = makeNamespaces();
+    const parla = createParla({ catalog });
+    const first = showing(parla, 'en');
+    const second = showing(parla, 'en');
+    await parla.switchLocale('it');
+    second();
+    second();
+    await parla.load([common]);
+    first();
+    expect(calls).toStrictEqual(['it/common', 'en/common']);
   });
 });
 
@@ -230,12 +288,12 @@ describe(createParla, () => {
     reads = 0;
     // A fresh array each time, as a component passes.
     expect(parla.loaded([common, counted])).toBe(t);
-    await expect(parla.load([common, counted])).resolves.toBe(t);
+    await expect(loadShown(parla, { namespaces: [common, counted] })).resolves.toBe(t);
     expect(reads).toBe(0);
     await parla.load([counted]);
     await parla.load([counted]);
     reads = 0;
-    await parla.load([counted]);
+    await loadShown(parla, { namespaces: [counted] });
     expect(reads).toBe(0);
     expect(parla.loaded([common])).not.toBe(t);
     expect(parla.loaded([counted, common])).toBe(t);
@@ -372,28 +430,288 @@ describe(createParla, () => {
     expect((t['common'] as Common).nav.home()).toBe('Inizio');
   });
 
-  it('also loads, before switching, a namespace first loaded during the switch', async () => {
-    let release!: () => void;
-    const held = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    const { common, checkout } = makeNamespaces();
-    const slow = {
-      ...common,
+  it('switches without what a component retained, then released, as it left the screen', async () => {
+    const { common, checkout, calls } = makeNamespaces();
+    const parla = createParla({ catalog });
+    // A route's loader, then its layout and page; both leave.
+    await parla.load([common, checkout]);
+    const layout = parla.retain([common]);
+    parla.retain([checkout])();
+    layout();
+    await parla.switchLocale('it');
+    expect(calls).toStrictEqual(['en/checkout', 'en/common']);
+    expect(parla.loaded([common])).toBeUndefined();
+  });
+
+  it('keeps what a load asked for when a retain from before it is released', async () => {
+    const { common, calls } = makeNamespaces();
+    const parla = createParla({ catalog });
+    const leaving = parla.retain([common]);
+    // The next route's loader, before its page mounts.
+    await parla.load([common]);
+    leaving();
+    await parla.switchLocale('it');
+    expect(calls).toStrictEqual(['en/common', 'it/common']);
+    expect(parla.loaded([common])).toBeDefined();
+  });
+
+  it('keeps what a load still downloads when a retain made meanwhile is released', async () => {
+    const { common, calls } = makeNamespaces();
+    const [slow, download] = heldIn(common, 'en');
+    const parla = createParla({ catalog });
+    const route = parla.load([slow]);
+    parla.retain([slow])();
+    const switching = parla.switchLocale('it');
+    download.resolve(undefined);
+    await route;
+    await expect(switching).resolves.toBe(true);
+    expect(calls).toStrictEqual(['it/common', 'en/common']);
+    expect(parla.loaded([slow])).toBeDefined();
+  });
+
+  it('keeps a namespace while one retain of it holds, however often another is released', async () => {
+    const { common, calls } = makeNamespaces();
+    const parla = createParla({ catalog });
+    const header = parla.retain([common]);
+    const footer = parla.retain([common]);
+    header();
+    header();
+    await parla.switchLocale('it');
+    expect(calls).toStrictEqual(['it/common']);
+    footer();
+  });
+
+  it('switches although a namespace released during the switch fails to download', async () => {
+    const { common } = makeNamespaces();
+    const gone = {
+      name: 'gone',
       load: {
-        ...common.load,
+        en: common.load.en,
         it: async (): Promise<MessageModule> => {
-          await held;
-          return common.load.it();
+          await new Promise((resolve) => {
+            setTimeout(resolve, 20);
+          });
+          throw new Error('404 gone.it');
         },
       },
     };
+    const parla = createParla({ catalog });
+    await parla.load([gone]);
+    const release = parla.retain([gone]);
+    const switching = parla.switchLocale('it');
+    await new Promise((resolve) => {
+      setTimeout(resolve, 1);
+    });
+    release();
+    await expect(switching).resolves.toBe(true);
+    expect([parla.locale, parla.error]).toStrictEqual(['it', undefined]);
+  });
+
+  it('keeps for switches a namespace still downloading in a list that failed on another', async () => {
+    const { common, checkout, calls } = makeNamespaces();
+    const [slow, held] = heldIn(checkout, 'en');
+    const down = { name: 'down', load: { en: unreachable, it: common.load.it } };
+    const parla = createParla({ catalog });
+    const first = parla.load([slow]);
+    await expect(parla.load([down, slow])).rejects.toThrow('offline');
+    held.resolve(undefined);
+    await first;
+    await parla.switchLocale('it');
+    expect(calls).toStrictEqual(['en/checkout', 'it/checkout']);
+    expect(parla.loaded([slow])).toBeDefined();
+  });
+
+  it('keeps for switches a namespace a load in another locale downloads, though one failed', async () => {
+    const { common } = makeNamespaces();
+    const [flaky, held] = heldIn({ ...common, load: { ...common.load, en: unreachable } }, 'it');
+    const parla = createParla({ catalog });
+    const italian = parla.load([flaky], 'it');
+    await expect(parla.load([flaky], 'en')).rejects.toThrow('offline');
+    held.resolve(undefined);
+    await italian;
+    expect(parla.loaded([flaky], 'it')).toBeDefined();
+  });
+
+  it('reads after a switch what is retained, though its load failed before', async () => {
+    const { checkout } = makeNamespaces();
+    const flaky = { ...checkout, load: { ...checkout.load, en: unreachable } };
+    const parla = createParla({ catalog });
+    const release = parla.retain([flaky]);
+    await expect(parla.load([flaky])).rejects.toThrow('offline');
+    await parla.switchLocale('it');
+    expect(parla.loaded([flaky])).toBeDefined();
+    release();
+  });
+
+  it('switches although a retained namespace never loaded in any locale', async () => {
+    const broken = { name: 'broken', load: { en: unreachable, it: unreachable } };
+    const parla = createParla({ catalog });
+    const release = parla.retain([broken]);
+    await expect(parla.load([broken])).rejects.toThrow('offline');
+    await expect(parla.switchLocale('it')).resolves.toBe(true);
+    release();
+  });
+
+  it('rejects a switch, keeping the locale, where a namespace still downloading fails', async () => {
+    const { common } = makeNamespaces();
+    const [slow, held] = heldIn({ ...common, load: { ...common.load, it: unreachable } }, 'en');
+    const parla = createParla({ catalog });
+    const loading = parla.load([slow]);
+    // At once, while `slow` still downloads.
+    await expect(parla.switchLocale('it')).rejects.toThrow('offline');
+    expect(parla.locale).toBe('en');
+    held.resolve(undefined);
+    await loading;
+    expect(parla.loaded([slow])).toBeDefined();
+  });
+
+  it('rejects a switch at once where a namespace on screen fails, though an earlier one still downloads', async () => {
+    const { common } = makeNamespaces();
+    const a = { name: 'a', load: { en: common.load.en, fr: hung, it: unreachable } };
+    const parla = createParla({ catalog: { ...catalog, locales: ['en', 'fr', 'it'] } });
+    await parla.load([a]);
+    const release = parla.retain([a]);
+    const first = parla.switchLocale('fr');
+    await vi.waitFor(() => {
+      expect(parla.pending).toBe(true);
+    });
+    await expect(Promise.race([parla.switchLocale('it'), stillPending()])).rejects.toThrow(
+      'offline',
+    );
+    await expect(first).resolves.toBe(false);
+    expect(parla.locale).toBe('en');
+    release();
+  });
+
+  it('rejects a switch at once where a namespace still downloading for the current locale fails', async () => {
+    const a = { name: 'a', load: { en: hung, it: unreachable } };
+    const parla = createParla({ catalog });
+    void parla.load([a]);
+    await expect(Promise.race([parla.switchLocale('it'), stillPending()])).rejects.toThrow(
+      'offline',
+    );
+  });
+
+  it('rejects a switch where a namespace that failed for it loads again for the current locale meanwhile', async () => {
+    const { common, checkout } = makeNamespaces();
+    const [b, held] = heldIn(common, 'it');
+    let attempts = 0;
+    const c = {
+      name: 'c',
+      load: {
+        en: async (): Promise<MessageModule> => {
+          attempts += 1;
+          return attempts === 1 ? Promise.reject(new Error('offline')) : checkout.load.en();
+        },
+        it: unreachable,
+      },
+    };
+    const parla = createParla({ catalog });
+    await parla.load([b]);
+    const releaseB = parla.retain([b]);
+    const releaseC = parla.retain([c]);
+    await expect(loadShown(parla, { namespaces: [c] })).rejects.toThrow('offline');
+    const switching = parla.switchLocale('it');
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
+    // A retry, as a component's error boundary resets.
+    await loadShown(parla, { namespaces: [c] });
+    held.resolve(undefined);
+    await expect(switching).rejects.toThrow('offline');
+    expect(parla.locale).toBe('en');
+    releaseB();
+    releaseC();
+  });
+
+  it('switches although a namespace it failed to load was loaded since by another instance', async () => {
+    const { common } = makeNamespaces();
+    let attempts = 0;
+    const a = {
+      name: 'a',
+      load: {
+        en: async (): Promise<MessageModule> => {
+          attempts += 1;
+          return attempts === 1 ? Promise.reject(new Error('offline')) : common.load.en();
+        },
+        it: unreachable,
+      },
+    };
+    const one = createParla({ catalog });
+    const two = createParla({ catalog });
+    const release = one.retain([a]);
+    await expect(loadShown(one, { namespaces: [a] })).rejects.toThrow('offline');
+    await two.load([a]);
+    await expect(one.switchLocale('it')).resolves.toBe(true);
+    release();
+  });
+
+  it.each(Array.from({ length: 6 }, (_, i) => i))(
+    'reads at a switch a list loaded during it, though the switch lands %i microtasks after its download',
+    async (microtasks) => {
+      const { common, checkout } = makeNamespaces();
+      const [b, held] = heldIn(common, 'it');
+      const c = { ...checkout, load: { ...checkout.load, it: hung } };
+      const parla = createParla({ catalog });
+      await parla.load([b, c]);
+      const releaseB = parla.retain([b]);
+      const releaseC = parla.retain([c]);
+      const read: Array<boolean> = [];
+      parla.subscribe(() => {
+        read.push(parla.loaded([b], parla.locale) !== undefined);
+      });
+      const switching = parla.switchLocale('it');
+      void parla.load([b], 'it');
+      held.resolve(undefined);
+      await held.promise;
+      for (let i = 0; i < microtasks; i += 1) {
+        // oxlint-disable-next-line no-await-in-loop -- one microtask each
+        await Promise.resolve();
+      }
+      releaseC();
+      await switching;
+      expect([parla.locale, read.at(-1)]).toStrictEqual(['it', true]);
+      releaseB();
+    },
+  );
+
+  it('switches without waiting for a namespace released during the switch', async () => {
+    const { common } = makeNamespaces();
+    const hanging = {
+      name: 'hanging',
+      load: { en: common.load.en, it: async (): Promise<MessageModule> => new Promise(() => {}) },
+    };
+    const parla = createParla({ catalog });
+    const release = parla.retain([hanging]);
+    const switching = parla.switchLocale('it');
+    await Promise.resolve();
+    await Promise.resolve();
+    release();
+    const late = new Promise((resolve) => {
+      setTimeout(resolve, 50, 'pending');
+    });
+    await expect(Promise.race([switching, late])).resolves.toBe(true);
+  });
+
+  it('loads for a switch what is retained, though never loaded', async () => {
+    const { checkout, calls } = makeNamespaces();
+    const parla = createParla({ catalog });
+    const release = parla.retain([checkout]);
+    await parla.switchLocale('it');
+    expect(calls).toStrictEqual(['it/checkout']);
+    expect(parla.loaded([checkout])).toBeDefined();
+    release();
+  });
+
+  it('also loads, before switching, a namespace first loaded during the switch', async () => {
+    const { common, checkout } = makeNamespaces();
+    const [slow, held] = heldIn(common, 'it');
     const parla = createParla({ catalog });
     await parla.load([slow]);
     const switching = parla.switchLocale('it');
     // a component mounting while `common` downloads for `it`
     await parla.load([checkout]);
-    release();
+    held.resolve(undefined);
     await switching;
     expect(parla.locale).toBe('it');
     expect(parla.load([checkout])).toHaveProperty('status', 'fulfilled');
@@ -468,17 +786,7 @@ describe(createParla, () => {
 
   it('stays pending until the last of several switches settles', async () => {
     const { common } = makeNamespaces();
-    const held = Promise.withResolvers<undefined>();
-    const slow = {
-      ...common,
-      load: {
-        ...common.load,
-        it: async (): Promise<MessageModule> => {
-          await held.promise;
-          return common.load.it();
-        },
-      },
-    };
+    const [slow, held] = heldIn(common, 'it');
     const parla = createParla({ catalog: { ...catalog } });
     await parla.load([slow]);
     const first = parla.switchLocale('it');
@@ -493,13 +801,75 @@ describe(createParla, () => {
     expect([parla.locale, parla.pending]).toStrictEqual(['en', false]);
   });
 
-  it('keeps the last of several concurrent switches', async () => {
+  it('keeps the last of several switches, and tells the one it replaced', async () => {
+    const { common } = makeNamespaces();
+    const [slow, held] = heldIn(common, 'it');
     const parla = createParla({ catalog });
-    await Promise.all([parla.switchLocale('it'), parla.switchLocale('en')]);
+    await parla.load([slow]);
+    const first = parla.switchLocale('it');
+    await vi.waitFor(() => {
+      expect(parla.pending).toBe(true);
+    });
+    await expect(parla.switchLocale('en')).resolves.toBe(true);
+    // Before `it` downloads: a superseded switch need not wait for it.
+    await expect(first).resolves.toBe(false);
+    held.resolve(undefined);
+    await held.promise;
+    await Promise.resolve();
     expect(parla.locale).toBe('en');
   });
 
-  it('marks settled promises for React and retries a failed download a second later', async () => {
+  it.each(Array.from({ length: 12 }, (_, i) => i))(
+    'resolves to false a switch replaced %i microtasks into its failure',
+    async (microtasks) => {
+      const { common } = makeNamespaces();
+      const [failing, held] = heldIn(
+        { ...common, load: { ...common.load, it: unreachable } },
+        'it',
+      );
+      const parla = createParla({ catalog });
+      await parla.load([failing]);
+      const first = parla.switchLocale('it');
+      await vi.waitFor(() => {
+        expect(parla.pending).toBe(true);
+      });
+      held.resolve(undefined);
+      for (let i = 0; i < microtasks; i += 1) {
+        // oxlint-disable-next-line no-await-in-loop -- one microtask each
+        await Promise.resolve();
+      }
+      // Failed already, as it reported.
+      const replacedFirst = parla.error === undefined;
+      await parla.switchLocale('en');
+      const outcome = await first.catch(() => 'rejected');
+      expect(outcome).toBe(replacedFirst ? false : 'rejected');
+    },
+  );
+
+  it('runs every listener and switches, though one throws, then reports its error', async () => {
+    const parla = createParla({ catalog });
+    const thrown = new Error('listener');
+    const reported: Array<() => void> = [];
+    const queue = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation((callback) => {
+      reported.push(callback);
+    });
+    onTestFinished(() => {
+      queue.mockRestore();
+    });
+    const after = vi.fn<() => void>();
+    parla.subscribe(() => {
+      throw thrown;
+    });
+    parla.subscribe(after);
+    await expect(parla.switchLocale('it')).resolves.toBe(true);
+    queue.mockRestore();
+    expect([parla.locale, parla.error]).toStrictEqual(['it', undefined]);
+    expect(after).toHaveBeenCalledTimes(1);
+    expect(reported).toHaveLength(1);
+    expect(reported[0]).toThrow(thrown);
+  });
+
+  it('marks settled promises for React and retries a failed download at once, without a timer', async () => {
     const failure = new Error('offline');
     let attempts = 0;
     const flaky = {
@@ -523,10 +893,9 @@ describe(createParla, () => {
     const first = parla.load([flaky]);
     expect(parla.load([flaky])).toBe(first);
     await expect(first).rejects.toBe(failure);
-    expect(first).toMatchObject({ status: 'rejected', reason: failure });
+    // Nothing to keep Node from exiting.
+    expect(vi.getTimerCount()).toBe(0);
 
-    expect(parla.load([flaky])).toBe(first);
-    vi.advanceTimersByTime(1000);
     const second = parla.load([flaky]);
     expect(second).not.toBe(first);
     const t = await second;
@@ -599,13 +968,15 @@ describe(createParla, () => {
     expect(calls).toStrictEqual(['en/common', 'it/common']);
   });
 
-  it('rejects an unknown locale to load or read', () => {
-    const { common } = makeNamespaces();
+  it('rejects an unknown locale to load or read, keeping nothing for switches', async () => {
+    const { common, calls } = makeNamespaces();
     const parla = createParla({ catalog });
     expect(() => {
       void parla.load([common], 'fr');
     }).toThrow(/unknown locale "fr"/);
     expect(() => parla.loaded([common], 'fr')).toThrow(/unknown locale "fr"/);
+    await parla.switchLocale('it');
+    expect(calls).toStrictEqual([]);
   });
 
   it('rejects an unknown locale', () => {
@@ -689,6 +1060,7 @@ describe(matchLocale, () => {
     expect(matchLocale(['pt-PT'], ['en', 'pt-BR'], 'en')).toBe('pt-BR');
     expect(matchLocale(['not a tag', 'it'], ['en', 'it'], 'en')).toBe('it');
     expect(matchLocale(['it_IT'], ['en', 'it'], 'en')).toBe('it');
+    expect(matchLocale(['es_ES'], ['es', 'es-ES'], 'es')).toBe('es-ES');
     // a later, worse candidate keeps the better one; an invalid supported tag is skipped
     expect(matchLocale(['zh-HK'], ['zh-TW', 'zh-CN', 'not a tag'], 'en')).toBe('zh-TW');
   });
@@ -703,6 +1075,9 @@ describe(matchLocale, () => {
     expect(matchLocale(['pt-BR-x-foo'], ['pt-PT', 'pt-BR'], 'en')).toBe('pt-BR');
     expect(matchLocale(['pt-PT'], ['en', 'pt-BR'], 'en')).toBe('pt-BR');
     expect(matchLocale(['1234', 'fr'], ['en', 'it'], 'en')).toBe('en');
+    // an extension's subtags are neither script nor region
+    expect(matchLocale(['sr-u-nu-latn'], ['sr-Cyrl', 'sr-Latn'], 'sr-Cyrl')).toBe('sr-Cyrl');
+    expect(matchLocale(['de-u-ca-buddhist'], ['de-CA', 'de'], 'en')).toBe('de');
   });
 });
 
@@ -731,9 +1106,9 @@ describe(direction, () => {
     onTestFinished(() => {
       vi.unstubAllGlobals();
     });
-    const tags = ['ar', 'he-IL', 'pa-Arab', 'ur_PK'];
+    const tags = ['ar', 'he-IL', 'pa-Arab', 'ur_PK', 'ar-EG-u-nu-latn'];
     expect(tags.filter((tag) => direction(tag) !== 'rtl')).toStrictEqual([]);
-    const others = ['en', 'ar-Latn', 'zh-Hant', '1234'];
+    const others = ['en', 'ar-Latn', 'zh-Hant', '1234', 'en-US-u-nu-arab', 'en-x-arab'];
     expect(others.filter((tag) => direction(tag) !== 'ltr')).toStrictEqual([]);
   });
 });

@@ -2,18 +2,21 @@ import { flushSync, mount, tick, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createParla } from '../src/index.ts';
-import type { Catalog } from '../src/index.ts';
+import type { Catalog, Namespace } from '../src/index.ts';
 
 import Gate from './Gate.svelte';
 import Held from './Held.svelte';
+import Listed from './Listed.svelte';
 import Nested from './Nested.svelte';
-import { page } from './page.svelte.ts';
+import { listed, page } from './page.svelte.ts';
 import Parent from './Parent.svelte';
 import Root from './Root.svelte';
 import Shop from './Shop.svelte';
 import { broken, extra, nested, shop } from './shop.ts';
 import Status from './Status.svelte';
 import Title from './Title.svelte';
+
+type Loader = Namespace['load'][string];
 
 const catalog: Catalog = { locales: ['en', 'it'], sourceLocale: 'en', format: 1 };
 
@@ -33,13 +36,20 @@ describe('@parlajs/svelte', () => {
     await Promise.all(mounted.splice(0).map(async (app) => unmount(app)));
     document.body.replaceChildren();
     vi.restoreAllMocks();
+    Object.assign(page, { count: 0, late: false, extra: false, gate: false });
   });
 
   it('warns when handed an instance another copy of core made', () => {
     const warn = vi.spyOn(console, 'warn').mockReturnValue();
     show({ parla: createParla({ catalog }), child: Shop, load: [shop] });
     expect(warn).not.toHaveBeenCalled();
-    show({ parla: { ...createParla({ catalog }) }, child: Shop, load: [shop] });
+    const other = createParla({ catalog });
+    // Without the symbol only this copy's instances have.
+    show({
+      parla: Object.fromEntries(Object.entries(other)) as typeof other,
+      child: Shop,
+      load: [shop],
+    });
     expect(warn.mock.calls).toStrictEqual([
       ['[parla] this instance comes from another copy of @parlajs/core: dedupe it'],
     ]);
@@ -103,6 +113,103 @@ describe('@parlajs/svelte', () => {
     });
   });
 
+  it("shows a route loader's namespaces in the locale Svelte holds on screen", async () => {
+    const parla = createParla({ catalog: { ...catalog } });
+    await parla.load([shop]);
+    const data = Promise.withResolvers<string>();
+    page.posts = async (locale): Promise<string> =>
+      locale === 'it' ? data.promise : Promise.resolve('posts');
+    show({ parla, child: Held });
+    await vi.waitFor(() => {
+      expect(shown()).toBe('posts 0 Shop en');
+    });
+    await parla.switchLocale('it');
+    flushSync();
+    // The next route's loader, then its page.
+    await parla.load([extra]);
+    page.extra = true;
+    await tick();
+    expect(shown()).toBe('posts 0 Shop en Hello en');
+    data.resolve('articoli');
+    await vi.waitFor(() => {
+      expect(shown()).toBe('articoli 0 Negozio it Ciao it');
+    });
+  });
+
+  it("shows a route loader's namespaces in the locale held on screen after another root unmounts", async () => {
+    const parla = createParla({ catalog: { ...catalog } });
+    await parla.load([shop]);
+    const data = Promise.withResolvers<string>();
+    page.posts = async (locale): Promise<string> =>
+      locale === 'it' ? data.promise : Promise.resolve('posts');
+    show({ parla, child: Held });
+    show({ parla, child: Held });
+    await vi.waitFor(() => {
+      expect(shown()).toBe('posts 0 Shop en posts 0 Shop en');
+    });
+    await parla.switchLocale('it');
+    flushSync();
+    await unmount(mounted.pop() as Record<string, unknown>);
+    await parla.load([extra]);
+    page.extra = true;
+    await tick();
+    expect(shown()).toBe('posts 0 Shop en Hello en');
+    data.resolve('articoli');
+    await vi.waitFor(() => {
+      expect(shown()).toBe('articoli 0 Negozio it Ciao it');
+    });
+  });
+
+  it('ParlaLoad shows no pending when a switch it mounted during lands', async () => {
+    const slow: typeof extra = {
+      name: 'extra',
+      load: {
+        en: extra.load.en,
+        it: async () => {
+          await new Promise((resolve) => {
+            setTimeout(resolve, 100);
+          });
+          return extra.load.it();
+        },
+      },
+    };
+    const parla = createParla({ catalog: { ...catalog } });
+    await parla.load([shop]);
+    const data = Promise.withResolvers<string>();
+    page.posts = async (locale): Promise<string> =>
+      locale === 'it' ? data.promise : Promise.resolve('posts');
+    show({ parla, child: Held });
+    await vi.waitFor(() => {
+      expect(shown()).toBe('posts 0 Shop en');
+    });
+    await parla.switchLocale('it');
+    flushSync();
+    await tick();
+    const seen: Array<string> = [];
+    const watcher = new MutationObserver(() => {
+      if (seen.at(-1) !== shown()) {
+        seen.push(shown());
+      }
+    });
+    watcher.observe(document.body, { childList: true, characterData: true, subtree: true });
+    listed.shown = true;
+    listed.namespaces = [slow];
+    page.gate = true;
+    setTimeout(() => {
+      data.resolve('articoli');
+    }, 40);
+    await vi.waitFor(() => {
+      expect(shown()).toBe('articoli 0 Negozio it extra');
+    });
+    watcher.disconnect();
+    // Pending only until it first shows them.
+    expect(seen).toStrictEqual([
+      'posts 0 Shop en gate',
+      'articoli 0 Negozio it gate',
+      'articoli 0 Negozio it extra',
+    ]);
+  });
+
   it('ParlaLoad renders pending until its namespaces load, and never at a switch', async () => {
     // A catalog of its own: instances of one catalog share what they loaded.
     const parla = createParla({ catalog: { ...catalog } });
@@ -117,6 +224,71 @@ describe('@parlajs/svelte', () => {
     flushSync();
     expect(document.querySelector('s')).toBe(ready);
     expect(text('u')).toBeUndefined();
+  });
+
+  it('has a switch load what is on screen, not what was', async () => {
+    const gone: typeof extra = {
+      name: 'extra',
+      load: { en: extra.load.en, it: vi.fn<Loader>(extra.load.it) },
+    };
+    const kept: typeof shop = {
+      name: 'shop',
+      load: { en: shop.load.en, it: vi.fn<Loader>(shop.load.it) },
+    };
+    const parla = createParla({ catalog: { ...catalog } });
+    listed.shown = true;
+    listed.namespaces = [gone];
+    show({ parla, child: Listed });
+    await vi.waitFor(() => {
+      expect(text('s')).toBe('extra');
+    });
+    listed.namespaces = [kept];
+    flushSync();
+    expect(text('u')).toBe('gate');
+    await vi.waitFor(() => {
+      expect(text('s')).toBe('shop');
+    });
+    await parla.switchLocale('it');
+    expect(
+      [gone.load.it, kept.load.it].map((loader) => vi.mocked(loader).mock.calls.length),
+    ).toStrictEqual([0, 1]);
+  });
+
+  it('has a switch skip what a ParlaLoad left while it downloaded', async () => {
+    const held = Promise.withResolvers<undefined>();
+    const late: typeof extra = {
+      name: 'extra',
+      load: {
+        en: async () => {
+          await held.promise;
+          return extra.load.en();
+        },
+        it: vi.fn<Loader>(extra.load.it),
+      },
+    };
+    const parla = createParla({ catalog: { ...catalog } });
+    listed.shown = true;
+    listed.namespaces = [late];
+    // Left before its effects ran, so before it retained them.
+    const app = mount(Root, { target: document.body, props: { parla, child: Listed } });
+    await unmount(app);
+    held.resolve(undefined);
+    await vi.waitFor(() => {
+      expect(parla.loaded([late])).toBeDefined();
+    });
+    await parla.switchLocale('it');
+    expect(late.load.it).not.toHaveBeenCalled();
+  });
+
+  it('has a switch skip what a useParla read before its component left', async () => {
+    const parla = createParla({ catalog: { ...catalog } });
+    await parla.load([shop]);
+    const italian = vi.spyOn(shop.load, 'it');
+    show({ parla, child: Title });
+    expect(text('h1')).toBe('Shop');
+    await Promise.all(mounted.splice(0).map(async (app) => unmount(app)));
+    await parla.switchLocale('it');
+    expect(italian).not.toHaveBeenCalled();
   });
 
   it('ParlaLoad hands a failed download to the boundary', async () => {

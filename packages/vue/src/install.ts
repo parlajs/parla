@@ -1,4 +1,4 @@
-import { parlaMessage } from '@parlajs/core';
+import { checkInstance, parlaMessage } from '@parlajs/core/adapter';
 import { inject, shallowRef, triggerRef } from 'vue';
 import type { App, InjectionKey, ShallowRef } from 'vue';
 
@@ -9,6 +9,7 @@ const PARLA: InjectionKey<Readonly<ShallowRef<Parla>>> = Symbol('parla');
 
 /** What `app.use(parla)` runs. */
 export function install(app: App, parla: Parla): void {
+  checkInstance(parla);
   const instance = shallowRef(parla);
   let unsubscribe: (() => void) | undefined;
   const follow = (): void => {

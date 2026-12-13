@@ -107,6 +107,9 @@ a [switch](#switching-locale) never shows the fallback.
 </template>
 ```
 
+A server renders its slot. When hydrating, `await parla.load([…])` before `app.mount`: Vue warns of
+a mismatch where a `<ParlaLoad>` hydrates without its namespaces.
+
 ## Switching locale
 
 `switchLocale` loads first, then [switches](/core/switching-locale). `pending` is `true` while it

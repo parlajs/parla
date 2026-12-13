@@ -1,4 +1,5 @@
 import type { Locale } from '@parlajs/core';
+import { showing } from '@parlajs/core/adapter';
 import { onDestroy } from 'svelte';
 
 import type { Parla } from './parla.ts';
@@ -16,6 +17,8 @@ export class Source {
     this.locale = $state(parla.locale);
     this.pending = $state(parla.pending);
     this.error = $state.raw(parla.error);
+    // Run once Svelte shows the locale, not while it holds a switch back.
+    $effect.pre(() => showing(parla, this.locale));
     onDestroy(
       parla.subscribe(() => {
         this.locale = parla.locale;

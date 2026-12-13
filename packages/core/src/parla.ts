@@ -1,32 +1,20 @@
 import type { Locale } from './catalog.ts';
 import { namespaceIds } from './ids.ts';
 import type { Parla, ParlaOptions } from './instance.ts';
+import { screen, shown } from './instances.ts';
+import type { Screen } from './instances.ts';
 import { parlaMessage } from './message.ts';
+import type { Namespace } from './namespace.ts';
 import { again, remember } from './reads.ts';
 import type { Reads, Settled } from './reads.ts';
 import { accessorIn, sharedBy, sharedIn } from './shared.ts';
 
-const RETRY_AFTER_MS = 1000;
 // Raised with every change to what generated code calls; `catalogModule` in the compiler writes it.
 const FORMAT = 1;
 
 type Resolved = ReadonlyArray<[name: string, id: number]>;
 type Mutable<Node> = { -readonly [K in keyof Parla<Node>]: Parla<Node>[K] };
 type Status = Partial<Pick<Parla, 'locale' | 'pending' | 'error'>>;
-
-const made = new WeakSet<object>();
-
-/**
- * Warns, once, when `parla` was made by another copy of this package: an adapter calls it with the
- * instance it is handed. Next.js loads two copies on purpose, each making its own instances.
- */
-export function checkInstance(parla: object): void {
-  if (!made.has(parla)) {
-    made.add(parla);
-    // oxlint-disable-next-line no-console -- the app works, with two copies to bundle and keep in step
-    console.warn(parlaMessage('this instance comes from another copy of @parlajs/core: dedupe it'));
-  }
-}
 
 /** Rich text is a `string` unless `wrapRich` says otherwise: every part is then text. */
 export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<Node> {
@@ -36,13 +24,19 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
       parlaMessage(`catalog.js needs another @parlajs/${format > FORMAT ? 'core' : 'compiler'}`),
     );
   }
-  const { resolve, loaderOf } = namespaceIds(locales);
+  const { resolve: resolveList, loaderOf } = namespaceIds(locales);
   const listeners = new Set<() => void>();
   const perLocale = sharedBy(options);
-  const translations = new Map<string, Promise<object>>();
+  const translations = new Map<string, Settled>();
   const reads = new Map<string, Reads>();
-  const loaded = new Set<number>();
-  let lastReport: unknown;
+  // What `loaded` may return: what this instance loaded or retained.
+  const asked = new Set<number>();
+  // What switches load: each retain's list, and what `load` loaded since its last retain.
+  const held = new Set<ReadonlyArray<number>>();
+  const loose = new Map<number, Locale>();
+  let switches = 0;
+  // Ends the running switch's wait, so it stops or recomputes what is missing.
+  let wake: (() => void) | undefined;
 
   const known = (locale: Locale): Locale => {
     if (!locales.includes(locale)) {
@@ -60,40 +54,37 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
   const isLoaded = (id: number, locale: string): boolean =>
     perLocale.get(locale)?.values.has(loaderOf(id, locale)) === true;
 
+  // The downloads this instance started or read: another's retry of one that failed here is not its own.
+  const mine = new WeakSet<Promise<void>>();
+
+  // Loaded or still loading for this instance: a failed one is forgotten.
+  const started = (id: number, locale: string): boolean =>
+    mine.has(perLocale.get(locale)?.accessors.get(loaderOf(id, locale)) as Promise<void>);
+
   // oxlint-disable-next-line typescript/promise-function-async -- `async` would add microtasks
   const accessor = (id: number, locale: string): Promise<void> => {
+    asked.add(id);
     let shared = perLocale.get(locale);
     if (!shared) {
       shared = sharedIn(locale, options);
       perLocale.set(locale, shared);
     }
-    return accessorIn(shared, loaderOf(id, locale));
+    const promise = accessorIn(shared, loaderOf(id, locale));
+    mine.add(promise);
+    return promise;
   };
 
   const fetchTranslations = async (
     list: Resolved,
-    { locale, key }: { locale: string; key: string },
+    { locale, key }: { locale: Locale; key: string },
   ): Promise<object> => {
     try {
       await Promise.all(list.map(async ([, id]) => accessor(id, locale)));
-      const value = valuesOf(list, locale);
-      void Object.assign(translations.get(key) as object, { status: 'fulfilled', value });
-      for (const [, id] of list) {
-        loaded.add(id);
-      }
-      return value;
+      // oxlint-disable-next-line no-use-before-define -- all loaded now, so `load` fulfils this promise
+      return load(list, locale).value as object;
     } catch (error) {
-      // A switch loads what did load: one that never did would fail every switch after it.
-      for (const [, id] of list) {
-        if (!locales.some((l) => isLoaded(id, l))) {
-          loaded.delete(id);
-        }
-      }
-      void Object.assign(translations.get(key) as object, { status: 'rejected', reason: error });
-      // Kept a while so React's retry render reads the error instead of loading again.
-      setTimeout(() => {
-        translations.delete(key);
-      }, RETRY_AFTER_MS);
+      // Forgotten at once, so the next `load` tries again.
+      translations.delete(key);
       throw error;
     }
   };
@@ -101,83 +92,160 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
   const load = (list: Resolved, locale: Locale): Settled => {
     const key = `${locale}\u0000${list.map(([, id]) => id).join('\u0000')}`;
     let promise = translations.get(key);
-    if (!promise) {
+    if (!promise?.value && list.every(([, id]) => isLoaded(id, locale))) {
+      // Loaded by a switch, or before `fetchTranslations` resumed: fulfilled now, so nothing suspends.
       for (const [, id] of list) {
-        loaded.add(id);
+        void accessor(id, locale);
       }
-      if (list.every(([, id]) => isLoaded(id, locale))) {
-        // Loaded already, e.g. by `switchLocale`: fulfilled from the start, so a switch never suspends.
-        const value = valuesOf(list, locale);
-        promise = Object.assign(Promise.resolve(value), { status: 'fulfilled', value });
-      } else {
-        promise = fetchTranslations(list, { locale, key });
-      }
-      translations.set(key, promise);
+      const value = valuesOf(list, locale);
+      promise = Object.assign(promise ?? Promise.resolve(value), { status: 'fulfilled', value });
     }
+    promise ??= fetchTranslations(list, { locale, key });
+    translations.set(key, promise);
     return promise;
   };
 
   // Before the namespaces settle, `load` would download them; after, it builds `t` from what settled.
   const settled = (list: Resolved, locale: Locale): boolean =>
-    list.every(([, id]) => loaded.has(id) && isLoaded(id, locale));
+    list.every(([, id]) => asked.has(id) && isLoaded(id, locale));
 
-  // Every namespace loaded so far that `locale` still lacks.
-  const missingIn = (locale: Locale): Array<number> =>
-    [...loaded].filter((id) => !isLoaded(id, locale));
+  const notify = (): void => {
+    for (const listener of listeners) {
+      try {
+        listener();
+      } catch (error) {
+        // Reported as an event listener's is, so the others still run and the switch stands.
+        queueMicrotask(() => {
+          throw error;
+        });
+      }
+    }
+  };
+
+  const readOrLoad = (list: ReadonlyArray<Namespace>, locale: Locale): Settled => {
+    let promise = again(reads.get(locale), list);
+    if (!promise) {
+      promise = load(resolveList(list), known(locale));
+      remember(reads, { list, locale, promise });
+    }
+    return promise;
+  };
 
   // Not a getter: V8 keeps an object that has one, and all it closes over, until a full collection.
-  const parla: Mutable<Node> = {
+  const parla: Mutable<Node> & {
+    readonly [shown]: typeof readOrLoad;
+    [screen]?: Screen;
+  } = {
+    [shown]: readOrLoad,
     locale: known(options.locale ?? sourceLocale),
     locales,
     pending: false,
     error: undefined,
-    load(list, locale = parla.locale) {
-      let promise = again(reads.get(locale), list);
-      if (!promise) {
-        promise = load(resolve(list), known(locale));
-        remember(reads, { list, locale, promise });
+    load(list, locale) {
+      const target = known(locale ?? parla.locale);
+      // Kept for switches until a later `retain` of them is released: a route's loader loads for a component.
+      for (const [, id] of resolveList(list)) {
+        loose.set(id, target);
+      }
+      let promise: Promise<object> = readOrLoad(list, target);
+      // A route's page may mount in a locale an adapter still shows, holding a switch back.
+      for (const [onScreen] of locale ? [] : (parla[screen] ?? [])) {
+        if (onScreen !== target) {
+          // oxlint-disable-next-line promise/prefer-await-to-then -- shorter than an async function
+          promise = Promise.all([promise, readOrLoad(list, onScreen)]).then(([t]) => t);
+        }
       }
       return promise as never;
     },
     loaded(list, locale = parla.locale) {
       const promise =
         again(reads.get(locale), list) ??
-        (settled(resolve(list), known(locale)) ? (parla.load(list, locale) as Settled) : undefined);
+        (settled(resolveList(list), known(locale)) ? readOrLoad(list, locale) : undefined);
       return promise?.value as never;
+    },
+    retain(list) {
+      const ids = resolveList(list).map(([, id]) => id);
+      for (const id of ids) {
+        asked.add(id);
+        const locale = loose.get(id) as Locale;
+        // Its release ends what an earlier `load` kept, once downloaded: a route's may not be yet.
+        if (isLoaded(id, locale) || !started(id, locale)) {
+          loose.delete(id);
+        }
+      }
+      held.add(ids);
+      return () => {
+        held.delete(ids);
+        wake?.();
+      };
     },
     async switchLocale(locale) {
       known(locale);
+      wake?.();
+      switches += 1;
+      const self = switches;
+      const current = (): boolean => switches === self;
       // Only the last switch reports, and only a change, as listeners re-render.
       const report = ({ locale: next = parla.locale, pending = false, error }: Status): void => {
         if (
-          lastReport === report &&
+          current() &&
           (next !== parla.locale || pending !== parla.pending || error !== parla.error)
         ) {
           parla.locale = next;
           parla.pending = pending;
           parla.error = error;
-          for (const listener of listeners) {
-            listener();
-          }
+          notify();
         }
       };
-      lastReport = report;
       // Listeners never run inside the caller's own render.
       await Promise.resolve();
-      let missing = missingIn(locale);
+      // What is kept and on screen, started in the current locale, and in `kept` from `from` on, retained.
+      const missingIn = (from: number): Array<number> => {
+        const kept = [...loose.keys()];
+        // Not `[...held].flat()`: a switch with nothing to load spent most of its time there.
+        for (const ids of held) {
+          kept.push(...ids);
+        }
+        return kept.filter(
+          (id) => !isLoaded(id, locale) && (started(id, parla.locale) || kept.includes(id, from)),
+        );
+      };
+      // Once, also what is retained off screen: it may show next, and its failure fails nothing.
+      let missing = missingIn(loose.size);
       try {
-        while (missing.length > 0) {
+        while (current() && missing.length > 0) {
           report({ pending: true });
           // oxlint-disable-next-line no-await-in-loop -- a load meanwhile adds to what is missing
-          await Promise.all(missing.map(async (id) => accessor(id, locale)));
+          await Promise.race([
+            Promise.all(
+              missing.map(async (id) => {
+                try {
+                  await accessor(id, locale);
+                } catch (error) {
+                  // Off screen, as a `<ParlaLoad>` showing its failure: its tree loads it after the switch.
+                  if (started(id, parla.locale)) {
+                    throw error;
+                  }
+                }
+              }),
+            ),
+            // Settles at the next switch or release: the running one need not wait for those downloads.
+            // oxlint-disable-next-line no-loop-func -- the executor runs at once, in this iteration
+            new Promise<void>((resolve) => {
+              wake = resolve;
+            }),
+          ]);
           // In the same microtask as the switch: a load between the two would be missing after it.
-          missing = missingIn(locale);
+          missing = missingIn(Infinity);
         }
       } catch (error) {
         report({ error });
-        throw error;
+        if (current()) {
+          throw error;
+        }
       }
       report({ locale });
+      return current();
     },
     subscribe(listener) {
       listeners.add(listener);
@@ -186,6 +254,5 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
       };
     },
   };
-  made.add(parla);
   return parla;
 }

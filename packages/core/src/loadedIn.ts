@@ -1,25 +1,13 @@
-import { parlaMessage } from '@parlajs/core';
-import type { Locale, Namespace } from '@parlajs/core';
-
-import type { Loaded, Parla } from './parla.ts';
-
-/** A `t` whose namespaces are read from `current` on use, so one object follows the locale. */
-export function follow<T>(namespaces: ReadonlyArray<Namespace>, current: () => T): T {
-  const t = {};
-  for (const { name } of namespaces) {
-    Object.defineProperty(t, name, {
-      enumerable: true,
-      get: () => (current() as Record<string, unknown>)[name],
-    });
-  }
-  return t as T;
-}
+import type { Locale } from './catalog.ts';
+import type { Parla } from './instance.ts';
+import { parlaMessage } from './message.ts';
+import type { Loaded, Namespace } from './namespace.ts';
 
 /** `t` in `locale`, or a Parla error naming the namespaces nothing loaded for it. */
-export function loadedIn<const L extends ReadonlyArray<Namespace>>(
-  parla: Parla,
+export function loadedIn<Node, const L extends ReadonlyArray<Namespace>>(
+  parla: Parla<Node>,
   { namespaces, locale }: { readonly namespaces: L; readonly locale: Locale },
-): Loaded<L> {
+): Loaded<L, Node> {
   const t = parla.loaded(namespaces, locale);
   if (t) {
     return t;

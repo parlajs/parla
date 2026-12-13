@@ -1,7 +1,7 @@
 import type { Namespace } from '@parlajs/core';
-import { computed } from 'vue';
+import { follow, loadedIn } from '@parlajs/core/adapter';
+import { computed, getCurrentScope, watchEffect } from 'vue';
 
-import { follow, loadedIn } from './follow.ts';
 import { useInstance } from './install.ts';
 import type { Loaded } from './parla.ts';
 
@@ -17,6 +17,14 @@ export function useParla<const L extends ReadonlyArray<Namespace>>(
     loadedIn(parla.value, { namespaces, locale: parla.value.locale });
   // Throws in `setup`, rather than at the first message.
   current();
+  // Retained by a watcher, which a server stops at once: it never disposes the scope.
+  if (getCurrentScope()) {
+    // Read once: each notification would retain again, ending what a route's loader kept.
+    const instance = parla.value;
+    watchEffect((onCleanup) => {
+      onCleanup(instance.retain(namespaces));
+    });
+  }
   const t = computed(current);
   return { t: follow(namespaces, () => t.value) };
 }

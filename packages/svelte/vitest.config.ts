@@ -18,7 +18,7 @@ export default defineProject({
   },
   ssr: {
     resolve: {
-      conditions: ['@parlajs/source', 'browser', 'development'],
+      conditions: ['@parlajs/source', 'development'],
     },
   },
 });

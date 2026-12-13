@@ -147,7 +147,9 @@ describe('@parlajs/solid', () => {
     const warn = vi.spyOn(console, 'warn').mockReturnValue();
     mount(createParla({ catalog }), () => <i />);
     expect(warn).not.toHaveBeenCalled();
-    mount({ ...createParla({ catalog }) }, () => <i />);
+    const other = createParla({ catalog });
+    // Without the symbol only this copy's instances have.
+    mount(Object.fromEntries(Object.entries(other)) as typeof other, () => <i />);
     expect(warn.mock.calls).toStrictEqual([
       ['[parla] this instance comes from another copy of @parlajs/core: dedupe it'],
     ]);
@@ -223,6 +225,88 @@ describe('@parlajs/solid', () => {
     watch.disconnect();
     expect([...seen]).toStrictEqual(['Ciao Negozio']);
     expect(root().querySelector('h1')).toBe(heading);
+  });
+
+  it('ParlaLoad follows and retains its namespaces as they change, showing the fallback meanwhile', async () => {
+    const before: typeof extra = {
+      name: 'extra',
+      load: { en: extra.load.en, it: vi.fn<Loader>(extra.load.it) },
+    };
+    const parla = createParla({ catalog: { ...catalog } });
+    const [list, setList] = createSignal<ReadonlyArray<Namespace>>([before]);
+    mount(parla, () => (
+      <ParlaLoad namespaces={list()} fallback={<u>gate</u>}>
+        <s>{list()[0]?.name}</s>
+      </ParlaLoad>
+    ));
+    await vi.waitFor(() => {
+      expect(text('s')).toBe('extra');
+    });
+    setList([shop]);
+    flush();
+    expect(text('u')).toBe('gate');
+    await vi.waitFor(() => {
+      expect(text('s')).toBe('shop');
+    });
+    await parla.switchLocale('it');
+    // The switch loaded what is shown now, and only that.
+    expect(parla.loaded([shop], 'it')).toBeDefined();
+    expect(before.load.it).not.toHaveBeenCalled();
+  });
+
+  it('has a switch load what is on screen, not what was', async () => {
+    const gone: typeof extra = {
+      name: 'extra',
+      load: { en: extra.load.en, it: vi.fn<Loader>(extra.load.it) },
+    };
+    const parla = createParla({ catalog: { ...catalog } });
+    const [shown, setShown] = createSignal(true);
+    mount(parla, () => (
+      <Show when={shown()}>
+        <ParlaLoad namespaces={[gone]}>
+          <s>shown</s>
+        </ParlaLoad>
+      </Show>
+    ));
+    await vi.waitFor(() => {
+      expect(text('s')).toBe('shown');
+    });
+    setShown(false);
+    flush();
+    await parla.switchLocale('it');
+    expect(gone.load.it).not.toHaveBeenCalled();
+  });
+
+  it('has a switch skip what a tree left while it downloaded', async () => {
+    const held = Promise.withResolvers<undefined>();
+    const late: typeof extra = {
+      name: 'extra',
+      load: {
+        en: async () => {
+          await held.promise;
+          return extra.load.en();
+        },
+        it: vi.fn<Loader>(extra.load.it),
+      },
+    };
+    const parla = createParla({ catalog: { ...catalog } });
+    const [shown, setShown] = createSignal(true);
+    mount(parla, () => (
+      <Show when={shown()}>
+        <ParlaLoad namespaces={[late]}>
+          <s>shown</s>
+        </ParlaLoad>
+      </Show>
+    ));
+    flush();
+    setShown(false);
+    flush();
+    held.resolve(undefined);
+    await vi.waitFor(() => {
+      expect(parla.loaded([late])).toBeDefined();
+    });
+    await parla.switchLocale('it');
+    expect(late.load.it).not.toHaveBeenCalled();
   });
 
   it('ParlaLoad holds back children that read no namespace', async () => {
@@ -306,7 +390,7 @@ describe('@parlajs/solid', () => {
     });
   });
 
-  it('hands a failed download to <Errored>, and loads again on reset a second later', async () => {
+  it('hands a failed download to <Errored>, and loads again at once on reset', async () => {
     let online = false;
     const en: Loader = async () => (online ? extra.load.en() : offline());
     const flaky: typeof extra = { name: 'extra', load: { en, it: en } };
@@ -338,9 +422,6 @@ describe('@parlajs/solid', () => {
       expect(text('button')).toBe('offline');
     });
     online = true;
-    await new Promise((resolve) => {
-      setTimeout(resolve, 1100);
-    });
     root().querySelector('button')?.click();
     await vi.waitFor(() => {
       expect(text('span')).toBe('Hello');

@@ -42,7 +42,13 @@ Comparisons with other libraries live in `parla-benchmark`, keeping their depend
 - **Import each namespace from its own module**: a barrel cost +28 MB of types and made esbuild
   ship unused chunks.
 - **`switchLocale`, not `setLocale`**: it loads first and may fail, where a `set…` from `useState` or
-  `createSignal` is synchronous.
+  `createSignal` is synchronous. It resolves `false` once a later switch took its place.
+- **A switch loads what is on screen**: `useParla` and `<ParlaLoad>` retain their namespaces while
+  shown, and a `load` keeps its own until a retain of them made once it loaded is released, as a
+  route's loader loads for a component. Adapters load through `loadShown`, which keeps nothing: a tree
+  that suspends and is removed never retains. On screen is what is kept and loaded or loading in the
+  current locale: its failure rejects a switch; one that failed there fails none, as its tree shows it.
+- **A failed load is forgotten at once**, so the next `load` tries again; React keeps it for its retry.
 - **`t` is the proof of loading**: it has only the namespaces sure to be loaded, so `Loaded<L>` reads
   the list as a tuple, without its union elements; a child takes `Translations<typeof ns>` and a wider
   `t` satisfies it. No `ready` flags, no unchecked getters.
@@ -50,7 +56,8 @@ Comparisons with other libraries live in `parla-benchmark`, keeping their depend
 - **Each adapter follows its framework's guides**, though the adapters then differ: Vue's instance is a
   plugin, `app.use(parla)`, as Pinia's is; the others take a `ParlaProvider`, Svelte's too, as a
   `setContext` from SvelteKit's `data` warns (`state_referenced_locally`). Each exports `createParla`,
-  `ParlaLoad`, `useParla`, `useLocale`, and of core only what apps and generated catalogs import.
+  `ParlaLoad`, `useParla`, `useLocale`, and of core only what apps and generated catalogs import
+  (`@parlajs/core/app`). What adapters share is in `@parlajs/core/adapter`, which apps never import.
 - **A route's loader or `<ParlaLoad>` loads; `useParla` reads**: Vue's and Svelte's throws, naming what
   to load, as waiting needs `<Suspense>` or `experimental.async`; React's suspends and Solid's waits.
 - **React's `useParla` throws its promise, never `use`s it**: after a `use` suspends, React warns unless
@@ -58,6 +65,8 @@ Comparisons with other libraries live in `parla-benchmark`, keeping their depend
 - **A switch shows no fallback**: `switchLocale` loads first, and `pending`/`error` report it.
 - **An adapter whose framework may hold an update back passes `load` and `loaded` the locale on
   screen**, from its own state: `parla.locale` is ahead of it meanwhile. React's store cannot be held.
+  Svelte's reports it (`showing`), so a route's `parla.load` loads it too for a page mounted meanwhile;
+  Solid's waits there for the switch anyway.
 - **`t` is a plain object that follows the locale** in Solid, Svelte and Vue: a getter per namespace
   reads the locale on screen, at a signal read per message (~7 ns; ~20 ns in a Vue effect).
 - **The MF2 data model is the one IR**: a format adapter only parses into it.
@@ -85,6 +94,8 @@ Comparisons with other libraries live in `parla-benchmark`, keeping their depend
   a string key took 10 to 25 times longer.
 - **No getter on what `createParla` returns**: V8 keeps the instance and all it closes over until a
   full collection.
+- **No WeakMap value closes over its key**: V8 frees the entry only in a full collection, which
+  doubled a cold start's mean. `loadShown` reads a symbol on the instance instead.
 - **`core`, the adapters and `format-*` run in browsers**: no Node globals (`no-restricted-globals`).
 - **What the runtime throws or warns goes through `parlaMessage`**, which marks it as Parla's.
 - **`Intl` constructors go through `intl(name)`** in `intl.ts`: Hermes lacks `PluralRules`, and

@@ -90,6 +90,12 @@ const NO_OPTIONS: Readonly<Record<string, unknown>> = Object.freeze({});
 
 const asParts: WrapRich<unknown> = (parts) => parts;
 
+// A bigint option would make `JSON.stringify` throw.
+const keyOf = (options: Readonly<Record<string, unknown>>): string =>
+  JSON.stringify(options, (_key, value: unknown) =>
+    typeof value === 'bigint' ? `${value}` : value,
+  );
+
 export function createRuntime(
   locale: string,
   {
@@ -122,7 +128,7 @@ export function createRuntime(
     let named = byOptions.get(options);
     let hit = named?.get(name) as InstanceType<(typeof Intl)[K]> | undefined;
     if (!hit) {
-      hit = cached(ctor, { key: scope + name + JSON.stringify(options), make });
+      hit = cached(ctor, { key: scope + name + keyOf(options), make });
       if (!named) {
         named = new Map();
         byOptions.set(options, named);
@@ -174,13 +180,22 @@ export function createRuntime(
     },
     f(name, value, options = NO_OPTIONS) {
       if (NUMBER_FNS.has(name)) {
-        const { offset = 0, scale = 1 } = options;
-        return formatter(
+        const format = formatter(
           'NumberFormat',
           name,
           options,
           (NF) => new NF(tags, { ...options, ...NUMBER_STYLE[name] }),
-        ).format(Number(value) * Number(scale) - Number(offset));
+        );
+        const { offset = 0, scale = 1 } = options;
+        if (typeof value === 'bigint') {
+          try {
+            // `Number` would round it past 2 ** 53.
+            return format.format(value * BigInt(scale as number) - BigInt(offset as number));
+          } catch {
+            // Hermes formats numbers only, and a fractional scale is no bigint.
+          }
+        }
+        return format.format(Number(value) * Number(scale) - Number(offset));
       }
       const defaults = DATE_DEFAULTS.get(name);
       if (defaults) {
@@ -210,7 +225,7 @@ export function createRuntime(
         const type = options['select'] === 'ordinal' ? 'ordinal' : 'cardinal';
         // A borrowed message's plurals are those of the locale it is written in.
         const of = typeof options['locale'] === 'string' ? [options['locale'], ...tags] : tags;
-        const key = `${scope}${type}${JSON.stringify(options)}`;
+        const key = `${scope}${type}${keyOf(options)}`;
         select = cached('PluralRules', {
           key,
           make: (PR) => selecting(new PR(of, { ...options, type })),
@@ -230,6 +245,7 @@ export function createRuntime(
     },
     pick,
     tag(params, name, children) {
+      // The compiler hands an inherited name `{ __proto__: null, ...p }`: a check here costs 30%.
       const own = params[name];
       const cb = typeof own === 'function' ? (own as MarkupRenderer) : markup.get(name);
       const inner = rt.rich(children);

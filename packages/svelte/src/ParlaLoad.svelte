@@ -1,32 +1,39 @@
 <script>
-  import { untrack } from 'svelte';
+  import { loadShown } from '@parlajs/core/adapter';
 
   import { useSource } from './context.ts';
 
   let { namespaces, children, pending } = $props();
   const source = useSource();
-  // The first list, for life.
-  const list = untrack(() => namespaces);
-  // Settled already where another instance of the catalog downloaded them.
-  const loading = source.parla.load(list, source.locale);
-  const loaded = loading.status === 'fulfilled';
-  let ready = $state(loaded);
-  let failure = $state();
-  if (!loaded) {
-    // oxlint-disable-next-line unicorn/prefer-top-level-await -- one would need Svelte's `experimental.async`
-    void (async () => {
-      try {
-        await loading;
-        ready = true;
-      } catch (error) {
-        failure = { error };
-      }
-    })();
-  }
+  let settled = $state.raw();
+  let failure = $state.raw();
+  // One promise per list and locale: settled already where another instance downloaded them.
+  const loading = $derived.by(() => {
+    const { parla, locale } = source;
+    let promise = loadShown(parla, { namespaces, locale });
+    if (parla.locale !== locale) {
+      // Svelte holds back a switch that landed: ready in both, its end shows no `pending`.
+      const ahead = loadShown(parla, { namespaces, locale: parla.locale });
+      promise = ahead.status === 'fulfilled' ? promise : Promise.all([promise, ahead]);
+    }
+    // oxlint-disable-next-line promise/prefer-await-to-then -- a server runs no `$effect` to await it in
+    promise.then(
+      () => {
+        settled = promise;
+      },
+      (error) => {
+        failure = { promise, error };
+      },
+    );
+    return promise;
+  });
+  const ready = $derived(loading.status === 'fulfilled' || settled === loading);
+  // Retained while shown, so a switch loads them.
+  $effect(() => source.parla.retain(namespaces));
   // Thrown while rendering, so the nearest `<svelte:boundary>` shows it.
   const fail = (error) => {
     throw error;
   };
 </script>
 
-{#if failure}{fail(failure.error)}{:else if ready}{@render children?.()}{:else}{@render pending?.()}{/if}
+{#if failure?.promise === loading}{fail(failure.error)}{:else if ready}{@render children?.()}{:else}{@render pending?.()}{/if}

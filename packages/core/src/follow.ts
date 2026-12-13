@@ -1,4 +1,4 @@
-import type { Namespace } from '@parlajs/core';
+import type { Namespace } from './namespace.ts';
 
 /** A `t` whose namespaces are read from `current` on use, so one object follows the locale. */
 export function follow<T>(namespaces: ReadonlyArray<Namespace>, current: () => T): T {

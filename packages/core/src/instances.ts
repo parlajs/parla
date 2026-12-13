@@ -1,0 +1,61 @@
+import type { Locale } from './catalog.ts';
+import type { Parla } from './instance.ts';
+import { parlaMessage } from './message.ts';
+import type { Loaded, Namespace } from './namespace.ts';
+import type { Settled } from './reads.ts';
+
+/** The instance's load that keeps nothing for switches. */
+export const shown = Symbol('loadShown');
+
+/** The locales adapters show while their framework holds a switch back. */
+export const screen = Symbol('screen');
+
+/** One entry per `showing`, so one adapter's stop leaves another's locale in place. */
+export type Screen = Set<readonly [Locale]>;
+
+const warned = new WeakSet<object>();
+
+type Shown = Parla<unknown> & {
+  readonly [shown]?: (list: ReadonlyArray<Namespace>, locale: Locale) => Settled;
+  [screen]?: Screen;
+};
+
+/**
+ * Warns, once, when `parla` was made by another copy of this package: an adapter calls it with the
+ * instance it is handed. Next.js loads two copies on purpose, each making its own instances.
+ */
+export function checkInstance(parla: object): void {
+  if (!(shown in parla) && !warned.has(parla)) {
+    warned.add(parla);
+    // oxlint-disable-next-line no-console -- the app works, with two copies to bundle and keep in step
+    console.warn(parlaMessage('this instance comes from another copy of @parlajs/core: dedupe it'));
+  }
+}
+
+/**
+ * `parla.load` for a component, which retains what it shows: a switch loads them only meanwhile, so
+ * one that suspends and is removed leaves nothing behind.
+ */
+// oxlint-disable-next-line typescript/promise-function-async -- `async` would hide `status` and `value`
+export function loadShown<Node, const L extends ReadonlyArray<Namespace>>(
+  parla: Parla<Node>,
+  { namespaces, locale = parla.locale }: { readonly namespaces: L; readonly locale?: Locale },
+): Promise<Loaded<L, Node>> {
+  // Another copy's instance keeps them, as its `load` does.
+  return ((parla as Shown)[shown]?.(namespaces, locale) ?? parla.load(namespaces, locale)) as never;
+}
+
+/**
+ * Has `parla.load` without a locale also load `locale`, which the framework shows while it may hold a
+ * switch back: a route's page may mount there. Returns the function that stops it.
+ */
+export function showing(parla: Parla<unknown>, locale: Locale): () => void {
+  const entry = [locale] as const;
+  const instance: Shown = parla;
+  instance[screen] ??= new Set();
+  const all = instance[screen];
+  all.add(entry);
+  return () => {
+    all.delete(entry);
+  };
+}
