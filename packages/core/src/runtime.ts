@@ -93,22 +93,8 @@ const asParts: WrapRich<unknown> = (parts) => parts;
 // A bigint option would make `JSON.stringify` throw.
 const keyOf = (options: Readonly<Record<string, unknown>>): string =>
   JSON.stringify(options, (_key, value: unknown) =>
-    typeof value === 'bigint' ? value.toString() : value,
+    typeof value === 'bigint' ? `${value}` : value,
   );
-
-// `Number` would round a bigint past 2 ** 53.
-function formatBigInt(
-  format: Intl.NumberFormat,
-  value: bigint,
-  { offset = 0, scale = 1 }: Readonly<Record<string, unknown>>,
-): string {
-  try {
-    return format.format(value * BigInt(scale as number) - BigInt(offset as number));
-  } catch {
-    // Hermes formats numbers only, and a fractional scale is no bigint.
-    return format.format(Number(value) * Number(scale) - Number(offset));
-  }
-}
 
 export function createRuntime(
   locale: string,
@@ -200,10 +186,15 @@ export function createRuntime(
           options,
           (NF) => new NF(tags, { ...options, ...NUMBER_STYLE[name] }),
         );
-        if (typeof value === 'bigint') {
-          return formatBigInt(format, value, options);
-        }
         const { offset = 0, scale = 1 } = options;
+        if (typeof value === 'bigint') {
+          try {
+            // `Number` would round it past 2 ** 53.
+            return format.format(value * BigInt(scale as number) - BigInt(offset as number));
+          } catch {
+            // Hermes formats numbers only, and a fractional scale is no bigint.
+          }
+        }
         return format.format(Number(value) * Number(scale) - Number(offset));
       }
       const defaults = DATE_DEFAULTS.get(name);
