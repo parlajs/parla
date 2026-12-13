@@ -109,6 +109,10 @@ export function accessorScanner(callees: ReadonlySet<string>, declared: Declared
       for (const namespace of unfollowed(scan, { file: file.path, declared })) {
         usages.push({ kind: 'accessor', namespace, raw: '', range: free(), dynamic: 'prefix' });
       }
+      // A config's namespaces, whose keys x18n reports unused but never deletes, as parla's build.
+      for (const namespace of declared.configs.get(file.path) ?? []) {
+        usages.push({ kind: 'accessor', namespace, raw: '', range: free(), dynamic: 'unknown' });
+      }
       return { usages };
     },
   };

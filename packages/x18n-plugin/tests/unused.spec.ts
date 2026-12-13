@@ -34,13 +34,15 @@ const json: Plugin = {
   ],
 };
 
-/** What x18n reports unused, with `sources` as the app's files. */
+/** What x18n reports unused, and what `planUnused()` would delete, with `sources` as the app's files. */
 async function unused(
   sources: Readonly<Record<string, string>>,
   include = ['src/**', 'parla.config.ts'],
 ): Promise<{
   unused: Array<string>;
+  deleted: Array<string>;
   undefined: Array<string>;
+  unscanned?: Array<string>;
 }> {
   // A config is imported once per path, so each run writes its own.
   const dir = mkdtempSync(path.join(root, 'run-'));
@@ -70,10 +72,14 @@ async function unused(
   const setup = await resolveConfig({ host, config, builtins: { plugins: [], presets: {} } });
   const project = createProject({ host, setup });
   await project.ready;
-  const { unused: keys, undefinedUsages } = project.analyze();
+  const deleted = project.planUnused().keys.map(({ key }) => key);
+  const { unused: keys, undefinedUsages, diagnostics } = project.analyze();
+  const unscanned = diagnostics.filter(({ code }) => code === 'parla-config-unscanned');
   return {
     unused: [...keys],
+    deleted,
     undefined: undefinedUsages.map(({ key }) => String(key)),
+    ...(unscanned.length > 0 && { unscanned: unscanned.map(({ message }) => message) }),
   };
 }
 
@@ -117,7 +123,9 @@ describe('x18n through the plugin', () => {
       [{ 'src/App.vue': `${VUE}<template><Child :t="t" /></template>\n` }, but('a', 'b')],
     ];
     const results = await Promise.all(cases.map(async ([sources]) => unused(sources)));
-    expect(results).toStrictEqual(cases.map(([, keys]) => ({ unused: keys, undefined: [] })));
+    expect(results).toStrictEqual(
+      cases.map(([, keys]) => ({ unused: keys, deleted: [], undefined: [] })),
+    );
   });
 
   it('reads a member of a message as the message, and every file the CLI reads', async () => {
@@ -157,6 +165,19 @@ describe('x18n through the plugin', () => {
       ],
     ];
     const results = await Promise.all(cases.map(async ([sources]) => unused(sources)));
-    expect(results).toStrictEqual(cases.map(([, keys]) => ({ unused: keys, undefined: [] })));
+    expect(results).toStrictEqual(
+      cases.map(([, keys]) => ({ unused: keys, deleted: [], undefined: [] })),
+    );
+  });
+
+  it('reports unused keys but deletes none, unless it scans no Parla config', async () => {
+    await expect(unused({}, ['src/**'])).resolves.toStrictEqual({
+      unused: ALL,
+      deleted: ALL,
+      undefined: [],
+      unscanned: [
+        "x18n does not scan parla.config.ts, so it may delete Parla's messages: add it to usage.include.",
+      ],
+    });
   });
 });

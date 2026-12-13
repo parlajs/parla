@@ -18,7 +18,11 @@ export default defineConfig({
   resources: [],
   namespace: { separator: ':' },
   plugins: [parla()],
-  usage: { include: ['src/**/*.{ts,tsx,svelte,vue}'], exclude: ['src/parla/**'] },
+  // The config's scan keeps x18n from deleting Parla's messages.
+  usage: {
+    include: ['src/**/*.{ts,tsx,svelte,vue}', 'parla.config.ts'],
+    exclude: ['src/parla/**'],
+  },
 });
 ```
 

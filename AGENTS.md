@@ -118,7 +118,8 @@ Comparisons with other libraries live in `parla-benchmark`, keeping their depend
 - **Unused messages are reported, never cut** (`parla check --unused`): a scan that misses a read
   would cut a used message, which fails only in production. A namespace read where the scan cannot
   follow counts as read whole, and an `info` diagnostic names a file. The compiler and the x18n
-  plugin share one usage scanner.
+  plugin share one usage scanner; x18n reports unused messages, and the plugin's scan of each
+  `parla.config.ts` keeps `planUnused` from deleting one.
 - **A config's imports are tested in a process of their own**: under vitest, Vite resolves them, not Node.
 
 ## Commands

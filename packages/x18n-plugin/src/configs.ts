@@ -23,6 +23,10 @@ export function configFinder(
           gitignore: true,
         }));
       const all = await Promise.all(files.map(async (file) => loadConfig(host.root, file)));
+      for (const config of all) {
+        const names = config.namespaces.map(({ name }) => name);
+        declared.configs.set(relative(host.root, config.configFile), names);
+      }
       await declare(declared, {
         configs: all,
         readFile: async (path) => host.readFile(relative(host.root, path)),
