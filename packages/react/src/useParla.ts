@@ -1,6 +1,6 @@
 import type { Namespace } from '@parlajs/core';
 import { loadShown } from '@parlajs/core/adapter';
-import { useEffect } from 'react';
+import { useLayoutEffect } from 'react';
 
 import { failureOf, watch } from './failures.ts';
 import { useParlaInstance } from './provider.ts';
@@ -35,8 +35,8 @@ export function useParla<const L extends ReadonlyArray<Namespace>>(
 ): { readonly t: Loaded<L> } {
   const parla = useParlaInstance();
   const t = parla.loaded(namespaces) ?? suspend(parla, namespaces);
-  // Retained while shown, so a switch loads them; `t` is one per list and locale.
+  // Retained at commit, as a switch may land before passive effects; one `t` per list and locale.
   // oxlint-disable-next-line react-hooks/exhaustive-deps -- a new array each render, the same `t`
-  useEffect(() => parla.retain(namespaces), [parla, t]);
+  useLayoutEffect(() => parla.retain(namespaces), [parla, t]);
   return { t };
 }

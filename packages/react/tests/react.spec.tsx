@@ -525,6 +525,48 @@ describe('@parlajs/react', () => {
     }
   });
 
+  it('never shows the fallback for a switch between a commit and its effects', async () => {
+    const parla = createParla({ catalog: { ...catalog } });
+    // Loaded by a page that left: nothing keeps it for switches.
+    await parla.load([shop]);
+    parla.retain([shop])();
+    const fallback = vi.fn<() => ReactNode>(() => 'loading');
+    function Fallback(): ReactNode {
+      return fallback();
+    }
+    const global = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+    global.IS_REACT_ACT_ENVIRONMENT = false;
+    const container = document.createElement('div');
+    document.body.append(container);
+    // Runs in the microtask after the commit, before React's passive effects.
+    const observer = new MutationObserver(() => {
+      if (container.querySelector('h1')?.textContent === 'Shop') {
+        observer.disconnect();
+        void parla.switchLocale('it');
+      }
+    });
+    observer.observe(container, { childList: true, subtree: true });
+    const root = createRoot(container);
+    try {
+      root.render(
+        <ParlaProvider parla={parla}>
+          <Suspense fallback={<Fallback />}>
+            <Shop />
+          </Suspense>
+        </ParlaProvider>,
+      );
+      await vi.waitFor(() => {
+        expect(container.querySelector('h1')?.textContent).toBe('Negozio');
+      });
+      expect(fallback).not.toHaveBeenCalled();
+    } finally {
+      observer.disconnect();
+      root.unmount();
+      container.remove();
+      global.IS_REACT_ACT_ENVIRONMENT = true;
+    }
+  });
+
   it('ParlaLoad hands a failed download to the error boundary', async () => {
     const parla = createParla({ catalog });
     const onCaughtError = vi.fn<(error: unknown) => void>();
