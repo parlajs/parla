@@ -143,6 +143,32 @@ describe('ICU, against intl-messageformat', () => {
   });
 
   it.each([
+    '{g, select, other {it}}{g, select, a {A} other {B}}',
+    '{g, select, other {{g, select, a {A} other {B}}C}}',
+    '{n, plural, =0 {none} one {# item} other {# items}} {n, plural, one {is} other {are}}',
+    '{n, plural, one {a} other {b}}{n, plural, =1 {X} other {Y}}',
+    '{n, selectordinal, one {#st} two {#nd} other {#th}} {n, plural, one {# day} other {# days}}',
+    '{n, plural, other {#}} {n, plural, offset:1 other {#}} {n}',
+  ])('keeps the text of each selector on one argument: %s', (source) => {
+    for (const [n, g] of [
+      [0, 'a'],
+      [1, 'z'],
+      [2, 'a'],
+      [21, 'z'],
+    ]) {
+      expect(run(icu, { source, params: { n, g } })).toBe(formatJs(source, { n, g }));
+    }
+  });
+
+  it('joins selects of one argument, which keeps its type per branch', () => {
+    const source = '{g, select, other {it}}{g, select, a {A} other {B}}';
+    expect(icu.parse(source)).toMatchObject({
+      selectors: [{ name: 'g' }],
+      variants: { length: 2 },
+    });
+  });
+
+  it.each([
     "'{a}' {n}",
     "'{'",
     "It''s '{''}' }",

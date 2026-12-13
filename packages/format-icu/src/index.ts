@@ -8,6 +8,7 @@ import type { Marks } from './marks.ts';
 import { near } from './near.ts';
 import { normalize } from './normalize.ts';
 import { quote } from './quotes.ts';
+import { splitSelectors, unalias } from './selectors.ts';
 import { check, keepNumbers, limitVariants } from './tokens.ts';
 
 /** The index of `line` and `col` in `source`. */
@@ -37,7 +38,8 @@ export const icu = {
     const marks = marksFor(source);
     const ast = tokensOf(source, marks);
     check(ast);
-    limitVariants(ast);
-    return normalize(mf1ToMessageData(keepNumbers(ast)), marks);
+    const { tokens, aliases } = splitSelectors(keepNumbers(ast));
+    limitVariants(tokens);
+    return normalize(unalias(mf1ToMessageData(tokens), aliases), marks);
   },
 };
