@@ -132,6 +132,7 @@ describe('ICU, against intl-messageformat', () => {
     '{n, plural, other {{g, select, a {# in select} other {#}}}}',
     "{n, plural, other {{g, select, other {{g} '#' it''s '{x}' {m, plural, other {#}}}}}}",
     '{n, plural, other {{g, select, other {{n, number, ::.0#} #}}}}',
+    "{n, plural, offset:1 other {{n, number} {n, number, ::.0} it's '#' '{'}}",
   ])('selects by %s', (source) => {
     for (const n of [0, 1, 2, 3, 11, 21]) {
       const params = { n, g: 'a', m: 7 };

@@ -1147,7 +1147,8 @@ export default {
 };
 `,
     );
-    put(files, 'locales/en/app.properties', 'hi = Hi\nbye = Bye\n');
+    // JSON's duplicate check would misread this.
+    put(files, 'locales/en/app.properties', 'hi = Hi\nbye = Bye\npair = {"a": 1, "a": 2}\n');
     put(files, 'locales/it/app.properties', 'hi = Ciao\nbye\n');
     const { diagnostics } = await build({ cwd: files });
     expect(diagnostics.map((d) => `${d.code}:${d.locale}:${d.message}`)).toStrictEqual([
