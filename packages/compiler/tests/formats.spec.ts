@@ -280,6 +280,9 @@ describe('ICU, against intl-messageformat', () => {
     ['{n, plural, other {<b>{</b>}}', '"{" opens no argument'],
     ['{n, plural, one {#}}', 'plural of "n" has no "other"'],
     ['{n, plural, other {{g, select, a {A}}}}', 'select of "g" has no "other"'],
+    ['{n, number, }', 'ICU "," opens no style: write one, or drop the comma: "{n, number, }"'],
+    ['{d, date,}', 'ICU "," opens no style'],
+    ['{n, plural, other {{d, time,\u200E}}}', 'ICU "," opens no style'],
     ['{g, select, a {A} a {B} other {C}}', 'ICU select of "g" has "a" twice'],
     ['{n, plural, other {A} other {B}}', 'ICU plural of "n" has "other" twice'],
     [

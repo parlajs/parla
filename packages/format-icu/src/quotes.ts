@@ -87,6 +87,10 @@ class Scan {
     if (type?.['select']) {
       this.stack.push(type['select'] === 'select' ? 'select' : 'plurals');
     } else if (type?.['style']) {
+      if (this.source[this.i] === '}') {
+        const where = near(this.source, this.source.lastIndexOf(',', this.i));
+        throw new Error(`ICU "," opens no style: write one, or drop the comma${where}`);
+      }
       this.stack.push('style');
     } else if (type && this.source[this.i] === '}') {
       this.i += 1;
