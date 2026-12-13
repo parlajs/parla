@@ -72,6 +72,17 @@ function makeNamespaces(): {
   return { common, checkout, calls };
 }
 
+// `ns`, whose download in `locale` waits for `held.resolve`.
+function heldIn(ns: Built, locale: 'en' | 'it'): [Built, PromiseWithResolvers<undefined>] {
+  const held = Promise.withResolvers<undefined>();
+  const loader = locale === 'en' ? ns.load.en : ns.load.it;
+  const load = async (): Promise<MessageModule> => {
+    await held.promise;
+    return loader();
+  };
+  return [{ ...ns, load: { ...ns.load, [locale]: load } }, held];
+}
+
 describe(checkInstance, () => {
   it('warns once for an instance another copy made, never for its own', () => {
     const warn = vi.spyOn(console, 'warn').mockReturnValue();
@@ -457,17 +468,7 @@ describe(createParla, () => {
 
   it('keeps for switches a namespace still downloading in a list that failed on another', async () => {
     const { common, checkout, calls } = makeNamespaces();
-    const held = Promise.withResolvers<undefined>();
-    const slow = {
-      ...checkout,
-      load: {
-        ...checkout.load,
-        en: async (): Promise<MessageModule> => {
-          await held.promise;
-          return checkout.load.en();
-        },
-      },
-    };
+    const [slow, held] = heldIn(checkout, 'en');
     const down = { name: 'down', load: { en: unreachable, it: common.load.it } };
     const parla = createParla({ catalog });
     const first = parla.load([slow]);
@@ -528,27 +529,14 @@ describe(createParla, () => {
   });
 
   it('also loads, before switching, a namespace first loaded during the switch', async () => {
-    let release!: () => void;
-    const held = new Promise<void>((resolve) => {
-      release = resolve;
-    });
     const { common, checkout } = makeNamespaces();
-    const slow = {
-      ...common,
-      load: {
-        ...common.load,
-        it: async (): Promise<MessageModule> => {
-          await held;
-          return common.load.it();
-        },
-      },
-    };
+    const [slow, held] = heldIn(common, 'it');
     const parla = createParla({ catalog });
     await parla.load([slow]);
     const switching = parla.switchLocale('it');
     // a component mounting while `common` downloads for `it`
     await parla.load([checkout]);
-    release();
+    held.resolve(undefined);
     await switching;
     expect(parla.locale).toBe('it');
     expect(parla.load([checkout])).toHaveProperty('status', 'fulfilled');
@@ -623,17 +611,7 @@ describe(createParla, () => {
 
   it('stays pending until the last of several switches settles', async () => {
     const { common } = makeNamespaces();
-    const held = Promise.withResolvers<undefined>();
-    const slow = {
-      ...common,
-      load: {
-        ...common.load,
-        it: async (): Promise<MessageModule> => {
-          await held.promise;
-          return common.load.it();
-        },
-      },
-    };
+    const [slow, held] = heldIn(common, 'it');
     const parla = createParla({ catalog: { ...catalog } });
     await parla.load([slow]);
     const first = parla.switchLocale('it');
@@ -650,17 +628,7 @@ describe(createParla, () => {
 
   it('keeps the last of several switches, and tells the one it replaced', async () => {
     const { common } = makeNamespaces();
-    const held = Promise.withResolvers<undefined>();
-    const slow = {
-      ...common,
-      load: {
-        ...common.load,
-        it: async (): Promise<MessageModule> => {
-          await held.promise;
-          return common.load.it();
-        },
-      },
-    };
+    const [slow, held] = heldIn(common, 'it');
     const parla = createParla({ catalog });
     await parla.load([slow]);
     const first = parla.switchLocale('it');
@@ -680,17 +648,10 @@ describe(createParla, () => {
     'resolves to false a switch replaced %i microtasks into its failure',
     async (microtasks) => {
       const { common } = makeNamespaces();
-      const held = Promise.withResolvers<undefined>();
-      const failing = {
-        ...common,
-        load: {
-          ...common.load,
-          it: async (): Promise<MessageModule> => {
-            await held.promise;
-            throw new Error('offline');
-          },
-        },
-      };
+      const [failing, held] = heldIn(
+        { ...common, load: { ...common.load, it: unreachable } },
+        'it',
+      );
       const parla = createParla({ catalog });
       await parla.load([failing]);
       const first = parla.switchLocale('it');
