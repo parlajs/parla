@@ -25,14 +25,15 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
     );
   }
   const { resolve: resolveList, loaderOf } = namespaceIds(locales);
-  const listeners = new Set<() => void>();
+  // On first use, as `held`: a server's instance per request needs neither.
+  let listeners: Set<() => void> | undefined;
   const perLocale = sharedBy(options);
   const translations = new Map<string, Settled>();
   const reads = new Map<string, Reads>();
   // What `loaded` may return: what this instance loaded or retained.
   const asked = new Set<number>();
   // What switches load: each retain's list, and what `load` loaded since its last retain.
-  const held = new Set<ReadonlyArray<number>>();
+  let held: Set<ReadonlyArray<number>> | undefined;
   const loose = new Map<number, Locale>();
   let switches = 0;
   // Ends the running switch's wait, so it stops or recomputes what is missing.
@@ -116,7 +117,7 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
     list.every(([, id]) => asked.has(id) && isLoaded(id, locale));
 
   const notify = (): void => {
-    for (const listener of listeners) {
+    for (const listener of listeners ?? []) {
       try {
         listener();
       } catch (error) {
@@ -188,9 +189,10 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
           loose.delete(id);
         }
       }
+      held ??= new Set();
       held.add(ids);
       return () => {
-        held.delete(ids);
+        held?.delete(ids);
         wake?.();
       };
     },
@@ -218,7 +220,7 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
       const missingIn = (from: number): Array<number> => {
         const kept = [...loose.keys()];
         // Not `[...held].flat()`: a switch with nothing to load spent most of its time there.
-        for (const ids of held) {
+        for (const ids of held ?? []) {
           kept.push(...ids);
         }
         return kept.filter(
@@ -263,9 +265,10 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
       return current();
     },
     subscribe(listener) {
+      listeners ??= new Set();
       listeners.add(listener);
       return () => {
-        listeners.delete(listener);
+        listeners?.delete(listener);
       };
     },
   };
