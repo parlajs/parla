@@ -19,8 +19,8 @@ const RETRY_MS = 1000;
 // Longer than a render pass, so a boundary reset more often than `RETRY_MS` still downloads again.
 const KEPT_MS = 5000;
 
-const failed = new WeakMap<Parla, Set<Failure>>();
-const watched = new WeakSet<Promise<unknown>>();
+// Keyed by promise: a render that suspends again on it adds no second failure.
+const failed = new WeakMap<Parla, Map<Promise<unknown>, Failure>>();
 
 const same = (failure: Read, { namespaces, locale }: Read): boolean =>
   failure.locale === locale &&
@@ -30,19 +30,16 @@ const same = (failure: Read, { namespaces, locale }: Read): boolean =>
 /** Keeps why `promise` failed, for React's retry: core forgets it at once. */
 export function watch(parla: Parla, read: Read & { readonly promise: Promise<unknown> }): void {
   const { namespaces, locale, promise } = read;
-  if (!watched.has(promise)) {
-    watched.add(promise);
-    // oxlint-disable-next-line promise/prefer-await-to-then -- `await` would need a function and a `try`
-    void promise.catch((error: unknown) => {
-      let failures = failed.get(parla);
-      if (!failures) {
-        failures = new Set();
-        failed.set(parla, failures);
-      }
-      const at = Date.now();
-      failures.add({ namespaces, locale, reason: error, at, read: at });
-    });
-  }
+  // oxlint-disable-next-line promise/prefer-await-to-then -- `await` would need a function and a `try`
+  void promise.catch((error: unknown) => {
+    let failures = failed.get(parla);
+    if (!failures) {
+      failures = new Map();
+      failed.set(parla, failures);
+    }
+    const at = Date.now();
+    failures.set(promise, { namespaces, locale, reason: error, at, read: at });
+  });
 }
 
 /**
@@ -53,9 +50,9 @@ export function watch(parla: Parla, read: Read & { readonly promise: Promise<unk
 export function failureOf(parla: Parla, read: Read): Failure | undefined {
   const failures = failed.get(parla);
   const now = Date.now();
-  for (const failure of failures ?? []) {
+  for (const [promise, failure] of failures ?? []) {
     if (now - failure.read > RETRY_MS || now - failure.at > KEPT_MS) {
-      failures?.delete(failure);
+      failures?.delete(promise);
     } else if (same(failure, read)) {
       failure.read = now;
       return failure;
