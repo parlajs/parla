@@ -65,4 +65,12 @@ describe('template blocks', () => {
     const broken = `${VUE}<style>.l { color: v-bind('t.a.(') }</style>`;
     expect(scanEach('A.vue', [broken])[broken]?.escaped).toStrictEqual(['a']);
   });
+
+  it('reads Astro’s frontmatter fenced by `---` and trailing blanks', () => {
+    const astro = [' ', '\t ', ' \r'].map(
+      (blank) =>
+        `---${blank}\n${IMPORTS}const t = await parla.load([a]);\n---${blank}\n<p>{t.a.x()}</p>`,
+    );
+    expect(scanEach('A.astro', astro)).toStrictEqual(readsX(astro));
+  });
 });

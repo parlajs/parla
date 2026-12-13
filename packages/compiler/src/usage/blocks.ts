@@ -1,7 +1,7 @@
 import { closingBrace } from './braces.ts';
 import type { Range } from './braces.ts';
 
-const FRONTMATTER = /^\uFEFF?\s*---\r?\n(?<body>[\s\S]*?)\r?\n---/d;
+const FRONTMATTER = /^\uFEFF?\s*---[ \t]*\r?\n(?<body>[\s\S]*?)\r?\n---[ \t]*/d;
 // `<style-switcher>` is not `<style>`.
 const TAG = /<\/?(?<name>[A-Za-z][\w:.-]*)/y;
 
