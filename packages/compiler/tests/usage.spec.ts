@@ -641,6 +641,21 @@ describe('usage', () => {
     expect(unused(deeper.result)).toStrictEqual([]);
   });
 
+  it('reads files and folders whose names start with a dot', async () => {
+    const bye = `${IMPORTS}const { t } = useParla([b]);\nt.b.bye();\n`;
+    put('src/.vitepress/theme/.Bye.tsx', bye);
+    put('src/.storybook/Gone.tsx', bye.replace('[b]', '[a]').replace('t.b.bye()', 't.a.gone()'));
+    const p = bye.replace('[b]', '[a]').replace('t.b.bye()', 't.a.extra.p()');
+    put('src/.storybook/P.spec.tsx', p);
+    put('src/.git/P.tsx', p);
+    for (const include of [['src/**'], ['src/**/*.tsx']]) {
+      config({ include, exclude: ['src/skipped/**', 'src/**/*.spec.tsx'] });
+      // oxlint-disable-next-line no-await-in-loop -- one build per config, over one fixture
+      const { result } = await rebuild();
+      expect(unused(result)).toStrictEqual(['a:extra.p']);
+    }
+  });
+
   it('warns of an include that matches no file', async () => {
     // Seven wildcards make past 64 variants that reach dot entries, which it leaves out.
     const deep = 'src/*/*/*/*/*/*/*.tsx';

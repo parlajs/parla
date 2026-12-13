@@ -14,22 +14,52 @@ const literal = (folder: string): string => folder.replaceAll(/[*?[\]{}()]/g, '[
 const NOCASE = ['darwin', 'win32'].includes(process.platform);
 const fold = (text: string): string => (NOCASE ? text.toLowerCase() : text);
 
+// Past this many, a glob's variants that reach dot entries are left out.
+const VARIANTS = 64;
+
+/** A segment's variants: Node's glob gives a wildcard no dot entry, which a literal `.` reaches. */
+function dotted(segment: string, last: boolean): Array<string> {
+  if (segment === '**') {
+    return last ? ['**', '**/.*/**', '**/.*'] : ['**', '**/.*/**'];
+  }
+  if (segment.startsWith('*')) {
+    return [segment, `.${segment}`];
+  }
+  return segment.startsWith('?') ? [segment, `.${segment.slice(1)}`] : [segment];
+}
+
+/** A glob, and its variants that also match entries whose names start with a dot. */
+function withDots(pattern: string): Array<string> {
+  const segments = pattern.split('/');
+  let variants = [''];
+  for (const [i, segment] of segments.entries()) {
+    const options = dotted(segment, i === segments.length - 1);
+    const next = variants.flatMap((head) =>
+      options.map((option) => (i === 0 ? option : `${head}/${option}`)),
+    );
+    variants = next.length > VARIANTS ? variants.map((head) => `${head}/${segment}`) : next;
+  }
+  return variants;
+}
+
 /**
  * Whether `exclude` leaves an entry out, or a folder it lies in below the root's own: a glob led by
  * `**` wherever an include reaches, others below the root.
  */
 function excluder(root: string, exclude: ReadonlyArray<string>): (entry: Dirent) => boolean {
   // `src/gen/` names the folder, though as a glob it matches no path.
-  const globs = ['**/node_modules', ...exclude].map((pattern) => fold(pattern.replace(/\/+$/, '')));
+  const globs = ['**/node_modules', '**/.git', ...exclude].map((pattern) =>
+    fold(pattern.replace(/\/+$/, '')),
+  );
   const anchored = globs
     .filter((pattern) => !pattern.startsWith('**/'))
-    .map((pattern) =>
-      path.isAbsolute(pattern) ? pattern : fold(path.join(literal(root), pattern)),
+    .flatMap((pattern) =>
+      withDots(path.isAbsolute(pattern) ? pattern : fold(path.join(literal(root), pattern))),
     );
   // Matched against each tail below the root's folders, as `**` passes no `.tmp`.
   const anywhere = globs
     .filter((pattern) => pattern.startsWith('**/'))
-    .map((pattern) => pattern.slice(3));
+    .flatMap((pattern) => withDots(pattern.slice(3)));
   const matches = (file: string): boolean => {
     const below = fold(path.relative(root, file))
       .split(path.sep)
@@ -66,7 +96,7 @@ export async function sourceFiles(
   for (const pattern of include) {
     const found = new Set<string>();
     // oxlint-disable-next-line no-await-in-loop -- one glob at a time, to tell which matches nothing
-    for await (const entry of glob(pattern, {
+    for await (const entry of glob(withDots(pattern), {
       cwd: root,
       exclude: excluded,
       withFileTypes: true,

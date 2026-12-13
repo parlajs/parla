@@ -95,8 +95,9 @@ usage: { include: ['src/**/*.{ts,tsx,svelte,vue}'], exclude: ['src/parla/**'] },
 
 `check --unused` reads these sources as the [x18n plugin](/tooling/x18n#what-it-reads) does, and
 warns for each message none reads; without `usage` it fails. A build cuts none of them.
-`exclude` skips `node_modules`, and a glob led by `**`, wherever `include` reaches. An `include`
-that matches no file warns, as `empty-include`: a glob writes a literal `[` as `[[]`.
+`exclude` skips `node_modules` and `.git`, and a glob led by `**`, wherever `include` reaches. A
+`*` matches names that start with a dot, and an `include` that matches no file warns, as
+`empty-include`: a glob writes a literal `[` as `[[]`.
 `callees` names your own hooks that take a list and return `{ t }`, beside `useParla`. The scan follows
 no symbolic link: list a linked file by its real path in `include`.
 
