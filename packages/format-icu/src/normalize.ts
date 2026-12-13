@@ -5,6 +5,9 @@ import type { Marks } from './marks.ts';
 import { dateFunction, numberFunction } from './styles.ts';
 import { splitTags } from './tags.ts';
 
+/** ICU's whitespace that ends a style, which the parser trims only where `\s` has it. */
+const TRAILING_WS = /[\s\p{Pat_WS}]+$/u;
+
 /** The argument's type and style as written: the converter's own options lose part of them. */
 function argument(attributes: Model.Attributes | undefined, name: string): string {
   const value = attributes?.[name];
@@ -45,7 +48,7 @@ function normalizeExpression<E extends Model.Expression>(expr: E, marks: Marks):
   }
   const type = argument(attributes, 'mf1:argType');
   // Kept, a style's quotes fail its parser: dropped, `'%'` would read as a percent.
-  const style = unmark(argument(attributes, 'mf1:argStyle'), marks);
+  const style = unmark(argument(attributes, 'mf1:argStyle'), marks).replace(TRAILING_WS, '');
   return { ...rest, functionRef: normalizeFunction(rest.functionRef, { type, style }) } as E;
 }
 

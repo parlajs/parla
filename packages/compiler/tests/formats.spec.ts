@@ -220,6 +220,9 @@ describe('ICU, against intl-messageformat', () => {
     '{n, plural, one {a}\u0085other {b}}',
     '{\u200En\u0085, plural,\u200E offset:\u200E1\u200E one\u0085{a #} =3\u200F{c} other {b #}\u200E}',
     '{n,\u0085number,\u200E::percent}',
+    '{n, number, integer\u200E}',
+    '{n, number, ::percent\t\u200F }',
+    '{n, plural, other {{n, number, ::.0\u0085}}}',
   ])('reads ICU whitespace as FormatJS does: %j', (source) => {
     for (const n of [1, 3]) {
       expect(run(icu, { source, params: { n } })).toBe(formatJs(source, { n }));
