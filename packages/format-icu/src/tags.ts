@@ -62,9 +62,6 @@ export function checkTags(tokens: ReadonlyArray<Token>, marks: Marks): void {
           const what = name === undefined ? 'no open tag' : `<${name}>: write </${name}>`;
           throw new Error(`ICU </${tag.name}> closes ${what}${near(unmark(text, marks), i)}`);
         }
-        if (tag) {
-          i = tag.end - 1;
-        }
       }
     }
   }

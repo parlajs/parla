@@ -145,7 +145,7 @@ class Scan {
  */
 export function quote(source: string, marks: Marks): string {
   // Most messages: nothing to mask, and no argument whose whitespace to rewrite.
-  if (!/[{'#]/.test(source)) {
+  if (!/[{']/.test(source)) {
     return source;
   }
   const scan = new Scan(source, marks);
