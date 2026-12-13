@@ -280,6 +280,9 @@ importers:
       intl-messageformat:
         specifier: 12.2.0
         version: 12.2.0
+      svelte:
+        specifier: 5.59.2
+        version: 5.59.2
       vite:
         specifier: 8.3.8
         version: 8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1)
@@ -423,6 +426,9 @@ importers:
       '@parlajs/compiler':
         specifier: workspace:^
         version: link:../compiler
+      svelte:
+        specifier: ^5.55.1
+        version: 5.59.2
     devDependencies:
       '@types/node':
         specifier: 26.6.6

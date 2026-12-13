@@ -7,7 +7,7 @@ const FENCE = /^\uFEFF?\s*---/;
 // `<style-switcher>` is not `<style>`.
 const TAG = /<\/?(?<name>[A-Za-z][\w:.-]*)/y;
 
-type Kind = 'vue' | 'svelte' | 'astro';
+type Kind = 'vue' | 'astro';
 const BLOCKS = /^(?:script|style)$/;
 const IS_RAW = /\sis:raw(?=[\s=/>])/;
 
@@ -28,11 +28,9 @@ function tagEnd(text: string, { from, kind }: { from: number; kind: Kind }): Tag
       return { end: j + 1, selfClosing: last === '/', values };
     }
     if ((c === '"' || c === "'") && last === '=') {
-      // Svelte reads `{…}` in a quoted value, `title="{a ? 'x' : 'y'}"`.
       const value = j + 1;
-      for (j += 1; j < text.length && text[j] !== c; j += 1) {
-        j = kind === 'svelte' && text[j] === '{' ? closingBrace(text, j) : j;
-      }
+      j = text.indexOf(c, value);
+      j = j === -1 ? text.length : j;
       values.push([value, j]);
     } else if (c === '{' && kind !== 'vue') {
       j = closingBrace(text, j);
@@ -88,7 +86,7 @@ function pastExpression(
 
 /** Whether a body holds text and expressions, no tag or comment: Vue reads `<title>`'s so too. */
 const isRcdata = (name: string, kind: Kind): boolean =>
-  name === 'textarea' ? kind !== 'astro' : name === 'title' && kind === 'vue';
+  kind === 'vue' && (name === 'textarea' || name === 'title');
 
 /** Where the closer of the text-only element whose body starts at `from` begins, past expressions. */
 function pastRcdata(
@@ -103,12 +101,7 @@ function pastRcdata(
   return i;
 }
 
-function kindOf(path: string): Kind {
-  if (path.endsWith('.vue')) {
-    return 'vue';
-  }
-  return path.endsWith('.astro') ? 'astro' : 'svelte';
-}
+const kindOf = (path: string): Kind => (path.endsWith('.vue') ? 'vue' : 'astro');
 
 /** A template's blocks, and its tags with their quoted values. */
 interface Blocks {

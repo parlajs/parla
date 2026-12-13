@@ -12,8 +12,6 @@ const DYNAMIC = /(?<=[\s"'])(?:v-[\w-]+:|[:@#.])\[(?<expr>[^\]\s]*)\]/g;
 const LOOP = /^(?<alias>[\s\S]*?)\s+(?:in|of)\s/;
 // Vue 3.4's same-name shorthand, `:t`, `v-bind:t` or `:t.prop`, reads the variable its argument names.
 const SHORTHAND = /(?<=[\s"'])(?<prefix>:|v-bind:)(?<arg>[\w$-]+)(?:\.[\w-]+)*(?=[\s/>])(?!\s*=)/g;
-// Svelte's `bind:t` binds the variable it names.
-const BIND = /(?<=\s)bind:(?<arg>[\w$]+)(?=[\s/>])(?!\s*=)/g;
 // A template in Pug or another language, or in another file, whose expressions the scan cannot find.
 const FOREIGN = /<template\b[^>]*\s(?:lang\s*=\s*(?!["']?html\b)|src\s*=)/;
 
@@ -118,17 +116,17 @@ function expressionsOf(
 ): Array<Expression> {
   const { blocks } = found;
   const isVue = path.endsWith('.vue');
-  // Astro reads a quoted value as text, where Svelte reads `{…}` in it.
-  const skipped = path.endsWith('.astro') ? [...blocks, ...found.values] : blocks;
-  const markup = isVue ? vueExpressions(text, found) : braceExpressions(text, skipped);
-  const binds = path.endsWith('.svelte') ? shorthands(text, { ...found, pattern: BIND }) : [];
+  // Astro reads a quoted value as text.
+  const markup = isVue
+    ? vueExpressions(text, found)
+    : braceExpressions(text, [...blocks, ...found.values]);
   return [
-    ...[...markup, ...binds].filter(([start]) => !within(blocks, start)),
+    ...[...markup].filter(([start]) => !within(blocks, start)),
     ...(isVue ? cssBindings(text, found.styles) : []),
   ];
 }
 
-/** A Vue, Svelte or Astro file's scripts and template expressions, as the scan's tokenizer finds them. */
+/** A Vue or Astro file's scripts and template expressions, as the scan's tokenizer finds them. */
 export function templateParts(path: string, text: string): TemplateParts {
   const found = blocksOf(path, text);
   return {

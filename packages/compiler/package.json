@@ -76,13 +76,18 @@
     "@parlajs/format-mf2": "workspace:^",
     "@types/node": "26.6.6",
     "intl-messageformat": "12.2.0",
+    "svelte": "5.59.2",
     "vite": "8.3.8",
     "vitest": "catalog:default"
   },
   "peerDependencies": {
+    "svelte": "^5.55.1",
     "vite": ">=6"
   },
   "peerDependenciesMeta": {
+    "svelte": {
+      "optional": true
+    },
     "vite": {
       "optional": true
     }

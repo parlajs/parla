@@ -3,13 +3,12 @@ import { parseSync } from 'oxc-parser';
 import { isNode, stringValue } from './ast.ts';
 import type { Node } from './ast.ts';
 import { tooDeep } from './depth.ts';
-import { templateParts } from './templates.ts';
-import { scriptView } from './view.ts';
+import { frameworkOf, templateView } from './template.ts';
+import type { ScriptView } from './view.ts';
 
 // React renders a component anew, so only these adapters hand out a `t` that a component reads once.
 const FOLLOWING = new Set(['@parlajs/solid', '@parlajs/svelte', '@parlajs/vue']);
 const FUNCTIONS = new Set(['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression']);
-const TEMPLATE = /\.(?:vue|svelte)$/;
 // What such an adapter's `useParla` may be called in.
 const READ = /\.(?:[cm]?[jt]sx?|vue|svelte)$/;
 
@@ -78,11 +77,8 @@ function reruns(ancestors: ReadonlyArray<Node>, scope: Node): boolean {
   return false;
 }
 
-/** `frozenReads`, which a file nested past the stack's depth throws from. */
-function readsOnce(file: string, text: string): Array<Range> {
-  const view = TEMPLATE.test(file)
-    ? scriptView({ path: file, text }, templateParts(file, text))
-    : { name: file, text, scripts: [[0, text.length] as const] };
+/** `frozenReads` of a file read as `view`, which a file nested past the stack's depth throws from. */
+function readsOnce(view: Pick<ScriptView, 'name' | 'text' | 'scripts'>): Array<Range> {
   const { program } = parseSync(view.name, view.text);
   const root = program as unknown as Node;
   const hooks = hooksOf(root);
@@ -149,14 +145,18 @@ function readsOnce(file: string, text: string): Array<Range> {
   return out;
 }
 
-/** `frozenReads`, past a file the parser cannot read. */
-function readsOnceSafe(file: string, text: string): Array<Range> {
+/** Ranges where a namespace is read once from a `t` that follows the locale, keeping the first one. */
+export async function frozenReads(file: string, text: string): Promise<Array<Range>> {
   // Nested past the parser's stack, which crashes the process: unscanned, as `scanUsages` reads it.
   if (!READ.test(file) || tooDeep(text)) {
     return [];
   }
   try {
-    return readsOnce(file, text);
+    const framework = frameworkOf(file);
+    const view = framework
+      ? await templateView({ path: file, text }, framework)
+      : { name: file, text, scripts: [[0, text.length] as const] };
+    return 'missing' in view ? [] : readsOnce(view);
   } catch (error) {
     if (error instanceof RangeError) {
       return [];
@@ -164,7 +164,3 @@ function readsOnceSafe(file: string, text: string): Array<Range> {
     throw error;
   }
 }
-
-/** Ranges where a namespace is read once from a `t` that follows the locale, keeping the first one. */
-export const frozenReads = async (file: string, text: string): Promise<Array<Range>> =>
-  Promise.resolve(readsOnceSafe(file, text));

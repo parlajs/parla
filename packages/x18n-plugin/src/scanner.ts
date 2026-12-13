@@ -101,6 +101,11 @@ export function accessorScanner(callees: ReadonlySet<string>, declared: Declared
       const scan = await scanUsages({ path: at, text: file.text }, callees);
       declared.sites.set(file.path, scan.sites);
       declared.frozen.set(file.path, await frozenReads(at, file.text));
+      if (scan.missing) {
+        declared.missing.set(file.path, scan.missing);
+      } else {
+        declared.missing.delete(file.path);
+      }
       const usages = scan.usages
         // A `t` of any namespace may be no `t` at all, `data.user.name()`, unless no config is read.
         .filter(

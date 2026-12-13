@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { importPeer } from '../src/usage/parsers/peer.ts';
 import { scanUsages } from '../src/usage/scan.ts';
 
 const IMPORTS = "import { a } from './parla/namespaces/a.js';\n";
@@ -166,13 +167,16 @@ describe('template blocks', () => {
     await expect(scanEach('A.astro', astro)).resolves.toStrictEqual(readsX(astro));
   });
 
-  it('reads past a tag, a block or a mustache that never closes', async () => {
-    const svelte = [
+  it('keeps whole a Svelte file whose tag or block never closes, which Svelte does not compile', async () => {
+    const unclosed = [
       `${SVELTE}<p>{t.a.x()}</p><img src="x"`,
       `${SVELTE}<p>{t.a.x()}</p><style>p {}`,
       `${SVELTE}<p>{t.a.x()}</p><!-- note`,
-      `${SVELTE}<p title="{'<style>'}">{t.a.x()}</p><style>p {}</style>`,
     ];
+    await expect(scanEach('A.svelte', unclosed)).resolves.toStrictEqual(
+      Object.fromEntries(unclosed.map((text) => [text, { keys: [], escaped: ['a'] }])),
+    );
+    const svelte = [`${SVELTE}<p title="{'<style>'}">{t.a.x()}</p><style>p {}</style>`];
     await expect(scanEach('A.svelte', svelte)).resolves.toStrictEqual(readsX(svelte));
     const vue = [
       `${VUE}<template><p>{{ a</p><p :title="t.a.x()" /></template>`,
@@ -223,6 +227,54 @@ describe('template loads', () => {
     const handler = `${script(' setup')}<template><button @click="parla.load([a])" /></template>`;
     await expect(scanEach('A.vue', [handler])).resolves.toStrictEqual({
       [handler]: { keys: [], escaped: [] },
+    });
+  });
+});
+
+/** The text at each called key's range, as x18n would rename it. */
+async function keysAt(path: string, text: string): Promise<Array<string>> {
+  const { usages } = await scanUsages({ path, text });
+  return usages
+    .filter(({ prefix }) => !prefix)
+    .map(({ range }) => text.slice(range.start, range.end));
+}
+
+describe('template parsers', () => {
+  it('fails to import a compiler the app has not installed', async () => {
+    await expect(importPeer('@parlajs/no-such-compiler')).rejects.toThrow(
+      '@parlajs/no-such-compiler',
+    );
+  });
+
+  it('places each key past text in other scripts and emoji', async () => {
+    const markup = '<p title="é😀">é😀{t.a.x()}</p>{t.a.y()}';
+    await expect(keysAt('A.svelte', `${SVELTE}<!-- 😀 -->${markup}`)).resolves.toStrictEqual([
+      'x',
+      'y',
+    ]);
+  });
+
+  it('reads what a Svelte pattern runs past rest elements', async () => {
+    const svelte = [
+      `${SVELTE}{#each xs as [k, ...more]}{/each}{#each xs as { [t.a.x()]: v, ...rest }}{v}{/each}`,
+      `${SVELTE}{#await p then { v = t.a.x() }}{v}{:catch [e = t.a.x()]}{e}{/await}`,
+      `${SVELTE}<Child let:row={[v = t.a.x()]}>{v}</Child>`,
+    ];
+    await expect(scanEach('A.svelte', svelte)).resolves.toStrictEqual(readsX(svelte));
+  });
+
+  it('reads as nested too deeply a Svelte file past the stack its parser walks', async () => {
+    const deep = `${SVELTE}${'<div>'.repeat(3000)}{t.a.x()}${'</div>'.repeat(3000)}`;
+    const scan = await scanUsages({ path: 'A.svelte', text: deep });
+    expect([scan.unscanned, [...scan.escaped]]).toStrictEqual([true, ['a']]);
+  });
+
+  it('keeps whole a Svelte file with TypeScript in its markup but not in its script', async () => {
+    const svelte = SVELTE.replace(' lang="ts"', '');
+    const typed = [`${svelte}<p>{t.a.x() as string}</p>`, `${SVELTE}<p>{t.a.x() as string}</p>`];
+    await expect(scanEach('A.svelte', typed)).resolves.toStrictEqual({
+      [typed[0] ?? '']: { keys: [], escaped: ['a'] },
+      [typed[1] ?? '']: { keys: ['x'], escaped: [] },
     });
   });
 });

@@ -59,7 +59,13 @@
     "vitest": "catalog:default"
   },
   "peerDependencies": {
-    "@x18n/core": "^0.1.14"
+    "@x18n/core": "^0.1.14",
+    "svelte": "^5.55.1"
+  },
+  "peerDependenciesMeta": {
+    "svelte": {
+      "optional": true
+    }
   },
   "engines": {
     "node": "^22.18 || ^24 || >=26"

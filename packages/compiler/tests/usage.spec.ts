@@ -500,17 +500,13 @@ const ready = parla.load([a]);`;
       keys: ['key', 'row', 'done', 'failed', 'title'],
       escaped: [],
     });
-    // A pattern runs code through a default or a computed key: read as an expression, most give
-    // their keys, and `{ label = … }`, which is not one, keeps the namespace whole.
+    // A pattern runs code through a default or a computed key.
     await expect(
       scanned(
         'A.svelte',
-        `${svelte}{#each xs as [k, v = t.a.d()]}{/each}{#each xs as { [t.a.k()]: v }}{/each}`,
+        `${svelte}{#each xs as [k, v = t.a.d()]}{/each}{#each xs as { [t.a.k()]: v }}{/each}{#each xs as { label = t.a.x() }}{label}{/each}`,
       ),
-    ).resolves.toStrictEqual({ keys: ['d', 'k'], escaped: [] });
-    await expect(
-      escapedIn('A.svelte', `${svelte}{#each xs as { label = t.a.x() }}{label}{/each}`),
-    ).resolves.toStrictEqual(['a']);
+    ).resolves.toStrictEqual({ keys: ['d', 'k', 'x'], escaped: [] });
     await expect(escapedIn('A.svelte', `${svelte}<Child {...t} />`)).resolves.toStrictEqual(['a']);
   });
 
