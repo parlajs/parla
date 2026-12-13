@@ -2,7 +2,7 @@ import { Visitor } from 'oxc-parser';
 
 import { isNode, segmentOf, stringValue, WRAPPERS } from './ast.ts';
 import type { Node } from './ast.ts';
-import { resolve } from './bindings.ts';
+import { FUNCTIONS, resolve } from './bindings.ts';
 import type { Binding } from './bindings.ts';
 import type { Range } from './braces.ts';
 import { discards, drops, passesOnList, treeOf } from './lists.ts';
@@ -228,6 +228,14 @@ function heldBy(
   return 'hook' in binding && hookEscapes(id, { seen, scanned }) ? binding.hook : [];
 }
 
+/** What the functions around `arguments` hold in their parameters, which it passes on. */
+const passedArguments = (id: Node, bindings: ReadonlyArray<Binding>): Array<string> =>
+  bindings.flatMap((binding) => {
+    const { scope } = binding;
+    const around = FUNCTIONS.has(scope.type) && scope.start <= id.start && id.start < scope.end;
+    return around && 'namespaces' in binding ? binding.namespaces : [];
+  });
+
 /**
  * What a file may read in ways the scan cannot follow: namespaces imported other than by name,
  * re-exported, listed where no followed load reads the list, or a `t` passed on, and the folders
@@ -248,7 +256,11 @@ export function escapedNamespaces(program: Node, scanned: Scanned): Escapes {
       continue;
     }
     const binding = read.has(id) ? undefined : resolve(bindings, { name, position: id.start });
-    for (const namespace of heldBy(binding, { id, seen, scanned })) {
+    const held = [...heldBy(binding, { id, seen, scanned })];
+    if (name === 'arguments' && !binding) {
+      held.push(...passedArguments(id, bindings));
+    }
+    for (const namespace of held) {
       if (namespace === ANY) {
         seen.escapes.reaches.push('');
       } else {

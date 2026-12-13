@@ -177,6 +177,18 @@ show(t.a);`,
       'a',
     ]);
     expect(escaped('const { t } = useParla([a]);\nt!.a.title();')).toStrictEqual([]);
+    const typed = 'function f(t: Translations<typeof a>, u: Translations<typeof b>) {';
+    expect(
+      escapedEach([
+        `${typed}\n  return show(...arguments);\n}`,
+        `${typed}\n  return () => show(arguments[0]);\n}`,
+        `${typed}\n  return t.a.title() + u.b.hello();\n}`,
+      ]),
+    ).toStrictEqual({
+      [`${typed}\n  return show(...arguments);\n}`]: ['a', 'b'],
+      [`${typed}\n  return () => show(arguments[0]);\n}`]: ['a', 'b'],
+      [`${typed}\n  return t.a.title() + u.b.hello();\n}`]: [],
+    });
   });
 
   it('finds the folders a module path built at run time may load from', () => {
