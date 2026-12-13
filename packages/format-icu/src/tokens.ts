@@ -1,6 +1,9 @@
 import type { Token } from '@messageformat/parser';
 
-/** Throws on what ICU rejects and the parser takes: a lone `{` as text, a selector with no `other`. */
+/**
+ * Throws on what ICU rejects and the parser takes: a lone `{` as text, a selector with no `other` or
+ * with a key twice.
+ */
 export function check(tokens: ReadonlyArray<Token>): void {
   for (const token of tokens) {
     if (token.type === 'content') {
@@ -10,6 +13,10 @@ export function check(tokens: ReadonlyArray<Token>): void {
     } else if ('cases' in token) {
       if (!token.cases.some((c) => c.key === 'other')) {
         throw new Error(`ICU ${token.type} of "${token.arg}" has no "other"`);
+      }
+      const twice = token.cases.find((c, i) => token.cases.findIndex((d) => d.key === c.key) !== i);
+      if (twice) {
+        throw new Error(`ICU ${token.type} of "${token.arg}" has "${twice.key}" twice`);
       }
       for (const c of token.cases) {
         check(c.tokens);
