@@ -94,6 +94,8 @@ Comparisons with other libraries live in `parla-benchmark`, keeping their depend
   a string key took 10 to 25 times longer.
 - **No getter on what `createParla` returns**: V8 keeps the instance and all it closes over until a
   full collection.
+- **No WeakMap value closes over its key**: V8 frees the entry only in a full collection, which
+  doubled a cold start's mean. `loadShown` reads a symbol on the instance instead.
 - **`core`, the adapters and `format-*` run in browsers**: no Node globals (`no-restricted-globals`).
 - **What the runtime throws or warns goes through `parlaMessage`**, which marks it as Parla's.
 - **`Intl` constructors go through `intl(name)`** in `intl.ts`: Hermes lacks `PluralRules`, and

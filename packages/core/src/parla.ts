@@ -1,7 +1,7 @@
 import type { Locale } from './catalog.ts';
 import { namespaceIds } from './ids.ts';
 import type { Parla, ParlaOptions } from './instance.ts';
-import { made } from './instances.ts';
+import { made, shown } from './instances.ts';
 import { parlaMessage } from './message.ts';
 import type { Namespace } from './namespace.ts';
 import { again, remember } from './reads.ts';
@@ -152,7 +152,8 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
   };
 
   // Not a getter: V8 keeps an object that has one, and all it closes over, until a full collection.
-  const parla: Mutable<Node> = {
+  const parla: Mutable<Node> & { readonly [shown]: typeof readOrLoad } = {
+    [shown]: readOrLoad,
     locale: known(options.locale ?? sourceLocale),
     locales,
     pending: false,
@@ -249,6 +250,6 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
       };
     },
   };
-  made.set(parla, readOrLoad);
+  made.add(parla);
   return parla;
 }

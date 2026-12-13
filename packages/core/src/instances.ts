@@ -4,10 +4,18 @@ import { parlaMessage } from './message.ts';
 import type { Loaded, Namespace } from './namespace.ts';
 import type { Settled } from './reads.ts';
 
-type Read = (list: ReadonlyArray<Namespace>, locale: Locale) => Settled;
+/** Each instance this copy made. */
+export const made = new WeakSet<object>();
 
-/** Each instance this copy made, with its `load` that keeps nothing for switches. */
-export const made = new WeakMap<object, Read | undefined>();
+/**
+ * Where an instance keeps its `load` that keeps nothing for switches. Not in `made`: V8 frees a
+ * WeakMap entry whose value closes over its key only in a full collection.
+ */
+export const shown = Symbol('loadShown');
+
+type Shown = Parla<unknown> & {
+  readonly [shown]?: (list: ReadonlyArray<Namespace>, locale: Locale) => Settled;
+};
 
 /**
  * Warns, once, when `parla` was made by another copy of this package: an adapter calls it with the
@@ -15,7 +23,7 @@ export const made = new WeakMap<object, Read | undefined>();
  */
 export function checkInstance(parla: object): void {
   if (!made.has(parla)) {
-    made.set(parla, undefined);
+    made.add(parla);
     // oxlint-disable-next-line no-console -- the app works, with two copies to bundle and keep in step
     console.warn(parlaMessage('this instance comes from another copy of @parlajs/core: dedupe it'));
   }
@@ -31,5 +39,5 @@ export function loadShown<Node, const L extends ReadonlyArray<Namespace>>(
   { namespaces, locale = parla.locale }: { readonly namespaces: L; readonly locale?: Locale },
 ): Promise<Loaded<L, Node>> {
   // Another copy's instance keeps them, as its `load` does.
-  return (made.get(parla)?.(namespaces, locale) ?? parla.load(namespaces, locale)) as never;
+  return ((parla as Shown)[shown]?.(namespaces, locale) ?? parla.load(namespaces, locale)) as never;
 }
