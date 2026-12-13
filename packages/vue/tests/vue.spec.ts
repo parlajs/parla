@@ -356,6 +356,36 @@ describe('@parlajs/vue', () => {
     expect(text('u')).toBe('gate');
   });
 
+  it('ParlaLoad reports no failure of a locale it no longer shows', async () => {
+    const late: typeof shop = {
+      name: 'shop',
+      load: {
+        en: async () => {
+          await wait(40);
+          throw new Error('offline');
+        },
+        it: shop.load.it,
+      },
+    };
+    const Late = defineComponent({
+      setup: () => useParla([late]),
+      template: '<h1>{{ t.shop.title() }}</h1>',
+    });
+    const parla = createParla({ catalog: { ...catalog } });
+    const app = createApp(() => h(ParlaLoad, { namespaces: [late] }, { default: () => h(Late) }));
+    apps.push(app.use(parla));
+    const errors: Array<unknown> = [];
+    app.config.errorHandler = (error): void => {
+      errors.push(error);
+    };
+    app.mount(document.body);
+    await parla.switchLocale('it');
+    await nextTick();
+    expect(text('h1')).toBe('Negozio');
+    await wait(50);
+    expect(errors).toStrictEqual([]);
+  });
+
   it('switches while a ParlaLoad shows its failed download', async () => {
     const down = { name: 'down', load: { en: offline, it: offline } } as Namespace<
       'down',

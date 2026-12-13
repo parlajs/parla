@@ -44,8 +44,15 @@ export const ParlaLoad = defineComponent({
     const load = async (): Promise<void> => {
       const promise = loading.value;
       if (!ready.value) {
-        await promise;
-        settled.value = promise;
+        try {
+          await promise;
+          settled.value = promise;
+        } catch (error) {
+          // A locale or list no longer shown fails nothing.
+          if (promise === loading.value) {
+            throw error;
+          }
+        }
       }
     };
     onServerPrefetch(load);
