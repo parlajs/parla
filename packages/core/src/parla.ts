@@ -64,6 +64,7 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
 
   // oxlint-disable-next-line typescript/promise-function-async -- `async` would add microtasks
   const accessor = (id: number, locale: string): Promise<void> => {
+    asked.add(id);
     let shared = perLocale.get(locale);
     if (!shared) {
       shared = sharedIn(locale, options);
@@ -76,14 +77,12 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
 
   const fetchTranslations = async (
     list: Resolved,
-    { locale, key }: { locale: string; key: string },
+    { locale, key }: { locale: Locale; key: string },
   ): Promise<object> => {
     try {
       await Promise.all(list.map(async ([, id]) => accessor(id, locale)));
-      const promise = translations.get(key) as Settled;
-      const value = promise.value ?? valuesOf(list, locale);
-      void Object.assign(promise, { status: 'fulfilled', value });
-      return value;
+      // oxlint-disable-next-line no-use-before-define -- all loaded now, so `load` fulfils this promise
+      return load(list, locale).value as object;
     } catch (error) {
       // Forgotten at once, so the next `load` tries again.
       translations.delete(key);
@@ -94,11 +93,6 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
   const load = (list: Resolved, locale: Locale): Settled => {
     const key = `${locale}\u0000${list.map(([, id]) => id).join('\u0000')}`;
     let promise = translations.get(key);
-    if (!promise) {
-      for (const [, id] of list) {
-        asked.add(id);
-      }
-    }
     if (!promise?.value && list.every(([, id]) => isLoaded(id, locale))) {
       // Loaded by a switch, or before `fetchTranslations` resumed: fulfilled now, so nothing suspends.
       for (const [, id] of list) {
