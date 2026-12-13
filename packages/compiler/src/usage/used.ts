@@ -120,31 +120,21 @@ export async function usedKeys(
   return used;
 }
 
-const parents = new WeakMap<Used, { readonly size: number; readonly keys: Set<string> }>();
-
-/** The keys a read such as `t.ns.title.bind(…)` reaches below: `title`. */
-function parentsOf(used: Used): Set<string> {
-  const cached = parents.get(used);
-  if (cached?.size === used.keys.size) {
-    return cached.keys;
+/** Whether a key is read: itself, a member of it, or a group read by a key chosen at run time. */
+export function readsOf(used: Used | undefined): (key: string) => boolean {
+  if (!used) {
+    return () => false;
   }
-  const keys = new Set<string>();
+  // The keys a read such as `t.ns.title.bind(…)` reaches below: `title`.
+  const parents = new Set<string>();
   for (const key of used.keys) {
     for (let dot = key.indexOf('.'); dot !== -1; dot = key.indexOf('.', dot + 1)) {
-      keys.add(key.slice(0, dot));
+      parents.add(key.slice(0, dot));
     }
   }
-  parents.set(used, { size: used.keys.size, keys });
-  return keys;
-}
-
-/** Whether a key is read: itself, a member of it, or a group read by a key chosen at run time. */
-export function isUsed(used: Used | undefined, key: string): boolean {
-  if (!used) {
-    return false;
-  }
-  if (used.keys.has(key) || used.prefixes.has('') || parentsOf(used).has(key)) {
-    return true;
-  }
-  return [...used.prefixes].some((prefix) => key === prefix || key.startsWith(`${prefix}.`));
+  const prefixes = [...used.prefixes];
+  return (key) =>
+    used.keys.has(key) ||
+    parents.has(key) ||
+    prefixes.some((prefix) => prefix === '' || key === prefix || key.startsWith(`${prefix}.`));
 }

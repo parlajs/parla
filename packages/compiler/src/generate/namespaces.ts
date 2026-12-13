@@ -1,7 +1,7 @@
 import type { FormatAdapter, ResolvedConfig } from '../config/config.ts';
 import type { Diagnostic } from '../diagnostics.ts';
 import { exportNames, interfaceNames } from '../types/names.ts';
-import { isUsed } from '../usage/used.ts';
+import { readsOf } from '../usage/used.ts';
 import type { Used } from '../usage/used.ts';
 
 import { buildNamespace } from './namespace.ts';
@@ -29,9 +29,10 @@ function unusedKeys(
   built: Kept,
   { ns, used, file, locale }: { ns: string; used: Used | undefined; file: string; locale: string },
 ): Array<Diagnostic> {
+  const read = readsOf(used);
   // A namespace read where the scan cannot follow may read any key.
   return built.keys
-    .filter((key) => !used?.escapes.length && !isUsed(used, key))
+    .filter((key) => !used?.escapes.length && !read(key))
     .map((key) => ({
       level: 'warning',
       code: 'unused-key',

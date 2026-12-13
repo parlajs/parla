@@ -9,7 +9,7 @@ import type { BuildResult } from '../src/build.ts';
 import { runCommand } from '../src/command.ts';
 import type { Diagnostic } from '../src/diagnostics.ts';
 import { scanUsages } from '../src/usage/scan.ts';
-import { isUsed } from '../src/usage/used.ts';
+import { readsOf } from '../src/usage/used.ts';
 
 import { FORMATS } from './fixture-config.ts';
 
@@ -429,14 +429,14 @@ const ready = parla.load([a]);`;
   });
 });
 
-describe(isUsed, () => {
+describe(readsOf, () => {
   it('counts a key read through one of its members', () => {
     const used = {
       keys: new Set(['title.bind', 'a.b.call']),
       prefixes: new Set<string>(),
       escapes: [],
     };
-    expect(['title', 'a', 'a.b', 'other', 'titl'].map((key) => isUsed(used, key))).toStrictEqual([
+    expect(['title', 'a', 'a.b', 'other', 'titl'].map(readsOf(used))).toStrictEqual([
       true,
       true,
       true,
