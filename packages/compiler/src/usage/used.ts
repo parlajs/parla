@@ -1,11 +1,10 @@
-import { open, readFile } from 'node:fs/promises';
+import { glob, open, readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import type { ResolvedConfig } from '../config/config.ts';
 
 import { mentionedNamespaces, mentionsLoader } from './namespaces.ts';
 import type { Scan } from './scan.ts';
-import { sourceFiles } from './sources.ts';
 
 /** What a namespace's sources read: keys, groups whose every key may be read, or anything. */
 export interface Used {
@@ -62,6 +61,9 @@ function reachesNamespaces(
   return inside(dir, namespaces) || inside(namespaces, dir);
 }
 
+// Node joins `exclude` to `cwd` and reads the whole as a glob, so a `[` in the root would be a class.
+const literal = (folder: string): string => folder.replaceAll(/[*?[\]{}()]/g, '[$&]');
+
 /** Each namespace's usages in the files `usage` lists. */
 export async function usedKeys(
   usage: NonNullable<ResolvedConfig['usage']>,
@@ -78,7 +80,18 @@ export async function usedKeys(
   };
   // The first file whose module path, built at run time, may load any namespace's.
   let anywhere: string | undefined;
-  const files = await sourceFiles(usage, root);
+  const files: Array<string> = [];
+  for await (const entry of glob(usage.include, {
+    cwd: root,
+    exclude: ['**/node_modules/**', ...usage.exclude].map((pattern) =>
+      path.isAbsolute(pattern) ? pattern : path.join(literal(root), pattern),
+    ),
+    withFileTypes: true,
+  })) {
+    if (entry.isFile()) {
+      files.push(path.resolve(root, entry.parentPath, entry.name));
+    }
+  }
   // By path, as a glob's order is the file system's and a diagnostic names the first.
   for (const file of files.toSorted()) {
     // oxlint-disable-next-line no-await-in-loop -- one at a time: a large app's files at once would run out of handles

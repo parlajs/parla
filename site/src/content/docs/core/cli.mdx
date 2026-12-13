@@ -93,7 +93,8 @@ usage: { include: ['src/**/*.{ts,tsx,svelte,vue}'], exclude: ['src/parla/**'] },
 
 `check --unused` reads these sources as the [x18n plugin](/tooling/x18n#what-it-reads) does, and
 warns for each message none reads; without `usage` it fails. A build cuts none of them.
-`callees` names your own hooks that take a list and return `{ t }`, beside `useParla`.
+`callees` names your own hooks that take a list and return `{ t }`, beside `useParla`. The scan follows
+no symbolic link: list a linked file by its real path in `include`.
 
 A key chosen at run time counts its whole group as read, and a namespace read where the scan cannot
 follow counts every key, warns for none, and names a file, as `unfollowed-read`: a list not written

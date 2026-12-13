@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -13,7 +13,8 @@ import { isUsed } from '../src/usage/used.ts';
 
 import { FORMATS } from './fixture-config.ts';
 
-const dir = fileURLToPath(new URL('../../../.tmp/usage-test', import.meta.url));
+// Glob characters in the root, which a glob must not read as a pattern.
+const dir = fileURLToPath(new URL('../../../.tmp/usage-test [acme]+(1)', import.meta.url));
 const format = path.join(dir, '../usage-test-format/counted.js');
 // Outside the config's folder, so importing the config again keeps the same format object.
 const COUNTED = `${FORMATS}export const counted = { name: 'counted', parse: (source) => { globalThis.parlaUsageTest.push(source); return icu.parse(source); } };\n`;
@@ -23,11 +24,6 @@ function put(file: string, content: unknown): void {
   const target = path.join(dir, file);
   mkdirSync(path.dirname(target), { recursive: true });
   writeFileSync(target, typeof content === 'string' ? content : JSON.stringify(content));
-}
-
-/** A symbolic link at `file` to `target`; a junction, Windows' link to a folder, takes no privilege. */
-function link(target: string, file: string, type: 'file' | 'junction'): void {
-  symlinkSync(path.join(dir, target), path.join(dir, file), type);
 }
 
 const read = (file: string): string => readFileSync(path.join(dir, 'src/parla', file), 'utf8');
@@ -503,16 +499,46 @@ describe('usage', () => {
     expect(unused(result)).toStrictEqual(['a:gone', 'a:extra.p']);
   });
 
-  it('reads files and folders through symbolic links, and ends a loop of them', async () => {
-    config({ include: ['src/**/*.tsx'], exclude: ['src/skipped/**'] });
-    put('linked/Bye.tsx', `${IMPORTS}const { t } = useParla([b]);\nt.b.bye();\n`);
-    put('shared/deep/Extra.tsx', `${IMPORTS}const { t } = useParla([a]);\nt.a.extra.p();\n`);
-    link('linked/Bye.tsx', 'src/Bye.tsx', 'file');
-    link('shared', 'src/shared', 'junction');
-    link('shared', 'shared/deep/loop', 'junction');
-    link('missing.tsx', 'src/Broken.tsx', 'file');
+  it('excludes a folder by name, in the file system’s case, even below an include', async () => {
+    const nocase = ['darwin', 'win32'].includes(process.platform);
+    const skipped = nocase ? 'SRC/Skipped' : 'src/skipped';
+    put('src/skipped/deep/Bye.tsx', `${IMPORTS}const { t } = useParla([b]);\nt.b.bye();\n`);
+    for (const include of [['src/**'], ['src/App.tsx', 'src/skipped/deep/**']]) {
+      config({ include, exclude: [skipped] });
+      // oxlint-disable-next-line no-await-in-loop -- one build per config, over one fixture
+      const { result } = await rebuild();
+      expect(unused(result)).toStrictEqual(['a:gone', 'a:extra.p', 'b:bye']);
+    }
+  });
+
+  it.skipIf(process.platform === 'win32')('skips a folder it cannot enter', async () => {
+    config({ include: ['src/**'], exclude: ['src/skipped/**'] });
+    put('src/locked/inner/Bye.tsx', `${IMPORTS}const { t } = useParla([b]);\nt.b.bye();\n`);
+    const locked = path.join(dir, 'src/locked');
+    chmodSync(locked, 0o444);
+    try {
+      const { result } = await rebuild();
+      expect(unused(result)).toStrictEqual(['a:gone', 'a:extra.p', 'b:bye']);
+    } finally {
+      chmodSync(locked, 0o755);
+    }
+  });
+
+  it('follows no symbolic link, so folders linked to each other end at once', async () => {
+    config({ include: ['src/**'], exclude: ['src/skipped/**'] });
+    const folders = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `src/linked/${n}`);
+    for (const folder of folders) {
+      mkdirSync(path.join(dir, folder), { recursive: true });
+    }
+    for (const from of folders) {
+      for (const to of folders.filter((folder) => folder !== from)) {
+        // A junction, Windows' link to a folder, takes no privilege.
+        symlinkSync(path.join(dir, to), path.join(dir, from, path.basename(to)), 'junction');
+      }
+    }
+    put('src/linked/1/Bye.tsx', `${IMPORTS}const { t } = useParla([b]);\nt.b.bye();\n`);
     const { result } = await rebuild();
-    expect(unused(result)).toStrictEqual(['a:gone']);
+    expect(unused(result)).toStrictEqual(['a:gone', 'a:extra.p']);
   });
 
   it('takes a usage field set to undefined as left out', async () => {
