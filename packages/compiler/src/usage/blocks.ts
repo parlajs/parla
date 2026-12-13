@@ -7,6 +7,7 @@ const TAG = /<\/?(?<name>[A-Za-z][\w:.-]*)/y;
 
 type Kind = 'vue' | 'svelte' | 'astro';
 const BLOCKS = /^(?:script|style)$/;
+const IS_RAW = /\sis:raw(?=[\s=/>])/;
 
 interface TagEnd {
   readonly end: number;
@@ -126,7 +127,9 @@ function pastTag(
   if (tag.closing || tag.selfClosing) {
     return tag.end;
   }
-  const isBlock = kind === 'vue' ? depth === 0 && tag.name !== 'template' : BLOCKS.test(tag.name);
+  const raw = kind === 'astro' && IS_RAW.test(text.slice(i, tag.end));
+  const isBlock =
+    raw || (kind === 'vue' ? depth === 0 && tag.name !== 'template' : BLOCKS.test(tag.name));
   if (!isBlock) {
     return isRcdata(tag.name, kind)
       ? pastRcdata(text, { from: tag.end, name: tag.name, kind })

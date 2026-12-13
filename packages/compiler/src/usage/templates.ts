@@ -124,7 +124,9 @@ export function scriptView(path: string, text: string): { text: string; partial:
   }
   const name = viewName(path, text);
   const isVue = path.endsWith('.vue');
-  const markup = isVue ? vueExpressions(text, found) : braceExpressions(text, blocks);
+  // Astro reads a quoted value as text, where Svelte reads `{…}` in it.
+  const skipped = path.endsWith('.astro') ? [...blocks, ...found.values] : blocks;
+  const markup = isVue ? vueExpressions(text, found) : braceExpressions(text, skipped);
   const expressions = [
     ...[...markup].filter(([start]) => !within(blocks, start)),
     ...(isVue ? cssBindings(text, styles) : []),

@@ -114,6 +114,15 @@ describe('template blocks', () => {
     expect(scanEach('A.svelte', [svelte])).toStrictEqual(readsX([svelte]));
   });
 
+  it('opens no Astro expression in a quoted value or an `is:raw` body', () => {
+    const astro = [
+      `${ASTRO}<a title="{">{t.a.x()}</a><b title="}">x</b>`,
+      `${ASTRO}<code is:raw>{</code><p>{t.a.x()}</p>`,
+      `${ASTRO}<code is:raw>{t.a.y()}</code><p>{t.a.x()}</p>`,
+    ];
+    expect(scanEach('A.astro', astro)).toStrictEqual(readsX(astro));
+  });
+
   it('reads past a tag, a block or a mustache that never closes', () => {
     const svelte = [
       `${SVELTE}<p>{t.a.x()}</p><img src="x"`,
