@@ -5,8 +5,29 @@ import type { Marks } from './marks.ts';
 import { dateFunction, numberFunction } from './styles.ts';
 import { splitTags } from './tags.ts';
 
-/** ICU's whitespace that ends a style, which the parser trims only where `\s` has it. */
+/** ICU's whitespace that ends a skeleton, which the parser trims only where `\s` has it. */
 const TRAILING_WS = /[\s\p{Pat_WS}]+$/u;
+
+/** Ends a style's name in FormatJS, which then falls back to the default format. */
+const NAME_END = /[\u0085\u200E\u200F]$/u;
+
+function trim(style: string): string {
+  if (style.startsWith('::')) {
+    return style.replace(TRAILING_WS, '');
+  }
+  const code = NAME_END.exec(style)?.[0]
+    .codePointAt(0)
+    ?.toString(16)
+    .toUpperCase()
+    .padStart(4, '0');
+  if (code) {
+    const name = style.replace(TRAILING_WS, '');
+    throw new Error(
+      `ICU style "${name}" ends in U+${code}, which FormatJS reads as part of it: drop it`,
+    );
+  }
+  return style;
+}
 
 /** The argument's type and style as written: the converter's own options lose part of them. */
 function argument(attributes: Model.Attributes | undefined, name: string): string {
@@ -48,7 +69,7 @@ function normalizeExpression<E extends Model.Expression>(expr: E, marks: Marks):
   }
   const type = argument(attributes, 'mf1:argType');
   // Kept, a style's quotes fail its parser: dropped, `'%'` would read as a percent.
-  const style = unmark(argument(attributes, 'mf1:argStyle'), marks).replace(TRAILING_WS, '');
+  const style = trim(unmark(argument(attributes, 'mf1:argStyle'), marks));
   return { ...rest, functionRef: normalizeFunction(rest.functionRef, { type, style }) } as E;
 }
 

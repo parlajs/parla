@@ -287,11 +287,11 @@ describe('ICU, against intl-messageformat', () => {
     '{n, plural, one {a}\u0085other {b}}',
     '{\u200En\u0085, plural,\u200E offset:\u200E1\u200E one\u0085{a #} =3\u200F{c} other {b #}\u200E}',
     '{n,\u0085number,\u200E::percent}',
-    '{n, number, integer\u200E}',
+    '{n, number, integer\u2028}',
     '{n, number, ::percent\t\u200F }',
     '{n, plural, other {{n, number, ::.0\u0085}}}',
   ])('reads ICU whitespace as FormatJS does: %j', (source) => {
-    for (const n of [1, 3]) {
+    for (const n of [1, 3, 0.5]) {
       expect(run(icu, { source, params: { n } })).toBe(formatJs(source, { n }));
     }
   });
@@ -390,7 +390,11 @@ describe('ICU, against intl-messageformat', () => {
     ["{n, plural, other {{g, select, other {'#'}}}}", "ICU '} quotes the rest of the message"],
     ["{n, plural, other {'# items}}", "ICU '# quotes the rest of the message"],
     ["{d, date, '<x>'}", `date style "'<x>'" is not supported`],
-  ])('rejects %s', (source, message) => {
+    // FormatJS reads the name with the mark, which no style has, so formats as it would with none.
+    ['{n, number, percent\u200E}', 'ICU style "percent" ends in U+200E, which FormatJS reads as'],
+    ['{n, number, integer\u0085}', 'ICU style "integer" ends in U+0085'],
+    ['{d, date, short\u200F }', 'ICU style "short" ends in U+200F'],
+  ])('rejects %j', (source, message) => {
     expect(() => icu.parse(source)).toThrow(message);
   });
 
