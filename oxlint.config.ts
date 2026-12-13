@@ -77,6 +77,9 @@ export default defineConfig({
     // A module exports next to what it defines, so its shape reads top to bottom.
     'import/exports-last': 'off',
 
+    // oxfmt writes hex digits in lowercase.
+    'unicorn/number-literal-case': 'off',
+
     // The code generator builds JS source line by line, which reads better skipping than nesting.
     'no-continue': 'off',
 

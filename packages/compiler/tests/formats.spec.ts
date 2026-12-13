@@ -56,6 +56,15 @@ const wrap =
 const times = (count: number, part: (n: number) => string): string =>
   Array.from({ length: count }, (_, n) => part(n)).join('');
 
+/** `depth` levels, the first outermost, each holding the next. */
+function nest(depth: number, level: (n: number, inner: string) => string): string {
+  let source = 'x';
+  for (let n = depth - 1; n >= 0; n -= 1) {
+    source = level(n, source);
+  }
+  return source;
+}
+
 describe('ICU, against intl-messageformat', () => {
   it.each([
     '{d, date, medium}',
@@ -127,20 +136,213 @@ describe('ICU, against intl-messageformat', () => {
 
   it.each([
     '{n, plural, offset:1 =0 {none} =1 {{n}} one {{n} and # more} other {{n} and # more}}',
+    '{ n } of {n, plural, offset:1 =0 {none} other {# more}}',
     '{n, plural, one {{n, number, ::.0} item} other {{n, number, ::.0} items}}',
     '{n, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}',
+    '{n, plural, other {{g, select, a {# in select} other {#}}}}',
+    "{n, plural, other {{g, select, other {{g} '#' it''s '{x}' {m, plural, other {#}}}}}}",
+    '{n, plural, other {{g, select, other {{n, number, ::.0#} #}}}}',
+    '{n, plural, one {{n, number, ::.0#}} other {{n, number, ::.##} #}}',
+    "{n, plural, offset:1 other {{n, number} {n, number, ::.0} it's '#' '{'}}",
   ])('selects by %s', (source) => {
     for (const n of [0, 1, 2, 3, 11, 21]) {
+      const params = { n, g: 'a', m: 7 };
+      expect(run(icu, { source, params })).toBe(formatJs(source, params));
+    }
+  });
+
+  it.each([
+    '{g, select, other {it}}{g, select, a {A} other {B}}',
+    '{g, select, other {{g, select, a {A} other {B}}C}}',
+    '{n, plural, =0 {none} one {# item} other {# items}} {n, plural, one {is} other {are}}',
+    '{n, plural, one {a} other {b}}{n, plural, =1 {X} other {Y}}',
+    '{n, selectordinal, one {#st} two {#nd} other {#th}} {n, plural, one {# day} other {# days}}',
+    '{n, plural, other {#}} {n, plural, offset:1 other {#}} {n}',
+    '{n, selectordinal, one {#st} other {#th}} {n, plural, one {# day} other {# days}}',
+    '{g, select, other {{n, plural, one {a} other {b}}{n, plural, =1 {X} other {Y}}}}',
+    '{n} {g, select, other {{n, plural, offset:1 other {#}}}}',
+    '{n, plural, =0 {none} other {{g, select, a {{n, plural, one {# item} other {# items}}} other {-}}}}',
+    '{n, plural, one {A} other {{n, plural, =1 {X} other {Y}}}}',
+    '{n, plural, =0 {-} other {{n, plural, offset:1 other {{n, plural, one {#} other {# x}}}}}}',
+    '{n, plural, offset:1 =0 {-} other {{n, selectordinal, other {{n, plural, offset:1 one {#} other {# x}}}}}}',
+    '{n, plural, =0 {z} other {{g, select, other {{n, plural, one {A} other {B}}}}{n, plural, =5 {F} other {G}}}}',
+    '{n, plural, =0 {a} other {b}}{n, plural, =1 {c} other {d}}',
+    '{n, plural, =0 {a} one {b} other {c}} {n, plural, =0 {d} few {e} other {f}}',
+    '{n, plural, =1 {A} other {{n, selectordinal, one {#st} two {#nd} other {#th}}}}',
+    '{n, plural, =0 {A} other {{n, plural, offset:1 one {# item} other {# items}}}}',
+    '{n, plural, one {{n, plural, =1 {A} other {B}}} other {C}}',
+    '{n, plural, one {a} other {b}}{n, plural, =1 {c} other {d}}{n, plural, =2 {e} other {f}}',
+    '{n, plural, one {a} other {{n, plural, =2 {b} other {{n, plural, one {c} other {{n, plural, =21 {d} other {e}}}}}}}}',
+  ])('keeps the text of each selector on one argument: %s', (source) => {
+    for (const [n, g] of [
+      [0, 'a'],
+      [1, 'z'],
+      [2, 'a'],
+      [21, 'z'],
+    ]) {
+      expect(run(icu, { source, params: { n, g } })).toBe(formatJs(source, { n, g }));
+    }
+  });
+
+  it('reads plurals of one argument in each other as one, in a variant per key', () => {
+    const source = `${times(14, (n) => `{n, plural, =${n} {is ${n}} other {`)}many${times(14, () => '}}')}`;
+    const model = icu.parse(source);
+    expect(model).toMatchObject({ variants: { length: 15 } });
+    expect(compileMessage(model, { scope: new ModuleScope() }).body.length).toBeLessThan(500);
+    for (const n of [0, 1, 13, 14]) {
       expect(run(icu, { source, params: { n } })).toBe(formatJs(source, { n }));
     }
   });
 
-  it.each(["'{a}' {n}", "'{'", "It''s '{''}' }", "'{{' {n}", 'a } b', "l'{n}'o'"])(
-    '%s quotes as FormatJS does',
-    (source) => {
-      expect(run(icu, { source, params: { n: 5 } })).toBe(formatJs(source, { n: 5 }));
-    },
-  );
+  it('reads a plural within one of its argument as the key that one took', () => {
+    const source = nest(
+      10,
+      (n, inner) => `{${n % 2 ? 'n' : 'm'}, plural, =${n} {a${n}} other {${inner}#}}`,
+    );
+    const start = performance.now();
+    expect(icu.parse(source)).toMatchObject({ variants: { length: 36 } });
+    // Each key copied the plurals within: this took 10 s and 2.5 GB.
+    expect(performance.now() - start).toBeLessThan(1000);
+    for (const [n, m] of [
+      [1, 0],
+      [3, 2],
+      [5, 8],
+      [7, 7],
+    ]) {
+      expect(run(icu, { source, params: { n, m } })).toBe(formatJs(source, { n, m }));
+    }
+  });
+
+  it.each([
+    [
+      2601,
+      nest(100, (n, inner) =>
+        n % 2
+          ? `{n, plural, =${n} {a} other {${inner}}}`
+          : `{g, select, k${n} {a} other {${inner}}}`,
+      ),
+    ],
+    [
+      10_000,
+      nest(36, (n, inner) =>
+        n % 4
+          ? `{${'ghk'[(n % 4) - 1]}, select, k${n} {a} other {${inner}}}`
+          : `{n, plural, =${n} {a} other {${inner}}}`,
+      ),
+    ],
+  ])('converts %i variants of selectors in each other fast', (variants, source) => {
+    const start = performance.now();
+    expect(icu.parse(source)).toMatchObject({ variants: { length: variants } });
+    // Copied for each key, then each copy read in every variant, these took seconds.
+    expect(performance.now() - start).toBeLessThan(400);
+    for (const [n, g] of [
+      [1, 'k0'],
+      [3, 'k2'],
+      [8, 'k12'],
+      [9, 'z'],
+    ]) {
+      expect(run(icu, { source, params: { n, g, h: g, k: g } })).toBe(
+        formatJs(source, { n, g, h: g, k: g }),
+      );
+    }
+  });
+
+  it.each([
+    // Each found its case among all keys of its name, in every variant: this took 3 s.
+    [
+      500,
+      'of one argument beside each other',
+      times(500, (n) => `{n, plural, =${n} {a} other {b}}`),
+      2500,
+    ],
+    // Each checked every other one of its party: this took 2 s.
+    [
+      10_000,
+      'of one argument and keys',
+      times(10_000, () => '{n, plural, one {a} other {b}}'),
+      1400,
+    ],
+    // Each copy sorted its name's keys again: this took 0.9 s.
+    [
+      10,
+      'of two arguments in each other',
+      nest(10, (n, inner) => {
+        const keys = times(19, (k) => `=${n * 19 + k} {a} `);
+        return `{${n % 2 ? 'n' : 'm'}, plural, ${keys}other {${inner}}}`;
+      }),
+      700,
+    ],
+  ])('converts %i plurals %s fast', (_, __, source, ms) => {
+    const start = performance.now();
+    icu.parse(source);
+    expect(performance.now() - start).toBeLessThan(ms);
+  });
+
+  it.each([
+    '{n, plural, =1 {{n, plural, =1 {a} =2 {c} other {{w}}}} other {b}}',
+    // The ordinal reads an alias of `n`.
+    '{n, plural, one {a} other {b}}{n, selectordinal, one {x} other {y}}',
+  ])('needs no param but n: %s', (source) => {
+    const { info } = compileMessage(icu.parse(source), { scope: new ModuleScope() });
+    expect([...info.params.keys()]).toStrictEqual(['n']);
+  });
+
+  it('keeps apart a selector of one argument whose key a member of the party cannot read', () => {
+    const source =
+      '{n, plural, other {a}}{n, plural, one {b} other {c}}{n, plural, =1 {d} other {e}}';
+    for (const [locale, n, text] of [
+      ['en', 1, 'abd'],
+      ['ru', 21, 'abe'],
+      ['en', 5, 'ace'],
+    ] as const) {
+      expect(run(icu, { source, params: { n }, locale })).toBe(text);
+      expect(formatJs(source, { n }, locale)).toBe(text);
+    }
+  });
+
+  it('joins selects of one argument, which keeps its type per branch', () => {
+    const source = '{g, select, other {it}}{g, select, a {A} other {B}}';
+    expect(icu.parse(source)).toMatchObject({
+      selectors: [{ name: 'g' }],
+      variants: { length: 2 },
+    });
+  });
+
+  it.each([
+    "'{a}' {n}",
+    "'{'",
+    "It''s '{''}' }",
+    "'{{' {n}",
+    'a } b',
+    "l'{n}'o'",
+    "'<a#>' {n, plural, other {'<b#>' #}}",
+    "'<a{b}''c>' {n}",
+    "'<b>' \uE000\uE001 {n} \uE005",
+    "\uE000\uE001\uE002\uE003\uE004{n}'{'",
+    "'>{n}'",
+    "'#'{n}' y",
+    "{n, plural, other {'#' '{<b>}'}}",
+    "{g, select, other {a'#'{n}'b}}",
+    "{n, plural, other {{g, select, other {'#'{n}' '#'}' it''s '#''{n}' z}}}}",
+    "{n, plural, other {{g, select, other {No. '#'<b>' it''s {n}'s '#{n}' '#''x}}}}",
+  ])('%s quotes as FormatJS does', (source) => {
+    const params = { n: 5, g: 'a' };
+    expect(run(icu, { source, params })).toBe(formatJs(source, params));
+  });
+
+  it.each([
+    '{n, plural, one {a}\u200F other {b}}',
+    '{n, plural, one {a}\u0085other {b}}',
+    '{\u200En\u0085, plural,\u200E offset:\u200E1\u200E one\u0085{a #} =3\u200F{c} other {b #}\u200E}',
+    '{n,\u0085number,\u200E::percent}',
+    '{n, number, integer\u2028}',
+    '{n, number, ::percent\t\u200F }',
+    '{n, plural, other {{n, number, ::.0\u0085}}}',
+  ])('reads ICU whitespace as FormatJS does: %j', (source) => {
+    for (const n of [1, 3, 0.5]) {
+      expect(run(icu, { source, params: { n } })).toBe(formatJs(source, { n }));
+    }
+  });
 
   it.each([
     'Hi <b>bold <link>here</link> and <i>{name}</i></b>!',
@@ -155,6 +357,27 @@ describe('ICU, against intl-messageformat', () => {
       const params = { name: 'Ann', n, g, b: wrap('b'), i: wrap('i'), link: wrap('link') };
       expect(run(icu, { source, params })).toBe(formatJs(source, params));
     }
+  });
+
+  it.each([
+    'a <{n, plural, one {b} other {c}}> d',
+    '<{g, select, other {b}}>x',
+    'a<{n, plural, other {b/}}>',
+    '<b.c>a</b.c> <bé>{n}</bé>',
+    '<b >x</b\u2028> a < b <{n}',
+    '<b\u200E>x</b> a <1 b',
+    "<b>a'}'b</b>}",
+  ])('reads tags as FormatJS does: %s', (source) => {
+    for (const n of [1, 2]) {
+      const params = { n, g: 'a', b: wrap('b'), 'b.c': wrap('b.c'), bé: wrap('bé') };
+      expect(run(icu, { source, params })).toBe(formatJs(source, params));
+    }
+  });
+
+  it('joins the texts of one variant once tags are read', () => {
+    expect(icu.parse('a{g, select, a {b} other {c}}d')).toMatchObject({
+      variants: [{ value: ['abd'] }, { value: ['acd'] }],
+    });
   });
 
   // FormatJS differs from ICU on these.
@@ -198,15 +421,119 @@ describe('ICU, against intl-messageformat', () => {
     ['{n, plural, other {<b>{</b>}}', '"{" opens no argument'],
     ['{n, plural, one {#}}', 'plural of "n" has no "other"'],
     ['{n, plural, other {{g, select, a {A}}}}', 'select of "g" has no "other"'],
-  ])('rejects %s', (source, message) => {
+    ['{n, number, }', 'ICU "," opens no style: write one, or drop the comma: "{n, number, }"'],
+    ['{d, date,}', 'ICU "," opens no style'],
+    ['{n, plural, other {{d, time,\u200E}}}', 'ICU "," opens no style'],
+    ['{g, select, a {A} a {B} other {C}}', 'ICU select of "g" has "a" twice'],
+    ['{g, select, a {A} b {B} other {C} b {D}}', 'ICU select of "g" has "b" twice'],
+    ['{n, plural, other {A} other {B}}', 'ICU plural of "n" has "other" twice'],
+    [
+      '{n, plural, other {{n, selectordinal, =1 {A} =1 {B} other {C}}}}',
+      'selectordinal of "n" has "=1" twice',
+    ],
+    ['{n, plural, =-1 {a} other {b}}', 'ICU "=-1" is no key: an exact key is 0 or more'],
+    ['{n, plural, =01 {A} other {C}}', 'ICU "=01" is no key: write "=1"'],
+    ['{n, plural, =1 {B} =01 {A} other {C}}', 'ICU "=01" is no key: write "=1"'],
+    [
+      '{n, plural, =0 {Z} other {{n, plural, =00 {A} other {C}}}}',
+      'ICU "=00" is no key: write "=0"',
+    ],
+    ['{n, selectordinal, =0010 {A} other {C}}', 'ICU "=0010" is no key: write "=10"'],
+    ["{n, plural, other {{d, date, '#x'}}}", `date style "'#x'" is not supported`],
+    ["{d, date, 'x}' y}", `date style "'x}' y" is not supported`],
+    ["{d, date, 'short'}", `date style "'short'" is not supported`],
+    ["{n, number, '%'}", `number style "'%'" is not supported`],
+    ["{n, number, #,##0'%'}", `number style "#,##0'%'" is not supported`],
+    ["{n, number, '::percent'}", `number style "'::percent'" is not supported`],
+    ["{n, number, 'per'cent}", `number style "'per'cent" is not supported`],
+    ["{n, number, '0.000'}", `number style "'0.000'" is not supported`],
+    ["{d, date, 'x}", "ICU 'x quotes the rest of the message"],
+    ["{d, date, '😀x}", "ICU '😀 quotes the rest of the message"],
+    ["{d, date, '", "ICU ' quotes the rest of the message"],
+    [
+      "{d, date, '\nx}",
+      String.raw`ICU ' quotes the rest of the message: close it, or write '' for an apostrophe: "{d, date, '\nx}"`,
+    ],
+    ["l'{n}", "ICU '{ quotes the rest of the message"],
+    ["{n, plural, other {{g, select, other {'#'{x}}}}}", "ICU '{ quotes the rest of the message"],
+    ["{n, plural, other {{g, select, other {'#'}}}}", "ICU '} quotes the rest of the message"],
+    ["{n, plural, other {'# items}}", "ICU '# quotes the rest of the message"],
+    ["{d, date, '<x>'}", `date style "'<x>'" is not supported`],
+    ['<{n, plural, other {b}}>x</{n, plural, other {b}}>', `ICU "<" opens no tag: write <b>…</b>`],
+    ['<1>a</1>', `"<" opens no tag: write <b>…</b>, or '<' for the character: "<1>a</1>"`],
+    ['<b c>x</b>', '"<" opens no tag'],
+    ['a<b', '"<" opens no tag'],
+    ['<b>x</ b>', '"<" opens no tag'],
+    ["<b'>'x</b>", '"<" opens no tag'],
+    ['<b>a}b</b>', `ICU "}" ends <b>: write '}' for the character`],
+    ['<b>{x}}</b>', '"}" ends <b>'],
+    [
+      '{n, plural, other {<b>x}}</b>',
+      'ICU <b> is never closed: close it in the same message or case',
+    ],
+    ['<b>{n, plural, other {x</b>}}', 'ICU </b> closes no open tag'],
+    ['x</b>', 'ICU </b> closes no open tag: "x</b>"'],
+    ['<b><i>x</b></i>', 'ICU </b> closes <i>: write </i>'],
+    // FormatJS reads the name with the mark, which no style has, so formats as it would with none.
+    ['{n, number, percent\u200E}', 'ICU style "percent" ends in U+200E, which FormatJS reads as'],
+    ['{n, number, integer\u0085}', 'ICU style "integer" ends in U+0085'],
+    ['{d, date, short\u200F }', 'ICU style "short" ends in U+200F'],
+  ])('rejects %j', (source, message) => {
     expect(() => icu.parse(source)).toThrow(message);
   });
 
   it.each([
-    ['{n, plural, one {#} other {#}', 'ICU Unexpected message end at line 1 col 30 of the message'],
-    ['Hi\n{a b}', 'ICU invalid syntax at line 2 col 4 of the message'],
+    [
+      '{n, plural, one {#} other {#}',
+      'ICU Unexpected message end at line 1 col 30 of the message: "… other {#}"',
+    ],
+    ['Hi\n{a b}', String.raw`ICU invalid syntax at line 2 col 4 of the message: "Hi\n{a b}"`],
+    [
+      'Hi\nthere\nmy friend {a b}',
+      String.raw`ICU invalid syntax at line 3 col 14 of the message: "…friend {a b}"`,
+    ],
+    [
+      '😀😀😀😀😀😀  {a b} 😀😀😀😀😀',
+      'ICU invalid syntax at line 1 col 18 of the message: "…😀😀😀  {a b} 😀😀😀😀…"',
+    ],
+    [
+      '{n, plural, other {a} =-1.5 {b}}',
+      'ICU invalid syntax at line 1 col 22 of the message: "… other {a} =-1.5 {b}…"',
+    ],
+    [
+      '{n, plural, =5.0 {a}}',
+      'ICU invalid syntax at line 1 col 13 of the message: "…, plural, =5.0 {a}}"',
+    ],
+    [
+      '{g, select, =-1 {a}}',
+      'ICU invalid syntax at line 1 col 13 of the message: "…, select, =-1 {a}}"',
+    ],
+    ['{count =-1}', 'ICU invalid syntax at line 1 col 8 of the message: "{count =-1}"'],
+    [
+      '\u200E\n{n,\u200E plural, other {a}\u200F =-1.5 {b}}',
+      'ICU invalid syntax at line 2 col 23 of the message: "… other {a}\u200F =-1.5 {b…"',
+    ],
+    // FormatJS reads U+200E right after a name as part of it.
+    ['{n\u200E}', 'ICU invalid syntax at line 1 col 3 of the message: "{n\u200E}"'],
+    [
+      '{n, plural, one {a} =-12 {b} other {c}}',
+      'ICU "=-12" is no key: an exact key is 0 or more: "…, one {a} =-12 {b} o…"',
+    ],
+    [
+      '{n, plural, =1 {a} =-12 {b} other {c}}',
+      'ICU "=-12" is no key: an exact key is 0 or more: "…l, =1 {a} =-12 {b} o…"',
+    ],
+    [
+      "{n, plural, other {{a, b c} x {'{}}}",
+      `ICU invalid syntax at line 1 col 26 of the message: "…er {{a, b c} x {'{}}…"`,
+    ],
   ])('explains invalid syntax in one line: %j', (source, message) => {
     expect(() => icu.parse(source)).toThrow(new Error(message));
+  });
+
+  it('quotes no excerpt where the parser names no place', () => {
+    const deep = `${'{a, select, other {'.repeat(20_000)}x${'}}'.repeat(20_000)}`;
+    expect(() => icu.parse(deep)).toThrow(/^ICU Maximum call stack size exceeded$/);
   });
 
   const ARABIC = 'zero {a} one {b} two {c} few {d} many {e} other {f}';
@@ -218,14 +545,49 @@ describe('ICU, against intl-messageformat', () => {
       `${times(14, (n) => `{n${n}, plural, one {a} other {`)}b${times(14, () => '}}')}`,
     ],
     ['of selects', times(5, (n) => `{n${n}, select, ${times(7, (k) => `k${k} {a} `)}other {b}}`)],
+    ['alone', `{n, plural, ${times(10_000, (k) => `=${k} {a} `)}other {b}}`],
+    [
+      'that share keys',
+      `${times(100, (k) => `{n, plural, =${k} {a} other {b}}`)}${times(100, (k) => `{m, plural, =${k} {a} other {b}}`)}`,
+    ],
   ])('rejects over 10,000 variants of selectors %s', (_, source) => {
     expect(() => icu.parse(source)).toThrow('over 10000 variants: split the message');
+  });
+
+  it('rejects over 10,000 variants before joining nested selectors copies them', () => {
+    const level = (n: number): string =>
+      `{n${n}, plural, other {{n${n}, plural, ${times(10, (k) => `=${k} {a} `)}other {k}} `;
+    const source = `${times(7, level)}end${times(7, () => '}}')}`;
+    const start = performance.now();
+    expect(() => icu.parse(source)).toThrow('over 10000 variants: split the message');
+    // Joined first, seven levels took seconds and gigabytes.
+    expect(performance.now() - start).toBeLessThan(1000);
   });
 
   it.each([
     [7776, times(5, (n) => `{n${n}, plural, ${ARABIC}}`)],
     [6, times(40, () => `{n, plural, ${ARABIC}}`)],
     [300, `{n, select, ${times(299, (k) => `k${k} {a} `)}other {b}}`],
+    [3, '{n, plural, other {{g, select, a {A} other {B}}}}{g, select, b {C} other {D}}'],
+    [3, '{n, plural, =0 {No items} other {{n, plural, one {# item} other {# items}}}}'],
+    [3, '{n, plural, =0 {a} other {b}}{n, plural, =1 {c} other {d}}'],
+    [15, times(14, (n) => `{n, plural, =${n} {a${n}} other {o}}`)],
+    [4, '{n, plural, =0 {a} one {b} other {c}} {n, plural, =0 {d} few {e} other {f}}'],
+    [4, '{n, plural, one {a} other {b}}{n, plural, =1 {X} other {Y}}'],
+    [6, '{n, plural, =0 {a} other {{g, select, x {{n, plural, one {b} other {c}}} other {d}}}}'],
+    [6, '{g, select, x {{n, plural, =0 {a} other {{n, plural, one {b} other {c}}}}} other {d}}'],
+    [
+      36,
+      nest(
+        6,
+        (n, inner) => `{${n % 2 ? 'n' : 'm'}, plural, ${ARABIC.replace('{f}', `{${inner}}`)}}`,
+      ),
+    ],
+    [28, times(14, (n) => `{n, plural, ${n ? `=${n}` : 'one'} {a${n}} other {b${n}}}`)],
+    [
+      26,
+      nest(24, (n, inner) => `{n, plural, ${n % 2 ? `=${n}` : 'one'} {a${n}} other {${inner}}}`),
+    ],
   ])('takes %i variants', (variants, source) => {
     expect(icu.parse(source)).toMatchObject({ variants: { length: variants } });
   });

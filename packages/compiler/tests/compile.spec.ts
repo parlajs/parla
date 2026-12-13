@@ -253,14 +253,55 @@ describe(signature, () => {
         '{g, select, male {{n, plural, one {# {x}} other {#}}} other {{n, number} {y}}}',
       ).sig,
     ).toBe(
-      '<G extends string>(params: { g: "male"; n: number; x: string | number } | { g: "other" | Other<G>; n: number; x: string | number; y: string | number }): string',
+      '<G extends string>(params: { g: "male"; n: number; x: string | number } | { g: "other"; n: number; y: string | number } | { g: Other<G>; n: number; x: string | number; y: string | number }): string',
+    );
+    // MF2's `other` is a key like any.
+    expect(compile('mf2', '.input {$g :string}\n.match $g\nother {{{$x}}}\n* {{{$y}}}').sig).toBe(
+      '<G extends string>(params: { g: "other"; x: string | number } | { g: "other" | Other<G>; x: string | number; y: string | number }): string',
     );
     // Not first, so `a` may fall through to `*` for some `n`.
     const later =
       '.input {$n :number}\n.input {$g :string}\n.match $n $g\none a {{{$x}}}\n* * {{{$y}}}';
     expect(compile('mf2', later).sig).toBe(
-      '<G extends string>(params: { g: "a"; n: number; x: string | number; y: string | number } | { g: "other" | Other<G>; n: number; x: string | number; y: string | number }): string',
+      '<G extends string>(params: { g: "a"; n: number; x: string | number; y: string | number } | { g: "other"; n: number; y: string | number } | { g: Other<G>; n: number; x: string | number; y: string | number }): string',
     );
+    // Where each `*` of the select has a twin with `a`, `a` decides alone after a plural or in one.
+    for (const source of [
+      '{n, plural, one {1} other {#}} {g, select, a {{x}} other {{y}}}',
+      '{n, plural, one {{g, select, a {{x}} other {{y}}}} other {{g, select, a {{x}} other {#}}}}',
+    ]) {
+      expect(compile('icu', source).sig).toContain('{ g: "a"; n: number; x: string | number } |');
+    }
+  });
+
+  it.each([
+    // `* a` hides `* *`; `0 *` reads nothing.
+    ['n $g', '0 * {{none}}\n* a {{A {$x1}}}\n* * {{{$x0}}}', 'x1'],
+    // `a *` hides `* one` and `* *`.
+    ['g $n', 'a * {{A {$x}}}\n* one {{B {$y}}}\n* * {{C}}', 'x'],
+    // `one a 2` hides `one * 2`, and `* a *` hides `* * *`.
+    ['n $g $m', 'one a 2 {{A {$x}}}\n* a * {{B}}\none * 2 {{C {$y}}}\n* * * {{D}}', 'x'],
+    // `one *` ranks above `* a`: the first selector decides first.
+    ['n $g', 'one * {{C {$y}}}\n* a {{A}}\n* * {{D}}', 'y'],
+    // `a one` hides `* one`, but not `* *`.
+    ['g $n', 'a one {{A {$x}}}\n* one {{B {$y}}}\n* * {{C {$z}}}', 'x z'],
+  ])('needs for a key only the `*` variants no twin hides: .match $%s', (match, variants, own) => {
+    const selectors = match.split(' $');
+    const inputs = selectors.map((s) => `.input {$${s} :${s === 'g' ? 'string' : 'number'}}`);
+    const { info } = compile('mf2', `${inputs.join('\n')}\n.match $${match}\n${variants}`);
+    expect([...(info.branches?.needs.get('a') ?? info.params.keys())].toSorted()).toStrictEqual(
+      [...selectors, ...own.split(' ')].toSorted(),
+    );
+  });
+
+  it("finds a lone select's branches in time linear in its keys", () => {
+    const keys = Array.from({ length: 9999 }, (_, k) => `k${k} {{x${k % 3}}} `).join('');
+    const model = icu.parse(`{g, select, ${keys}other {b}}`);
+    const start = performance.now();
+    const { info } = compileMessage(model, { scope: new ModuleScope() });
+    expect(info.branches?.needs.size).toBe(10_000);
+    // Each key read every variant: this took 2 s.
+    expect(performance.now() - start).toBeLessThan(500);
   });
 });
 

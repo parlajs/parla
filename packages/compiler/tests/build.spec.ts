@@ -821,13 +821,21 @@ describe('select params', () => {
       }),
     );
     const ref = '{kind, select, part {Part {part}} chapter {Chapter {chapter}} other {{title}}}';
+    // The select decides alone after a plural, or in one, as it does first.
+    const late = {
+      after: '{n, plural, one {1} other {#}} {g, select, a {{x}} other {{y}}}',
+      within:
+        '{n, plural, one {{g, select, a {{x}} other {{y}}}} other {{g, select, a {{x}} other {#}}}}',
+    };
     put(dir, 'locales/en/app.json', {
       ref,
       heading: '{context, select, part_one {Part one} other {Part {part} / {title}}}',
+      ...late,
     });
     put(dir, 'locales/it/app.json', {
       ref: '{kind, select, part {Parte {part}} chapter {Capitolo {chapter}} other {{title}}}',
       heading: '{context, select, part_one {Parte {part}} other {Parte {part} / {title}}}',
+      ...late,
     });
     const built = await build({ cwd: dir });
     expect(
@@ -844,17 +852,26 @@ declare const kind: string;
 export const ok: string[] = [
   t.ref({ kind: 'part', part: 1 }),
   t.ref({ kind: 'chapter', chapter: 2 }),
+  t.ref({ kind: 'other', title: 'Dune' }),
   t.ref({ kind, part: 1, chapter: 2, title: 'Dune' }),
   t.heading({ context: 'part_one' }),
   t.heading({ context: 'other', part: 2, title: 'Dune' }),
   t.heading({ context: kind, part: 2, title: 'Dune' }),
+  t.after({ n: 2, g: 'a', x: 1 }),
+  t.within({ n: 2, g: 'a', x: 1 }),
 ];
+// @ts-expect-error \`x\` is needed when g is "a"
+t.after({ n: 2, g: 'a', y: 1 });
+// @ts-expect-error \`y\` is needed when g is any other
+t.within({ n: 2, g: 'b', x: 1 });
 // @ts-expect-error \`part\` is needed when kind is "part"
 t.ref({ kind: 'part', chapter: 2 });
 // @ts-expect-error \`chapter\` is needed when kind is "chapter"
 t.ref({ kind: 'chapter' });
 // @ts-expect-error a plain string may be any kind, so it needs every branch's params
 t.ref({ kind, title: 'Dune' });
+// @ts-expect-error \`title\` is needed when kind is "other"
+t.ref({ kind: 'other' });
 // @ts-expect-error any other context needs \`part\` and \`title\`
 t.heading({ context: 'other' });
 // @ts-expect-error not a key, though every param is passed
@@ -1147,7 +1164,8 @@ export default {
 };
 `,
     );
-    put(files, 'locales/en/app.properties', 'hi = Hi\nbye = Bye\n');
+    // JSON's duplicate check would misread this.
+    put(files, 'locales/en/app.properties', 'hi = Hi\nbye = Bye\npair = {"a": 1, "a": 2}\n');
     put(files, 'locales/it/app.properties', 'hi = Ciao\nbye\n');
     const { diagnostics } = await build({ cwd: files });
     expect(diagnostics.map((d) => `${d.code}:${d.locale}:${d.message}`)).toStrictEqual([
@@ -1194,6 +1212,7 @@ describe('diagnostics', () => {
         namespaces: {
           json: { format: 'icu', path: 'locales/{locale}/json.json' },
           shape: { format: 'icu', path: 'locales/{locale}/shape.json' },
+          twice: { format: 'icu', path: 'locales/{locale}/twice.json' },
           root: { format: 'icu', path: 'locales/{locale}/root.json' },
           empty: { format: 'icu', path: 'locales/{locale}/empty.json' },
           weird: { format: 'yaml', path: 'locales/{locale}/weird.json' },
@@ -1202,6 +1221,11 @@ describe('diagnostics', () => {
     );
     put(dir, 'locales/en/json.json', '{ not json');
     put(dir, 'locales/en/root.json', '"a message"');
+    put(
+      dir,
+      'locales/en/twice.json',
+      '{\n  "a": "A",\n  "g": { "x": "1", "x": "2" },\n  "a": "Again",\n  "g": { "y": "Y" }\n}',
+    );
     // A group named "" is no second root: its `a` is `.a`.
     put(dir, 'locales/en/empty.json', { '': { a: 'In the group' }, a: 'At the root' });
     put(dir, 'locales/en/shape.json', {
@@ -1227,11 +1251,17 @@ describe('diagnostics', () => {
       'key-conflict:shape:a',
       'key-conflict:shape:save',
       'invalid-syntax:shape:bad',
+      'key-conflict:twice:g.x',
+      'key-conflict:twice:a',
+      'key-conflict:twice:g',
       'invalid-resource:root:',
       'unknown-format:weird:',
     ]);
     expect(diagnostics.map((d) => formatDiagnostic(d, config.root))).toContainEqual(
       'error   [invalid-resource] shape › en › list: expected a string or an object, got array (locales/en/shape.json:2:3)',
+    );
+    expect(diagnostics.map((d) => formatDiagnostic(d, config.root))).toContainEqual(
+      'error   [key-conflict] twice › en › a: "a" is written twice: JSON keeps the last (locales/en/twice.json:4:3)',
     );
     expect(diagnostics.map((d) => d.message)).toContain('expected a string or an object, got null');
     expect(formatDiagnostic({ level: 'warning', code: 'unknown-key', message: 'm' })).toBe(

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { Diagnostic } from '../src/diagnostics.ts';
 import { formatDiagnostic } from '../src/diagnostics.ts';
-import { jsonPositions, placeDiagnostics } from '../src/generate/positions.ts';
+import { duplicateKeys, jsonKeys, placeDiagnostics } from '../src/generate/positions.ts';
 
 const warning = (key: string): Diagnostic => ({
   level: 'warning',
@@ -12,7 +12,7 @@ const warning = (key: string): Diagnostic => ({
   message: 'm',
 });
 
-describe(jsonPositions, () => {
+describe(jsonKeys, () => {
   it('finds each dotted key, past strings, escapes and arrays', () => {
     const text = [
       '{',
@@ -25,7 +25,7 @@ describe(jsonPositions, () => {
       '  "e.f": "dotted", "a": "again"',
       '}',
     ].join('\n');
-    expect(Object.fromEntries(jsonPositions(text))).toStrictEqual({
+    expect(Object.fromEntries(jsonKeys(text).positions)).toStrictEqual({
       a: { line: 8, column: 20 },
       list: { line: 3, column: 3 },
       g: { line: 4, column: 3 },
@@ -34,6 +34,20 @@ describe(jsonPositions, () => {
       'g.d!': { line: 6, column: 5 },
       'e.f': { line: 8, column: 3 },
     });
+  });
+
+  it('ends a string at a quote after an even run of backslashes, past millions of escapes', () => {
+    const text = String.raw`{"a\\": "\\\"", "a\\": "x"}`;
+    expect([...jsonKeys(text).duplicates]).toStrictEqual(['a\\']);
+    expect(duplicateKeys(`{"k":"${String.raw`\n`.repeat(3_400_000)}","k":""}`)).toStrictEqual(
+      new Set(['k']),
+    );
+  });
+
+  it('names what a group named "" holds as the catalog does', () => {
+    const { positions, duplicates } = jsonKeys('{"":{"a":"1","a":"2"}}');
+    expect([...positions.keys()]).toStrictEqual(['', '.a']);
+    expect([...duplicates]).toStrictEqual(['.a']);
   });
 });
 

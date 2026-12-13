@@ -5,6 +5,8 @@ import type { Model } from 'messageformat';
 import type { FormatAdapter, ResolvedNamespace } from '../config/config.ts';
 import type { ErrorDiagnostic, Unplaced } from '../diagnostics.ts';
 
+import { duplicateKeys } from './positions.ts';
+
 /** Groups in groups past this would overflow the stack, here or in what reads the output. */
 const MAX_DEPTH = 100;
 
@@ -108,15 +110,29 @@ export function readCatalog(
   if (text === undefined) {
     return { file, entries, exists: false };
   }
-  let tree: unknown;
-  try {
-    if (text instanceof Error) {
-      throw text;
-    }
-    tree = adapter.parseFile ? adapter.parseFile(text) : JSON.parse(text);
-  } catch (error) {
+  const invalid = (error: unknown): ReturnType<typeof readCatalog> => {
     diag({ level: 'error', code: 'invalid-resource', message: (error as Error).message, file });
     return { file, entries, exists: true };
+  };
+  if (text instanceof Error) {
+    return invalid(text);
+  }
+  let tree: unknown;
+  try {
+    tree = adapter.parseFile ? adapter.parseFile(text) : JSON.parse(text);
+  } catch (error) {
+    return invalid(error);
+  }
+  if (!adapter.parseFile) {
+    for (const key of duplicateKeys(text)) {
+      diag({
+        level: 'error',
+        code: 'key-conflict',
+        key,
+        message: `"${key}" is written twice: JSON keeps the last`,
+        file,
+      });
+    }
   }
   const flat = flattenRoot(tree, (problem) => {
     diag({ level: 'error', ...problem, file });

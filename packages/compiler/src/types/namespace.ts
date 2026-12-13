@@ -24,12 +24,18 @@ function render(tree: Tree, indent: string): string {
   for (const [key, node] of tree) {
     if (isLeaf(node)) {
       if (node.doc !== undefined) {
-        // Not `/\s*\n\s*/g`, quadratic in a run of spaces.
-        const doc = node.doc.split('\n').map((line) => line.trim());
-        const text = doc
+        // Not `/\s*\n\s*/g`, quadratic in a run of spaces; a lone CR ends a line too.
+        // A regular expression per key costs, and most docs need none.
+        const doc = (node.doc.includes('\r') ? node.doc.split(/\r\n?|\n/) : node.doc.split('\n'))
+          .map((line) => line.trim())
           .filter(Boolean)
           .join(' ')
           .replaceAll('*/', String.raw`*\/`);
+        // An `@` opening a word starts a tag: `@deprecated` strikes the key through.
+        // TypeScript's whitespace also counts U+0085 and U+200B.
+        const text = doc.includes('@')
+          ? doc.replaceAll(/(?<=^|[\s{\u0085\u200B])@/g, String.raw`\@`)
+          : doc;
         lines.push(`${indent}/** ${text} */`);
       }
       lines.push(`${indent}${prop(key)}${node.leaf};`);
