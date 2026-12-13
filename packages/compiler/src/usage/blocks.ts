@@ -83,6 +83,23 @@ function pastExpression(
   return end === -1 ? i + 2 : end + 2;
 }
 
+/** Whether a body holds text and expressions, no tag or comment: Vue reads `<title>`'s so too. */
+const isRcdata = (name: string, kind: Kind): boolean =>
+  name === 'textarea' ? kind !== 'astro' : name === 'title' && kind === 'vue';
+
+/** Where the closer of the text-only element whose body starts at `from` begins, past expressions. */
+function pastRcdata(
+  text: string,
+  { from, name, kind }: { from: number; name: string; kind: Kind },
+): number {
+  let i = from;
+  // Inside `<template>`, so Vue's `{{` counts.
+  while (i < text.length && !text.startsWith(`</${name}`, i)) {
+    i = Math.max(pastExpression(text, { i, kind, depth: 1 }), i + 1);
+  }
+  return i;
+}
+
 function kindOf(path: string): Kind {
   if (path.endsWith('.vue')) {
     return 'vue';
@@ -99,23 +116,42 @@ interface Blocks {
   readonly values: Array<Range>;
 }
 
+/** Records the tag that opens at `i`, and the block it opens; where the scan goes on. */
+function pastTag(
+  text: string,
+  { i, tag, kind, depth, found }: { i: number; tag: Tag; kind: Kind; depth: number; found: Blocks },
+): number {
+  found.tags.push([i, tag.end]);
+  found.values.push(...tag.values);
+  if (tag.closing || tag.selfClosing) {
+    return tag.end;
+  }
+  const isBlock = kind === 'vue' ? depth === 0 && tag.name !== 'template' : BLOCKS.test(tag.name);
+  if (!isBlock) {
+    return isRcdata(tag.name, kind)
+      ? pastRcdata(text, { from: tag.end, name: tag.name, kind })
+      : tag.end;
+  }
+  const [close, after] = closerOf(text, { name: tag.name, from: tag.end });
+  // Astro's opening tag may hold expressions: `<script define:vars={{ … }}>`.
+  found.blocks.push(kind === 'astro' ? [tag.end, close] : [i, after]);
+  if (BLOCKS.test(tag.name)) {
+    (tag.name === 'script' ? found.scripts : found.styles).push([tag.end, close]);
+  }
+  return after;
+}
+
 /**
  * Every script, style and comment block of a file, and the scripts' and styles' bodies. A block
  * opens only at a tag: text in a quote, `{…}` or `{{…}}` opens none. Vue's are its top-level ones.
  */
 export function blocksOf(path: string, text: string): Blocks {
-  const { blocks, scripts, styles, tags, values }: Blocks = {
-    blocks: [],
-    scripts: [],
-    styles: [],
-    tags: [],
-    values: [],
-  };
+  const found: Blocks = { blocks: [], scripts: [], styles: [], tags: [], values: [] };
   const kind = kindOf(path);
   const frontmatter = kind === 'astro' ? FRONTMATTER.exec(text) : null;
   if (frontmatter) {
-    blocks.push([frontmatter.index, frontmatter.index + frontmatter[0].length]);
-    scripts.push(frontmatter.indices?.groups?.['body'] ?? [0, 0]);
+    found.blocks.push([frontmatter.index, frontmatter.index + frontmatter[0].length]);
+    found.scripts.push(frontmatter.indices?.groups?.['body'] ?? [0, 0]);
   }
   // Vue's open `<template>` elements: a block is one outside them.
   let depth = 0;
@@ -126,30 +162,16 @@ export function blocksOf(path: string, text: string): Blocks {
     const tag = past === i && comment === undefined ? tagAt(text, { i, kind }) : undefined;
     if (comment !== undefined) {
       const end = comment === -1 ? text.length : comment + 3;
-      blocks.push([i, end]);
+      found.blocks.push([i, end]);
       i = end;
     } else if (tag) {
-      tags.push([i, tag.end]);
-      values.push(...tag.values);
       if (kind === 'vue' && tag.name === 'template' && !tag.selfClosing) {
         depth = Math.max(0, depth + (tag.closing ? -1 : 1));
       }
-      const isBlock =
-        kind === 'vue' ? depth === 0 && tag.name !== 'template' : BLOCKS.test(tag.name);
-      if (isBlock && !tag.closing && !tag.selfClosing) {
-        const [close, after] = closerOf(text, { name: tag.name, from: tag.end });
-        // Astro's opening tag may hold expressions: `<script define:vars={{ … }}>`.
-        blocks.push(kind === 'astro' ? [tag.end, close] : [i, after]);
-        if (BLOCKS.test(tag.name)) {
-          (tag.name === 'script' ? scripts : styles).push([tag.end, close]);
-        }
-        i = after;
-      } else {
-        i = tag.end;
-      }
+      i = pastTag(text, { i, tag, kind, depth, found });
     } else {
       i = Math.max(past, i + 1);
     }
   }
-  return { blocks, scripts, styles, tags, values };
+  return found;
 }

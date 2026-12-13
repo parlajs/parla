@@ -90,6 +90,20 @@ describe('template blocks', () => {
     expect(scanEach('A.vue', vue)).toStrictEqual(readsX(vue));
   });
 
+  it('reads a textarea’s, and Vue’s title’s, expressions, and no block in them', () => {
+    const vue = [
+      `${VUE}<template><textarea><!-- {{ t.a.x() }} --></textarea></template>`,
+      `${VUE}<template><textarea></template></textarea><div>{{ t.a.x() }}</div></template>`,
+      `${VUE}<template><title><!-- {{ t.a.x() }} --></title></template>`,
+    ];
+    expect(scanEach('A.vue', vue)).toStrictEqual(readsX(vue));
+    const svelte = [
+      `${SVELTE}<textarea><style>{t.a.x()}</style></textarea>`,
+      `${SVELTE}<textarea>{'</textarea>'}<!--</textarea><p>{t.a.x()}</p>`,
+    ];
+    expect(scanEach('A.svelte', svelte)).toStrictEqual(readsX(svelte));
+  });
+
   it('reads past a tag, a block or a mustache that never closes', () => {
     const svelte = [
       `${SVELTE}<p>{t.a.x()}</p><img src="x"`,
