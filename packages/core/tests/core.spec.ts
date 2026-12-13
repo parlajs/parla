@@ -822,7 +822,6 @@ describe(createParla, () => {
     const first = parla.load([flaky]);
     expect(parla.load([flaky])).toBe(first);
     await expect(first).rejects.toBe(failure);
-    expect(first).toMatchObject({ status: 'rejected', reason: failure });
     // Nothing to keep Node from exiting.
     expect(vi.getTimerCount()).toBe(0);
 

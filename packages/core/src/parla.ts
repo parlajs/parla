@@ -80,7 +80,6 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
       void Object.assign(promise, { status: 'fulfilled', value });
       return value;
     } catch (error) {
-      void Object.assign(translations.get(key) as object, { status: 'rejected', reason: error });
       // Forgotten at once, so the next `load` tries again.
       translations.delete(key);
       throw error;
