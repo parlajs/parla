@@ -247,10 +247,57 @@ describe('ICU, against intl-messageformat', () => {
     }
   });
 
-  it('needs no param that only a case no value reaches reads', () => {
-    const model = icu.parse('{n, plural, =1 {{n, plural, =1 {a} =2 {c} other {{w}}}} other {b}}');
-    const { info } = compileMessage(model, { scope: new ModuleScope() });
+  it.each([
+    // Each found its case among all keys of its name, in every variant: this took 3 s.
+    [
+      500,
+      'of one argument beside each other',
+      times(500, (n) => `{n, plural, =${n} {a} other {b}}`),
+      1500,
+    ],
+    // Each checked every other one of its party: this took 2 s.
+    [
+      10_000,
+      'of one argument and keys',
+      times(10_000, () => '{n, plural, one {a} other {b}}'),
+      800,
+    ],
+    // Each copy sorted its name's keys again: this took 0.9 s.
+    [
+      10,
+      'of two arguments in each other',
+      nest(10, (n, inner) => {
+        const keys = times(19, (k) => `=${n * 19 + k} {a} `);
+        return `{${n % 2 ? 'n' : 'm'}, plural, ${keys}other {${inner}}}`;
+      }),
+      400,
+    ],
+  ])('converts %i plurals %s fast', (_, __, source, ms) => {
+    const start = performance.now();
+    icu.parse(source);
+    expect(performance.now() - start).toBeLessThan(ms);
+  });
+
+  it.each([
+    '{n, plural, =1 {{n, plural, =1 {a} =2 {c} other {{w}}}} other {b}}',
+    // The ordinal reads an alias of `n`.
+    '{n, plural, one {a} other {b}}{n, selectordinal, one {x} other {y}}',
+  ])('needs no param but n: %s', (source) => {
+    const { info } = compileMessage(icu.parse(source), { scope: new ModuleScope() });
     expect([...info.params.keys()]).toStrictEqual(['n']);
+  });
+
+  it('keeps apart a selector of one argument whose key a member of the party cannot read', () => {
+    const source =
+      '{n, plural, other {a}}{n, plural, one {b} other {c}}{n, plural, =1 {d} other {e}}';
+    for (const [locale, n, text] of [
+      ['en', 1, 'abd'],
+      ['ru', 21, 'abe'],
+      ['en', 5, 'ace'],
+    ] as const) {
+      expect(run(icu, { source, params: { n }, locale })).toBe(text);
+      expect(formatJs(source, { n }, locale)).toBe(text);
+    }
   });
 
   it('joins selects of one argument, which keeps its type per branch', () => {

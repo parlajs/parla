@@ -26,10 +26,11 @@ function sharedKeys(tokens: ReadonlyArray<Token>): Map<Select, ReadonlySet<strin
     const list = parties.get(groupOf(s)) ?? [];
     parties.set(groupOf(s), list);
     // Not one party per group: `=2` is the locale's in a plural with `one`, so that one alone would split all.
+    // Members are checked only for keys new to the party: each for every key made a party quadratic.
     const party = list.find(
       ({ keys, members }) =>
         [...keys].every((key) => caseFor(s, key)) &&
-        members.every((m) => own.every((key) => keys.has(key) || caseFor(m, key))),
+        own.every((key) => keys.has(key) || members.every((m) => caseFor(m, key))),
     ) ?? { keys: new Set<string>(), members: [] };
     if (party.members.length === 0) {
       list.push(party);
@@ -58,9 +59,20 @@ export function splitSelectors(tokens: ReadonlyArray<Token>): Split {
   const shared = sharedKeys(tokens);
   const names = new Map<string, string>();
   const aliases = new Map<string, string>();
+  const ids = new Map<ReadonlySet<string>, string>();
+  // Once per selector: `walk` meets one again in each copy.
+  const named = new Map<Select, { name: string; keys: Array<string> }>();
   let variants = 1;
-  const nameOf = (token: Select, keys: ReadonlyArray<string>): string => {
-    const id = JSON.stringify([groupOf(token), [...keys].sort()]);
+  const nameOf = (token: Select): { name: string; keys: Array<string> } => {
+    const found = named.get(token);
+    if (found) {
+      return found;
+    }
+    const party = shared.get(token) as ReadonlySet<string>;
+    // Its own keys first, then its party's.
+    const keys = [...new Set([...token.cases.map((c) => c.key), ...party])];
+    const id = ids.get(party) ?? JSON.stringify([groupOf(token), [...party].sort()]);
+    ids.set(party, id);
     let name = names.get(id);
     if (name === undefined) {
       // A space: no argument's name has one.
@@ -73,7 +85,8 @@ export function splitSelectors(tokens: ReadonlyArray<Token>): Split {
       variants *= keys.length;
       limitVariants(variants);
     }
-    return name;
+    named.set(token, { name, keys });
+    return { name, keys };
   };
   // `fixed` holds the key each name on the path read: one within reads it too, so takes only that case.
   const walk = (list: ReadonlyArray<Token>, fixed: ReadonlyMap<string, string>): Array<Token> =>
@@ -81,23 +94,13 @@ export function splitSelectors(tokens: ReadonlyArray<Token>): Split {
       if (!('cases' in token)) {
         return token;
       }
-      const own = new Set(token.cases.map((c) => c.key));
-      const party = shared.get(token) as ReadonlySet<string>;
-      const keys = [...own, ...[...party].filter((key) => !own.has(key))];
-      const name = nameOf(token, keys);
-      const key = fixed.get(name);
-      const cases = (key === undefined ? keys : [key]).map((k) => ({
-        ...(caseFor(token, k) as SelectCase),
-        key: k,
-      }));
-      return {
-        ...token,
-        arg: name,
-        cases: cases.map((c) => ({
-          ...c,
-          tokens: walk(c.tokens, new Map(fixed).set(name, c.key)),
-        })),
-      };
+      const { name, keys } = nameOf(token);
+      const fixedKey = fixed.get(name);
+      const cases = (fixedKey === undefined ? keys : [fixedKey]).map((key) => {
+        const c = caseFor(token, key) as SelectCase;
+        return { ...c, key, tokens: walk(c.tokens, new Map(fixed).set(name, key)) };
+      });
+      return { ...token, arg: name, cases };
     });
   return { tokens: walk(tokens, new Map()), aliases };
 }

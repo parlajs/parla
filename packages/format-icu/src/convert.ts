@@ -56,6 +56,17 @@ export function convert(tokens: ReadonlyArray<Token>): Model.Message {
     }
   };
   visit(tokens);
+  // Read once: per variant, siblings of one name made conversion cubic.
+  const selectors = new Map<Select, { at: number; cases: Map<string, SelectCase> }>();
+  const selectorOf = (s: Select): { at: number; cases: Map<string, SelectCase> } => {
+    let found = selectors.get(s);
+    if (found === undefined) {
+      const cases = new Map(s.cases.map((c) => [variantKey(s, c.key), c]));
+      found = { at: index.get(groupOf(s)) as number, cases };
+      selectors.set(s, found);
+    }
+    return found;
+  };
   const fill = (
     {
       list,
@@ -66,10 +77,10 @@ export function convert(tokens: ReadonlyArray<Token>): Model.Message {
   ): Array<Part> => {
     for (const token of list) {
       if ('cases' in token) {
-        const key = keys[index.get(groupOf(token)) as number] as Key;
-        const want = key.type === '*' ? '*' : key.value;
+        const { at, cases } = selectorOf(token);
+        const key = keys[at] as Key;
         // `splitSelectors` gives each selector every key of its name, or the one its path took.
-        const c = token.cases.find((x) => variantKey(token, x.key) === want) as SelectCase;
+        const c = cases.get(key.type === '*' ? '*' : key.value) as SelectCase;
         fill({ list: c.tokens, keys, plural: token.type === 'select' ? plural : token.arg }, out);
       } else {
         const part = partOf(token, plural);
