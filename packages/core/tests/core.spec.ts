@@ -496,6 +496,24 @@ describe(createParla, () => {
     release();
   });
 
+  it('switches without waiting for a namespace released during the switch', async () => {
+    const { common } = makeNamespaces();
+    const hanging = {
+      name: 'hanging',
+      load: { en: common.load.en, it: async (): Promise<MessageModule> => new Promise(() => {}) },
+    };
+    const parla = createParla({ catalog });
+    const release = parla.retain([hanging]);
+    const switching = parla.switchLocale('it');
+    await Promise.resolve();
+    await Promise.resolve();
+    release();
+    const late = new Promise((resolve) => {
+      setTimeout(resolve, 50, 'pending');
+    });
+    await expect(Promise.race([switching, late])).resolves.toBe(true);
+  });
+
   it('loads for a switch what is retained, though never loaded', async () => {
     const { checkout, calls } = makeNamespaces();
     const parla = createParla({ catalog });

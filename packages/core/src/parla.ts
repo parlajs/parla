@@ -34,8 +34,8 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
   const held = new Map<number, number>();
   const loose = new Set<number>();
   let switches = 0;
-  // Ends the running switch's wait.
-  let replace: ((value: false) => void) | undefined;
+  // Ends the running switch's wait, so it stops or recomputes what is missing.
+  let wake: (() => void) | undefined;
 
   const known = (locale: Locale): Locale => {
     if (!locales.includes(locale)) {
@@ -135,11 +135,11 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
     }
   };
 
-  // Settles when the next switch starts: the running one need not wait for its downloads.
+  // Settles at the next switch or release: the running one need not wait for those downloads.
   // oxlint-disable-next-line typescript/promise-function-async -- a plain promise, to race
-  const replaced = (): Promise<false> =>
+  const woken = (): Promise<void> =>
     new Promise((resolve) => {
-      replace = resolve;
+      wake = resolve;
     });
 
   const readOrLoad = (list: ReadonlyArray<Namespace>, locale: Locale, keep?: boolean): Settled => {
@@ -195,11 +195,12 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
             held.delete(id);
           }
         }
+        wake?.();
       };
     },
     async switchLocale(locale) {
       known(locale);
-      replace?.(false);
+      wake?.();
       switches += 1;
       const self = switches;
       const current = (): boolean => switches === self;
@@ -239,7 +240,7 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
                 }
               }),
             ),
-            replaced(),
+            woken(),
           ]);
           // In the same microtask as the switch: a load between the two would be missing after it.
           missing = missingIn(locale, failed);
