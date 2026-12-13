@@ -2,14 +2,19 @@ import type { Marks } from './marks.ts';
 import { near } from './near.ts';
 
 const NAME = String.raw`[^\p{Pat_Syn}\p{Pat_WS}]+`;
+// ICU's whitespace, which FormatJS reads as part of a name where U+200E or U+200F follows one.
+const WS = String.raw`[\s\p{Pat_WS}]*`;
+const NAME_WS = String.raw`[\s\u0085]*`;
+/** ICU's whitespace that the parser's `\s` lacks. */
+const BIDI = /[\u0085\u200E\u200F]/u;
 // The parser's lexer, whose structure the scan follows.
-const ARGUMENT = new RegExp(String.raw`\{\s*${NAME}\s*`, 'uy');
+const ARGUMENT = new RegExp(String.raw`\{${WS}${NAME}${NAME_WS}`, 'uy');
 const TYPE = new RegExp(
-  String.raw`,\s*(?:(?<select>plural|select|selectordinal)\s*,\s*|${NAME}\s*(?<style>,)?)`,
+  String.raw`,${WS}(?:(?<select>plural|select|selectordinal)${NAME_WS},${WS}|${NAME}${NAME_WS}(?<style>,${WS})?)`,
   'uy',
 );
 const CASE = new RegExp(
-  String.raw`\s*(?:offset\s*:\s*\d+\s*|(?<negative>=-\d+)\s*\{|(?:=\d+|${NAME})\s*(?<open>\{)|(?<end>\}))`,
+  String.raw`${WS}(?:offset${NAME_WS}:${WS}\d+${WS}|(?<negative>=-\d+)${WS}\{|(?:=\d+${WS}|${NAME}${NAME_WS})(?<open>\{)|(?<end>\}))`,
   'uy',
 );
 
@@ -29,10 +34,15 @@ class Scan {
     this.out = source.split('');
   }
 
-  /** Matches `re` at the scan's index and moves past it. */
+  /** Matches `re` at the scan's index and moves past it, its whitespace made the parser's. */
   take(re: RegExp): Partial<Record<string, string>> | undefined {
     re.lastIndex = this.i;
     const m = re.exec(this.source);
+    for (const [k, char] of (m?.[0] ?? '').split('').entries()) {
+      if (BIDI.test(char)) {
+        this.out[this.i + k] = ' ';
+      }
+    }
     this.i += m?.[0].length ?? 0;
     return m ? { ...m.groups } : undefined;
   }

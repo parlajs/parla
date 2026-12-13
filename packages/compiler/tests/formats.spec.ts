@@ -214,6 +214,17 @@ describe('ICU, against intl-messageformat', () => {
   });
 
   it.each([
+    '{n, plural, one {a}\u200F other {b}}',
+    '{n, plural, one {a}\u0085other {b}}',
+    '{\u200En\u0085, plural,\u200E offset:\u200E1\u200E one\u0085{a #} =3\u200F{c} other {b #}\u200E}',
+    '{n,\u0085number,\u200E::percent}',
+  ])('reads ICU whitespace as FormatJS does: %j', (source) => {
+    for (const n of [1, 3]) {
+      expect(run(icu, { source, params: { n } })).toBe(formatJs(source, { n }));
+    }
+  });
+
+  it.each([
     'Hi <b>bold <link>here</link> and <i>{name}</i></b>!',
     '<b><i><link>deep</link></i></b>',
     '{n, plural, one {<b>one <i>#</i></b>} other {<b>{n} is <i>#</i></b>}}',
@@ -327,6 +338,12 @@ describe('ICU, against intl-messageformat', () => {
       'ICU invalid syntax at line 1 col 13 of the message: "…, select, =-1 {a}}"',
     ],
     ['{count =-1}', 'ICU invalid syntax at line 1 col 8 of the message: "{count =-1}"'],
+    [
+      '\u200E\n{n,\u200E plural, other {a}\u200F =-1.5 {b}}',
+      'ICU invalid syntax at line 2 col 23 of the message: "… other {a}\u200F =-1.5 {b…"',
+    ],
+    // FormatJS reads U+200E right after a name as part of it.
+    ['{n\u200E}', 'ICU invalid syntax at line 1 col 3 of the message: "{n\u200E}"'],
     [
       '{n, plural, one {a} =-12 {b} other {c}}',
       'ICU "=-12" is no key: an exact key is 0 or more: "…, one {a} =-12 {b} o…"',
