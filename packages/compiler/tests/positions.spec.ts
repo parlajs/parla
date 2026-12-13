@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { Diagnostic } from '../src/diagnostics.ts';
 import { formatDiagnostic } from '../src/diagnostics.ts';
-import { jsonKeys, placeDiagnostics } from '../src/generate/positions.ts';
+import { duplicateKeys, jsonKeys, placeDiagnostics } from '../src/generate/positions.ts';
 
 const warning = (key: string): Diagnostic => ({
   level: 'warning',
@@ -34,6 +34,14 @@ describe(jsonKeys, () => {
       'g.d!': { line: 6, column: 5 },
       'e.f': { line: 8, column: 3 },
     });
+  });
+
+  it('ends a string at a quote after an even run of backslashes, past millions of escapes', () => {
+    const text = String.raw`{"a\\": "\\\"", "a\\": "x"}`;
+    expect([...jsonKeys(text).duplicates]).toStrictEqual(['a\\']);
+    expect(duplicateKeys(`{"k":"${String.raw`\n`.repeat(3_400_000)}","k":""}`)).toStrictEqual(
+      new Set(['k']),
+    );
   });
 
   it('names what a group named "" holds as the catalog does', () => {
