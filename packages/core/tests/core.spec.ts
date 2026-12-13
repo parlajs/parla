@@ -39,6 +39,8 @@ const amountChunk: Loader = async () =>
     default: (rt: MessageRuntime): object => ({ n: (): string => rt.str(12_345.5) }),
   });
 
+const unreachable: Loader = async () => Promise.reject(new Error('offline'));
+
 type Built = Namespace<string, NamespaceKind, 'en' | 'it'>;
 
 function makeNamespaces(): {
@@ -463,16 +465,10 @@ describe(createParla, () => {
         },
       },
     };
-    const offline = {
-      name: 'offline',
-      load: {
-        en: async (): Promise<MessageModule> => Promise.reject(new Error('offline')),
-        it: common.load.it,
-      },
-    };
+    const down = { name: 'down', load: { en: unreachable, it: common.load.it } };
     const parla = createParla({ catalog });
     const first = parla.load([slow]);
-    await expect(parla.load([offline, slow])).rejects.toThrow('offline');
+    await expect(parla.load([down, slow])).rejects.toThrow('offline');
     held.resolve(undefined);
     await first;
     await parla.switchLocale('it');
@@ -482,18 +478,21 @@ describe(createParla, () => {
 
   it('reads after a switch what is retained, though its load failed before', async () => {
     const { checkout } = makeNamespaces();
-    const flaky = {
-      ...checkout,
-      load: {
-        ...checkout.load,
-        en: async (): Promise<MessageModule> => Promise.reject(new Error('offline')),
-      },
-    };
+    const flaky = { ...checkout, load: { ...checkout.load, en: unreachable } };
     const parla = createParla({ catalog });
     const release = parla.retain([flaky]);
     await expect(parla.load([flaky])).rejects.toThrow('offline');
     await parla.switchLocale('it');
     expect(parla.loaded([flaky])).toBeDefined();
+    release();
+  });
+
+  it('switches although a retained namespace never loaded in any locale', async () => {
+    const broken = { name: 'broken', load: { en: unreachable, it: unreachable } };
+    const parla = createParla({ catalog });
+    const release = parla.retain([broken]);
+    await expect(parla.load([broken])).rejects.toThrow('offline');
+    await expect(parla.switchLocale('it')).resolves.toBe(true);
     release();
   });
 

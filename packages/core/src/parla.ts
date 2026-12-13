@@ -53,6 +53,8 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
   const isLoaded = (id: number, locale: string): boolean =>
     perLocale.get(locale)?.values.has(loaderOf(id, locale)) === true;
 
+  const loadedOnce = (id: number): boolean => locales.some((l) => isLoaded(id, l));
+
   // oxlint-disable-next-line typescript/promise-function-async -- `async` would add microtasks
   const accessor = (id: number, locale: string): Promise<void> => {
     let shared = perLocale.get(locale);
@@ -74,7 +76,7 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
             await accessor(id, locale);
           } catch (error) {
             // A switch loads what did load: one that never did would fail every switch after it.
-            if (!held.has(id) && !locales.some((l) => isLoaded(id, l))) {
+            if (!held.has(id) && !loadedOnce(id)) {
               asked.delete(id);
               loose.delete(id);
             }
@@ -116,9 +118,9 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
   const settled = (list: Resolved, locale: Locale): boolean =>
     list.every(([, id]) => asked.has(id) && isLoaded(id, locale));
 
-  // What a switch to `locale` must load first.
-  const missingIn = (locale: Locale): Array<number> =>
-    [...loose, ...held.keys()].filter((id) => !isLoaded(id, locale));
+  // What a switch to `locale` must load first, but what failed it without ever loading.
+  const missingIn = (locale: Locale, failed: Set<number>): Array<number> =>
+    [...loose, ...held.keys()].filter((id) => !isLoaded(id, locale) && !failed.has(id));
 
   const notify = (): void => {
     for (const listener of listeners) {
@@ -218,7 +220,9 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
       };
       // Listeners never run inside the caller's own render.
       await Promise.resolve();
-      let missing = missingIn(locale);
+      // Shown nowhere, as a `<ParlaLoad>` that failed: it would fail every switch.
+      const failed = new Set<number>();
+      let missing = missingIn(locale, failed);
       try {
         while (current() && missing.length > 0) {
           report({ pending: true });
@@ -229,8 +233,10 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
                 try {
                   await accessor(id, locale);
                 } catch (error) {
-                  // Released meanwhile, it no longer fails the switch.
-                  if (loose.has(id) || held.has(id)) {
+                  // One released meanwhile, or never loaded, fails no switch.
+                  if (!loadedOnce(id)) {
+                    failed.add(id);
+                  } else if (loose.has(id) || held.has(id)) {
                     throw error;
                   }
                 }
@@ -239,7 +245,7 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
             replaced(),
           ]);
           // In the same microtask as the switch: a load between the two would be missing after it.
-          missing = missingIn(locale);
+          missing = missingIn(locale, failed);
         }
       } catch (error) {
         report({ error });

@@ -354,6 +354,31 @@ describe('@parlajs/vue', () => {
     expect(text('u')).toBe('gate');
   });
 
+  it('switches while a ParlaLoad shows its failed download', async () => {
+    const down = { name: 'down', load: { en: offline, it: offline } } as Namespace<
+      'down',
+      ShopKind,
+      'en' | 'it'
+    >;
+    const parla = createParla({ catalog: { ...catalog } });
+    const app = createApp(() => [
+      h(ParlaLoad, { namespaces: [shop] }, { default: () => h(Heading) }),
+      h(ParlaLoad, { namespaces: [down] }, { default: () => h('s') }),
+    ]).use(parla);
+    apps.push(app);
+    const errors: Array<unknown> = [];
+    app.config.errorHandler = (error): void => {
+      errors.push(error);
+    };
+    app.mount(document.body);
+    await vi.waitFor(() => {
+      expect([text('h1'), errors]).toStrictEqual(['Shop', [new Error('offline')]]);
+    });
+    await expect(parla.switchLocale('it')).resolves.toBe(true);
+    await nextTick();
+    expect(text('h1')).toBe('Negozio');
+  });
+
   it('unsubscribes when unmounted', async () => {
     const parla = createParla({ catalog });
     await parla.load([shop]);
