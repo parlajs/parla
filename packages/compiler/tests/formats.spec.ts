@@ -149,6 +149,9 @@ describe('ICU, against intl-messageformat', () => {
     '{n, plural, one {a} other {b}}{n, plural, =1 {X} other {Y}}',
     '{n, selectordinal, one {#st} two {#nd} other {#th}} {n, plural, one {# day} other {# days}}',
     '{n, plural, other {#}} {n, plural, offset:1 other {#}} {n}',
+    '{n, selectordinal, one {#st} other {#th}} {n, plural, one {# day} other {# days}}',
+    '{g, select, other {{n, plural, one {a} other {b}}{n, plural, =1 {X} other {Y}}}}',
+    '{n} {g, select, other {{n, plural, offset:1 other {#}}}}',
   ])('keeps the text of each selector on one argument: %s', (source) => {
     for (const [n, g] of [
       [0, 'a'],
@@ -331,6 +334,7 @@ describe('ICU, against intl-messageformat', () => {
     [7776, times(5, (n) => `{n${n}, plural, ${ARABIC}}`)],
     [6, times(40, () => `{n, plural, ${ARABIC}}`)],
     [300, `{n, select, ${times(299, (k) => `k${k} {a} `)}other {b}}`],
+    [3, '{n, plural, other {{g, select, a {A} other {B}}}}{g, select, b {C} other {D}}'],
   ])('takes %i variants', (variants, source) => {
     expect(icu.parse(source)).toMatchObject({ variants: { length: variants } });
   });
