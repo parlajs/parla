@@ -159,6 +159,9 @@ describe('ICU, against intl-messageformat', () => {
     '{n, plural, =0 {z} other {{g, select, other {{n, plural, one {A} other {B}}}}{n, plural, =5 {F} other {G}}}}',
     '{n, plural, =0 {a} other {b}}{n, plural, =1 {c} other {d}}',
     '{n, plural, =0 {a} one {b} other {c}} {n, plural, =0 {d} few {e} other {f}}',
+    '{n, plural, =1 {A} other {{n, selectordinal, one {#st} two {#nd} other {#th}}}}',
+    '{n, plural, =0 {A} other {{n, plural, offset:1 one {# item} other {# items}}}}',
+    '{n, plural, one {{n, plural, =1 {A} other {B}}} other {C}}',
   ])('keeps the text of each selector on one argument: %s', (source) => {
     for (const [n, g] of [
       [0, 'a'],
@@ -364,6 +367,10 @@ describe('ICU, against intl-messageformat', () => {
       'ICU "=-12" is no key: an exact key is 0 or more: "…, one {a} =-12 {b} o…"',
     ],
     [
+      '{n, plural, =1 {a} =-12 {b} other {c}}',
+      'ICU "=-12" is no key: an exact key is 0 or more: "…l, =1 {a} =-12 {b} o…"',
+    ],
+    [
       "{n, plural, other {{a, b c} x {'{}}}",
       `ICU invalid syntax at line 1 col 26 of the message: "…er {{a, b c} x {'{}}…"`,
     ],
@@ -409,6 +416,8 @@ describe('ICU, against intl-messageformat', () => {
     [15, times(14, (n) => `{n, plural, =${n} {a${n}} other {o}}`)],
     [4, '{n, plural, =0 {a} one {b} other {c}} {n, plural, =0 {d} few {e} other {f}}'],
     [4, '{n, plural, one {a} other {b}}{n, plural, =1 {X} other {Y}}'],
+    [6, '{n, plural, =0 {a} other {{g, select, x {{n, plural, one {b} other {c}}} other {d}}}}'],
+    [6, '{g, select, x {{n, plural, =0 {a} other {{n, plural, one {b} other {c}}}}} other {d}}'],
   ])('takes %i variants', (variants, source) => {
     expect(icu.parse(source)).toMatchObject({ variants: { length: variants } });
   });
