@@ -5,7 +5,6 @@ import { isNode, keyOf, memberChain, staticKeys } from './ast.ts';
 import type { Chain, Node } from './ast.ts';
 import { collectBindings } from './bindings.ts';
 import type { Binding } from './bindings.ts';
-import type { Range as TemplateRange } from './braces.ts';
 import { callsOf } from './calls.ts';
 import type { Calls } from './calls.ts';
 import { keyChainsOf, passedOn } from './chains.ts';
@@ -21,7 +20,9 @@ import {
 } from './namespaces.ts';
 import { sitesOf } from './sites.ts';
 import type { Sites } from './sites.ts';
-import { scriptView, viewName } from './templates.ts';
+import { templateParts } from './templates.ts';
+import { scriptView } from './view.ts';
+import type { Range as TemplateRange } from './view.ts';
 
 export { frozenReads } from './frozen.ts';
 export { reachesNamespaces } from './reach.ts';
@@ -65,8 +66,8 @@ function parse({ path, text }: { readonly path: string; readonly text: string })
   values: ReadonlyArray<TemplateRange>;
 } {
   if (TEMPLATE.test(path)) {
-    const view = scriptView(path, text);
-    const parsed = parseSync(viewName(path, text), view.text);
+    const view = scriptView({ path, text }, templateParts(path, text));
+    const parsed = parseSync(view.name, view.text);
     const partial = view.partial || parsed.errors.length > 0;
     return { program: parsed.program, partial, values: view.values };
   }

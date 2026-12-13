@@ -1,8 +1,6 @@
-import { parseSync } from 'oxc-parser';
-
 import { blocksOf } from './blocks.ts';
 import { braceExpressions, closingBrace, RUNS } from './braces.ts';
-import type { Expression, Range } from './braces.ts';
+import type { Expression, Range, TemplateParts } from './view.ts';
 
 const MUSTACHE = /\{\{(?<expr>[\s\S]*?)\}\}/g;
 // A value may go unquoted, `:title=t.a.title()`, and `.title` binds a DOM property. An attribute
@@ -89,8 +87,6 @@ function* vueExpressions(text: string, { tags, values }: Tags): Generator<Expres
   yield* shorthands(text, { pattern: SHORTHAND, tags, values });
 }
 
-// Blanks and comments, as Astro's `{/* note */}` holds.
-const BLANK = /^(?:\s|\/\*(?:[^*]|\*(?!\/))*\*\/|\/\/[^\n]*(?![^\n]))*$/;
 const CSS_BINDING = /v-bind\s*\(/g;
 
 /** Each `v-bind(expr)` of a Vue style, past the quotes Vue strips: `v-bind('t.a.x()')`. */
@@ -109,35 +105,11 @@ function* cssBindings(text: string, styles: ReadonlyArray<Range>): Generator<Exp
 
 const JSX = /<script\b[^>]*\blang=["'][jt]sx["']/;
 
-/** The parser's file name: Astro's markup is JSX, as is a script in `lang="tsx"`; else TypeScript. */
-export const viewName = (path: string, text: string): string =>
-  `${path}.${path.endsWith('.astro') || JSX.test(text) ? 'tsx' : 'ts'}`;
-
 /** Whether a Vue file holds what the scan cannot read: a template in Pug, or a kebab-case shorthand. */
 const isForeign = (text: string): boolean =>
   FOREIGN.test(text) ||
   // A kebab-case shorthand names a camelCase variable, which no offset holds.
   [...text.matchAll(SHORTHAND)].some(({ groups }) => groups?.['arg']?.includes('-'));
-
-/** How an expression is wrapped to parse alone: `(expr)`, or a handler's statements as `{…}`. */
-function wrapping(
-  name: string,
-  { code, handler }: { code: string; handler: boolean | undefined },
-): string | undefined {
-  if (parseSync(name, `(${code})`).errors.length === 0) {
-    return '()';
-  }
-  return handler && parseSync(name, `{${code}}`).errors.length === 0 ? '{}' : undefined;
-}
-
-/** A template file read as one script, and the template's expressions whose value it uses. */
-export interface ScriptView {
-  readonly text: string;
-  /** Whether an expression did not parse. */
-  readonly partial: boolean;
-  /** Each expression but a handler's: a load in one is no statement that drops its result. */
-  readonly values: Array<Range>;
-}
 
 /** A template's expressions outside its blocks, and a Vue style's `v-bind()`s. */
 function expressionsOf(
@@ -156,54 +128,13 @@ function expressionsOf(
   ];
 }
 
-/**
- * A Vue, Svelte or Astro file as one script, every character at its own offset: the scripts, and
- * the template expressions that parse as `;(expr);`, blanks for the rest. `partial` when one did not.
- */
-export function scriptView(path: string, text: string): ScriptView {
-  // By UTF-16 unit, as offsets count: a spread would split by code point.
-  const view = Array.from({ length: text.length }, (_, i): string =>
-    text[i] === '\n' ? '\n' : ' ',
-  );
-  const copy = (start: number, end: number): void => {
-    for (let i = start; i < end; i += 1) {
-      view[i] = text[i] ?? ' ';
-    }
-  };
+/** A Vue, Svelte or Astro file's scripts and template expressions, as the scan's tokenizer finds them. */
+export function templateParts(path: string, text: string): TemplateParts {
   const found = blocksOf(path, text);
-  for (const [start, end] of found.scripts) {
-    copy(start, end);
-  }
-  const name = viewName(path, text);
-  const isVue = path.endsWith('.vue');
-  const expressions = expressionsOf(path, { text, found });
-  // Written in order, so a `)` the next expression's `;` would overwrite makes `(a)(b)`, which parses.
-  const written = new Set<number>();
-  const values: Array<Range> = [];
-  let partial = found.partial || (isVue && isForeign(text));
-  for (const [start, end, handler] of expressions.toSorted(([a], [b]) => a - b)) {
-    if (BLANK.test(text.slice(start, end))) {
-      continue;
-    }
-    // Parenthesised: `{ on: x }` alone would be a block.
-    const wrap = wrapping(name, { code: text.slice(start, end), handler });
-    if (wrap === undefined) {
-      partial = true;
-      continue;
-    }
-    copy(start, end);
-    if (!handler) {
-      values.push([start, end]);
-    }
-    if (start >= 2 && !written.has(start - 2)) {
-      view[start - 2] = ';';
-    }
-    view[start - 1] = wrap.charAt(0);
-    view[end] = wrap.charAt(1);
-    if (end + 1 < view.length) {
-      view[end + 1] = ';';
-    }
-    written.add(end).add(end + 1);
-  }
-  return { text: view.join(''), partial, values };
+  return {
+    scripts: found.scripts,
+    expressions: expressionsOf(path, { text, found }),
+    partial: found.partial || (path.endsWith('.vue') && isForeign(text)),
+    jsx: path.endsWith('.astro') || JSX.test(text),
+  };
 }

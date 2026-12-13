@@ -1,7 +1,7 @@
 import { parseSync, Visitor } from 'oxc-parser';
 
 import type { Node } from './ast.ts';
-import type { Range } from './braces.ts';
+import type { Range } from './view.ts';
 
 /**
  * The code a declaring block's head runs, `{#snippet row(x = d)}` or `{@const x: T = v}`, read as

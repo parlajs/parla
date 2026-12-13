@@ -1,10 +1,5 @@
 import { headParts } from './heads.ts';
-
-/** A template expression's offsets; `handler` when it may hold statements, as Vue's `@click` does. */
-export type Expression = readonly [start: number, end: number, handler?: boolean];
-
-/** Offsets from `start` to `end`. */
-export type Range = readonly [start: number, end: number];
+import type { Expression, Range } from './view.ts';
 
 /** Where a comment that starts at `j` ends, or `j` when none does. */
 function pastComment(text: string, j: number): number {

@@ -2,9 +2,9 @@ import { parseSync } from 'oxc-parser';
 
 import { isNode, stringValue } from './ast.ts';
 import type { Node } from './ast.ts';
-import { blocksOf } from './blocks.ts';
 import { tooDeep } from './depth.ts';
-import { scriptView, viewName } from './templates.ts';
+import { templateParts } from './templates.ts';
+import { scriptView } from './view.ts';
 
 // React renders a component anew, so only these adapters hand out a `t` that a component reads once.
 const FOLLOWING = new Set(['@parlajs/solid', '@parlajs/svelte', '@parlajs/vue']);
@@ -78,17 +78,16 @@ function reruns(ancestors: ReadonlyArray<Node>, scope: Node): boolean {
 
 /** `frozenReads`, which a file nested past the stack's depth throws from. */
 function readsOnce(file: string, text: string): Array<Range> {
-  const template = TEMPLATE.test(file);
-  const { program } = parseSync(
-    template ? viewName(file, text) : file,
-    template ? scriptView(file, text).text : text,
-  );
+  const view = TEMPLATE.test(file)
+    ? scriptView({ path: file, text }, templateParts(file, text))
+    : { name: file, text, scripts: [[0, text.length] as const] };
+  const { program } = parseSync(view.name, view.text);
   const root = program as unknown as Node;
   const hooks = hooksOf(root);
   if (hooks.size === 0) {
     return [];
   }
-  const scripts = template ? blocksOf(file, text).scripts : [[0, text.length] as const];
+  const { scripts } = view;
   const inScript = (at: number): boolean => scripts.some(([from, to]) => from <= at && at < to);
   const sources: Array<Source> = [];
   const out: Array<Range> = [];

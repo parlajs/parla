@@ -1,5 +1,5 @@
 import { closingBrace } from './braces.ts';
-import type { Range } from './braces.ts';
+import type { Range } from './view.ts';
 
 const FRONTMATTER = /^\uFEFF?\s*---[ \t]*\r?\n(?<body>[\s\S]*?)\r?\n[ \t]*---[ \t]*/d;
 // A fence with code on its line, `---import …`, which FRONTMATTER does not take.
