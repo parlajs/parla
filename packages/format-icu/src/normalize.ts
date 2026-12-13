@@ -45,7 +45,7 @@ function normalizeExpression<E extends Model.Expression>(expr: E, marks: Marks):
   }
   const type = argument(attributes, 'mf1:argType');
   // Kept, a style's quotes fail its parser: dropped, `'%'` would read as a percent.
-  const style = unmark(argument(attributes, 'mf1:argStyle').replaceAll(marks.quote, "'"), marks);
+  const style = unmark(argument(attributes, 'mf1:argStyle'), marks);
   return { ...rest, functionRef: normalizeFunction(rest.functionRef, { type, style }) } as E;
 }
 

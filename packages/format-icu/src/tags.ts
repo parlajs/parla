@@ -9,7 +9,8 @@ const TAG = /<(?<close>\/?)(?<name>[A-Za-z][\w-]*)\s*(?<self>\/?)>/g;
 export function splitTags(text: string, marks: Marks): Model.Pattern {
   const out: Model.Pattern = [];
   const push = (slice: string): void => {
-    out.push(unmark(slice, marks));
+    // A text drops its quotes, where a style keeps them.
+    out.push(unmark(slice.replaceAll(marks["'"], ''), marks));
   };
   let last = 0;
   for (const m of text.matchAll(TAG)) {

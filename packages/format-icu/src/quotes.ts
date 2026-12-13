@@ -13,8 +13,6 @@ const CASE = new RegExp(
   'uy',
 );
 
-const MASKED = { '<': 'lt', '{': 'open', '}': 'close', '#': 'hash' } as const;
-
 /** A text, a plural's case (where `'#` quotes), a style (where any `'` does), or a list of cases. */
 type Frame = 'text' | 'plural' | 'style' | 'select' | 'plurals';
 
@@ -42,18 +40,18 @@ class Scan {
   /** Masks the quote opened at `i` up to its closing apostrophe. */
   quote(): void {
     const { source, out, marks } = this;
-    out[this.i] = marks.quote;
+    out[this.i] = marks["'"];
     for (let j = this.i + 1; j < source.length; j += 1) {
       const char = source[j] ?? '';
       if (char === "'") {
-        out[j] = marks.quote;
+        out[j] = marks["'"];
         if (source[j + 1] !== "'") {
           this.i = j + 1;
           return;
         }
         j += 1;
-      } else if (char in MASKED) {
-        out[j] = marks[MASKED[char as keyof typeof MASKED]];
+      } else if (char in marks) {
+        out[j] = marks[char as keyof Marks];
       }
     }
     // A whole code point, and no line break in a one-line error.
@@ -112,7 +110,7 @@ class Scan {
     const next = this.source[this.i + 1] ?? '';
     if (next === '#' && !plural) {
       // FormatJS reads both as text, the parser a quote.
-      this.out[this.i + 1] = this.marks.hash;
+      this.out[this.i + 1] = this.marks['#'];
     } else if (next && '{}<>#'.includes(next)) {
       this.quote();
       return;
@@ -145,7 +143,7 @@ export function quote(source: string, marks: Marks): string {
         scan.stack.pop();
       } else if (char === '#' && frame !== 'plural') {
         // Only a plural's own case reads `#`: the parser, not strict, reads it in a select's or a style.
-        scan.out[scan.i] = marks.hash;
+        scan.out[scan.i] = marks['#'];
       }
       scan.i += 1;
     }

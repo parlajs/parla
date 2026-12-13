@@ -1,31 +1,28 @@
-/** Characters the parser would misread, each replaced by a mark of the same length. */
-export interface Marks {
-  readonly lt: string;
-  readonly open: string;
-  readonly close: string;
-  readonly hash: string;
-  /** A quote's own apostrophe, which the parser must not see. */
-  readonly quote: string;
-}
+/** Characters the parser would misread, and a quote's own apostrophe, which it must not see. */
+const MARKED = ['<', '{', '}', '#', "'"] as const;
+
+/** A mark of the same length for each of `MARKED`. */
+export type Marks = Readonly<Record<(typeof MARKED)[number], string>>;
 
 /** Private-use characters the message does not contain, so no text reads as a mark. */
 export function marksFor(source: string): Marks {
-  const free: Array<string> = [];
-  for (let code = 0xe0_00; free.length < 5; code += 1) {
-    const char = String.fromCodePoint(code);
-    if (!source.includes(char)) {
-      free.push(char);
+  const marks: Partial<Record<string, string>> = {};
+  let code = 0xe0_00;
+  for (const char of MARKED) {
+    while (source.includes(String.fromCodePoint(code))) {
+      code += 1;
     }
+    marks[char] = String.fromCodePoint(code);
+    code += 1;
   }
-  const [lt = '', open = '', close = '', hash = '', quote = ''] = free;
-  return { lt, open, close, hash, quote };
+  return marks as Marks;
 }
 
 /** The text each mark stands for. */
-export const unmark = (text: string, { lt, open, close, hash, quote }: Marks): string =>
-  text
-    .replaceAll(lt, '<')
-    .replaceAll(open, '{')
-    .replaceAll(close, '}')
-    .replaceAll(hash, '#')
-    .replaceAll(quote, '');
+export function unmark(text: string, marks: Marks): string {
+  let out = text;
+  for (const [char, mark] of Object.entries(marks)) {
+    out = out.replaceAll(mark, char);
+  }
+  return out;
+}
