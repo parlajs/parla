@@ -22,6 +22,7 @@ export default function parla(options: ParlaOptions = {}): Plugin {
     syntaxes: new Map(),
     markup: [],
     branchy: new Set(),
+    outputs: [],
     sites: new Map(),
     root: '',
   };

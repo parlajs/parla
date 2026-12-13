@@ -4,8 +4,7 @@ import path from 'node:path';
 
 import type { ResolvedConfig } from '../config/config.ts';
 
-export const inside = (folder: string, file: string): boolean =>
-  !path.relative(folder, file).startsWith('..');
+import { inside } from './reach.ts';
 
 // The root joined to a glob is read as one, so a `[` in it would be a class.
 const literal = (folder: string): string => folder.replaceAll(/[*?[\]{}()]/g, '[$&]');

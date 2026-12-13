@@ -63,6 +63,8 @@ export async function declare(
       }
     }
     declared.markup.push(...config.markup.filter((tag) => !declared.markup.includes(tag)));
+    const names = config.namespaces.map(({ name }) => name);
+    declared.outputs.push({ root: config.root, outDir: config.outDir, names });
   }
   // `placeholders` tells ICU from MF2 by name, so they read only the source locale.
   const sources = configs.flatMap((config) =>

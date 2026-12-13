@@ -25,6 +25,8 @@ export interface Declared {
   readonly markup: Array<string>;
   /** `ns:key` of each `:string` select whose keys need different params. */
   readonly branchy: Set<string>;
+  /** Each config's namespaces, and where it writes them, for a loader whose path is built at run time. */
+  readonly outputs: Array<{ root: string; outDir: string; names: Array<string> }>;
   /** Each scanned file's loads and reads, kept across scans as x18n skips an unchanged file. */
   readonly sites: Map<string, Sites>;
   /** The host's root, which a check reads files from. */

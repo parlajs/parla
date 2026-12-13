@@ -112,6 +112,9 @@ function Badge() {
     ).resolves.toStrictEqual([
       { raw: 'title', namespace: 'common', params: [] },
       { raw: 'cart.items', namespace: 'checkout', params: ['count'] },
+      // `!t` reads `t` whole.
+      { raw: '', namespace: 'checkout', params: undefined },
+      { raw: '', namespace: 'common', params: undefined },
     ]);
   });
 
@@ -192,6 +195,7 @@ pick(texts);`;
       ['', 'common', 'prefix', 'texts', 7],
       ['', 'common', 'prefix', 'texts', 7],
       ['', 'common', 'prefix', 'texts', 9],
+      ['', 'checkout', 'prefix', '', 1],
     ]);
   });
 
@@ -206,7 +210,7 @@ async function mail(parla) {
   const c = await load([checkout]);
   c.checkout.title();
 }`),
-    ).resolves.toStrictEqual([]);
+    ).resolves.toStrictEqual([{ raw: '', namespace: 'checkout', params: undefined }]);
   });
 
   it('reads a t from a promise of one, awaited later or in then', async () => {
@@ -269,7 +273,7 @@ function B() {
   const { t: alias } = useLoader([checkout]);
   alias.checkout.title();
 }`),
-    ).resolves.toStrictEqual([]);
+    ).resolves.toStrictEqual([{ raw: '', namespace: 'checkout', params: undefined }]);
   });
 
   it('follows an alias and a custom hook, and the innermost binding', async () => {
@@ -290,6 +294,7 @@ function A() {
     ).resolves.toStrictEqual([
       { raw: 'title', namespace: 'common', params: [] },
       { raw: 'title', namespace: 'checkout', params: [] },
+      { raw: '', namespace: 'common', params: undefined },
     ]);
   });
 

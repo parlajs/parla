@@ -1,12 +1,12 @@
 import { open, readFile } from 'node:fs/promises';
-import path from 'node:path';
 
 import type { ResolvedConfig } from '../config/config.ts';
 import type { Diagnostic } from '../diagnostics.ts';
 
 import { mentionedNamespaces, mentionsLoader } from './namespaces.ts';
+import { reachesNamespaces } from './reach.ts';
 import type { Scan } from './scan.ts';
-import { inside, sourceFiles } from './sources.ts';
+import { sourceFiles } from './sources.ts';
 
 /** What a namespace's sources read: keys, groups whose every key may be read, or anything. */
 export interface Used {
@@ -42,22 +42,6 @@ async function scanFile(file: string, callees: ReadonlyArray<string>): Promise<S
   // Loaded here: a config without `usage` never pays for the parser.
   const { scanUsages } = await import('./scan.ts');
   return scanUsages({ path: file, text }, new Set(callees));
-}
-
-/** Whether a folder a loader reaches may hold a namespace's module: one holds the other. */
-function reachesNamespaces(
-  folder: string,
-  { file, root, outDir }: { file: string; root: string; outDir: string },
-): boolean {
-  if (folder === '') {
-    return true;
-  }
-  // Root-relative, as Vite reads a glob's leading `/`.
-  const dir = folder.startsWith('/')
-    ? path.join(root, folder)
-    : path.resolve(path.dirname(file), folder);
-  const namespaces = path.join(outDir, 'namespaces');
-  return inside(dir, namespaces) || inside(namespaces, dir);
 }
 
 /** Each namespace's usages in the files `usage` lists, and what kept the scan from reading them. */

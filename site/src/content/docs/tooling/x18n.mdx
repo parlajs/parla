@@ -39,7 +39,8 @@ Keep `src/parla/` in `.gitignore`: x18n would read its generated chunks as catal
 | Selects           | Branches that need different params are left to TypeScript, which checks each one                                                                                                                                                                     |
 
 A key chosen at run time, `t.ns.group[key]()`, or a group or namespace passed on, `pick(t.ns.group)`,
-counts every key under it as used. x18n reads no types, so annotate a callback's `t`:
+counts every key under it as used, as does a namespace read where the
+[scan cannot follow](/core/cli#unused-messages). x18n reads no types, so annotate a callback's `t`:
 `(t: Translations<typeof ns>) => t.ns.key()`.
 
 `parla check --unused` reads usages with the same scanner, for [unused messages](/core/cli#unused-messages).

@@ -1,7 +1,27 @@
-import { scanUsages, USAGE_EXTENSIONS } from '@parlajs/compiler/usage';
+import path from 'node:path';
+
+import { reachesNamespaces, scanUsages, USAGE_EXTENSIONS } from '@parlajs/compiler/usage';
+import type { Scan } from '@parlajs/compiler/usage';
 import type { Scanner } from '@x18n/core';
 
 import type { Declared, Usage } from './types.ts';
+
+/** Every namespace a file reads where the scan cannot follow: escaped, or loaded by a built path. */
+function unfollowed(
+  scan: Scan,
+  { file, declared }: { file: string; declared: Declared },
+): Set<string> {
+  const namespaces = new Set(scan.escaped);
+  const at = path.resolve(declared.root, file);
+  for (const { root, outDir, names } of declared.outputs) {
+    if (scan.reaches.some((folder) => reachesNamespaces(folder, { file: at, root, outDir }))) {
+      for (const name of names) {
+        namespaces.add(name);
+      }
+    }
+  }
+  return namespaces;
+}
 
 /** Parla's `t.cart.items()` chains, which x18n's JS scanner does not read, as x18n's usages. */
 export function accessorScanner(callees: ReadonlySet<string>, declared: Declared): Scanner {
@@ -36,6 +56,11 @@ export function accessorScanner(callees: ReadonlySet<string>, declared: Declared
               dynamic: false,
             },
       );
+      // So x18n counts none of their keys unused, nor deletes one.
+      for (const namespace of unfollowed(scan, { file: file.path, declared })) {
+        const range = { start: 0, end: 0 };
+        usages.push({ kind: 'accessor', namespace, raw: '', range, dynamic: 'prefix' });
+      }
       return { usages };
     },
   };

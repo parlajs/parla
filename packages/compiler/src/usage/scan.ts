@@ -15,6 +15,7 @@ import { scriptView, viewName } from './templates.ts';
 import { valuesIn } from './values.ts';
 
 export { frozenReads } from './frozen.ts';
+export { reachesNamespaces } from './reach.ts';
 export type { Sites } from './sites.ts';
 
 export interface Range {
