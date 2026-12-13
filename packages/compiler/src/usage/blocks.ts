@@ -85,15 +85,16 @@ function kindOf(path: string): Kind {
 }
 
 /**
- * Every script, style and comment block of a file, and the scripts' bodies among them. A block
+ * Every script, style and comment block of a file, and the scripts' and styles' bodies. A block
  * opens only at a tag: text in a quote, `{…}` or `{{…}}` opens none. Vue's are its top-level ones.
  */
 export function blocksOf(
   path: string,
   text: string,
-): { blocks: Array<Range>; scripts: Array<Range> } {
+): { blocks: Array<Range>; scripts: Array<Range>; styles: Array<Range> } {
   const blocks: Array<Range> = [];
   const scripts: Array<Range> = [];
+  const styles: Array<Range> = [];
   const kind = kindOf(path);
   const frontmatter = kind === 'astro' ? FRONTMATTER.exec(text) : null;
   if (frontmatter) {
@@ -121,8 +122,8 @@ export function blocksOf(
         const [close, after] = closerOf(text, { name: tag.name, from: tag.end });
         // Astro's opening tag may hold expressions: `<script define:vars={{ … }}>`.
         blocks.push(kind === 'astro' ? [tag.end, close] : [i, after]);
-        if (tag.name === 'script') {
-          scripts.push([tag.end, close]);
+        if (BLOCKS.test(tag.name)) {
+          (tag.name === 'script' ? scripts : styles).push([tag.end, close]);
         }
         i = after;
       } else {
@@ -132,5 +133,5 @@ export function blocksOf(
       i = Math.max(past, i + 1);
     }
   }
-  return { blocks, scripts };
+  return { blocks, scripts, styles };
 }

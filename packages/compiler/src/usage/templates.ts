@@ -1,8 +1,8 @@
 import { parseSync } from 'oxc-parser';
 
 import { blocksOf } from './blocks.ts';
-import { braceExpressions, RUNS } from './braces.ts';
-import type { Expression } from './braces.ts';
+import { braceExpressions, closingBrace, RUNS } from './braces.ts';
+import type { Expression, Range } from './braces.ts';
 
 const MUSTACHE = /\{\{(?<expr>[\s\S]*?)\}\}/g;
 // A value may go unquoted, `:title=t.a.title()`, and `.title` binds a DOM property. An attribute
@@ -54,6 +54,22 @@ function* vueExpressions(text: string): Generator<Expression> {
   }
 }
 
+const CSS_BINDING = /\bv-bind\s*\(/g;
+
+/** Each `v-bind(expr)` of a Vue style, past the quotes Vue strips: `v-bind('t.a.x()')`. */
+function* cssBindings(text: string, styles: ReadonlyArray<Range>): Generator<Expression> {
+  for (const [from, to] of styles) {
+    for (const match of text.slice(from, to).matchAll(CSS_BINDING)) {
+      const open = from + match.index + match[0].length - 1;
+      const inner = text.slice(open + 1, closingBrace(text, open));
+      const code = inner.trim();
+      const quoted = /^(?<q>["'])[\s\S]*\k<q>$/.test(code) ? 1 : 0;
+      const start = open + 1 + inner.indexOf(code) + quoted;
+      yield [start, start + code.length - 2 * quoted];
+    }
+  }
+}
+
 const JSX = /<script\b[^>]*\blang=["'][jt]sx["']/;
 
 /** The parser's file name: Astro's markup is JSX, as is a script in `lang="tsx"`; else TypeScript. */
@@ -91,19 +107,22 @@ export function scriptView(path: string, text: string): { text: string; partial:
       view[i] = text[i] ?? ' ';
     }
   };
-  const { blocks, scripts } = blocksOf(path, text);
+  const { blocks, scripts, styles } = blocksOf(path, text);
   for (const [start, end] of scripts) {
     copy(start, end);
   }
   const name = viewName(path, text);
   const isVue = path.endsWith('.vue');
-  const expressions = isVue ? vueExpressions(text) : braceExpressions(text, blocks);
+  const markup = isVue ? vueExpressions(text) : braceExpressions(text, blocks);
+  const expressions = [
+    ...[...markup].filter(([start]) => !blocks.some(([from, to]) => from <= start && start < to)),
+    ...(isVue ? cssBindings(text, styles) : []),
+  ];
   // Written in order, so a `)` the next expression's `;` would overwrite makes `(a)(b)`, which parses.
   const written = new Set<number>();
   let partial = isVue && isForeign(text);
-  for (const [start, end, handler] of [...expressions].toSorted(([a], [b]) => a - b)) {
-    const inBlock = blocks.some(([from, to]) => from <= start && start < to);
-    if (inBlock || /^\s*$/.test(text.slice(start, end))) {
+  for (const [start, end, handler] of expressions.toSorted(([a], [b]) => a - b)) {
+    if (/^\s*$/.test(text.slice(start, end))) {
       continue;
     }
     // Parenthesised: `{ on: x }` alone would be a block.

@@ -57,4 +57,12 @@ describe('template blocks', () => {
     ];
     expect(scanEach('A.astro', astro)).toStrictEqual(readsX(astro));
   });
+
+  it('reads Vue’s `v-bind()` in a style', () => {
+    const style = `<style scoped>.l::after { content: v-bind('t.a.x()'); }\n.m { color: v-bind( "t.a.y()" ); }</style>`;
+    const vue = `${VUE}<template><p class="l" /></template>${style}`;
+    expect(scanEach('A.vue', [vue])[vue]).toStrictEqual({ keys: ['x', 'y'], escaped: [] });
+    const broken = `${VUE}<style>.l { color: v-bind('t.a.(') }</style>`;
+    expect(scanEach('A.vue', [broken])[broken]?.escaped).toStrictEqual(['a']);
+  });
 });
