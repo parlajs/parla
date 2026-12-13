@@ -33,8 +33,8 @@ function keysIn(plural: Select, tokens: ReadonlyArray<Token>, out: Set<string>):
   return out;
 }
 
-/** The case `plural` reads where one of more keys reads `key`; none where the locale decides. */
-function caseFor(plural: Select, key: string): SelectCase | undefined {
+/** The case `plural` reads where one or more keys read `key`; none where the locale decides. */
+export function caseFor(plural: Select, key: string): SelectCase | undefined {
   const own = plural.cases.find((c) => c.key === key);
   // `other` stands for a missing `=n` only where no category may take n first.
   const open = !key.startsWith('=') || plural.cases.every((c) => /^=|^other$/.test(c.key));

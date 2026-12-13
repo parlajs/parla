@@ -1,29 +1,38 @@
-import type { Token } from '@messageformat/parser';
+import type { Select, SelectCase, Token } from '@messageformat/parser';
 import type { Model } from 'messageformat';
 
+import { caseFor } from './nested.ts';
 import { limitVariants } from './variants.ts';
 
-/** A select's argument, as `selectKeys` keys it: a plural's finds none. */
-const selectOf = ({ type, arg }: { type: string; arg: string }): string =>
-  JSON.stringify([type, arg]);
+/** Selectors the converter could read as one, but for their keys. */
+const groupOf = ({ type, arg, pluralOffset }: Select): string =>
+  JSON.stringify([type, arg, pluralOffset]);
 
-/** The keys of every select, by `selectOf`. */
-function selectKeys(
+/** Every selector within `tokens`, by `groupOf`. */
+function groups(
   tokens: ReadonlyArray<Token>,
-  out = new Map<string, Set<string>>(),
-): Map<string, Set<string>> {
+  out = new Map<string, Array<Select>>(),
+): Map<string, Array<Select>> {
   for (const token of tokens) {
     if ('cases' in token) {
-      if (token.type === 'select') {
-        const keys = out.get(selectOf(token)) ?? new Set();
-        out.set(selectOf(token), keys);
-        for (const c of token.cases) {
-          keys.add(c.key);
-        }
-      }
+      const group = out.get(groupOf(token)) ?? [];
+      out.set(groupOf(token), group);
+      group.push(token);
       for (const c of token.cases) {
-        selectKeys(c.tokens, out);
+        groups(c.tokens, out);
       }
+    }
+  }
+  return out;
+}
+
+/** The keys of each group whose selectors all read every one of them as they would alone. */
+function sharedKeys(tokens: ReadonlyArray<Token>): Map<string, Array<string>> {
+  const out = new Map<string, Array<string>>();
+  for (const [group, selectors] of groups(tokens)) {
+    const keys = [...new Set(selectors.flatMap((s) => s.cases.map((c) => c.key)))];
+    if (selectors.every((s) => keys.every((key) => caseFor(s, key)))) {
+      out.set(group, keys);
     }
   }
   return out;
@@ -37,11 +46,11 @@ export interface Split {
 
 /**
  * The converter joins the selectors of one argument, and drops a case's text under a key only another
- * has: a select takes the others' keys as its `other`, and one still apart in keys, type or offset
- * reads an alias of the argument.
+ * has: each takes the others' keys as the case it would read, and one still apart in keys, where a
+ * locale decides that case, or in type or offset, reads an alias of the argument.
  */
 export function splitSelectors(tokens: ReadonlyArray<Token>): Split {
-  const keys = selectKeys(tokens);
+  const shared = sharedKeys(tokens);
   const names = new Map<string, string>();
   const aliases = new Map<string, string>();
   const named = new Set<string>();
@@ -52,10 +61,9 @@ export function splitSelectors(tokens: ReadonlyArray<Token>): Split {
         return token;
       }
       const own = new Set(token.cases.map((c) => c.key));
-      const others = token.cases.filter((c) => c.key === 'other');
-      const added = [...(keys.get(selectOf(token)) ?? [])]
+      const added = (shared.get(groupOf(token)) ?? [])
         .filter((key) => !own.has(key))
-        .flatMap((key) => others.map((c) => ({ ...c, key })));
+        .map((key) => ({ ...(caseFor(token, key) as SelectCase), key }));
       const cases = [...token.cases, ...added];
       const id = JSON.stringify([
         token.type,

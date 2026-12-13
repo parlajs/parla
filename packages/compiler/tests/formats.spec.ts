@@ -157,6 +157,8 @@ describe('ICU, against intl-messageformat', () => {
     '{n, plural, =0 {-} other {{n, plural, offset:1 other {{n, plural, one {#} other {# x}}}}}}',
     '{n, plural, offset:1 =0 {-} other {{n, selectordinal, other {{n, plural, offset:1 one {#} other {# x}}}}}}',
     '{n, plural, =0 {z} other {{g, select, other {{n, plural, one {A} other {B}}}}{n, plural, =5 {F} other {G}}}}',
+    '{n, plural, =0 {a} other {b}}{n, plural, =1 {c} other {d}}',
+    '{n, plural, =0 {a} one {b} other {c}} {n, plural, =0 {d} few {e} other {f}}',
   ])('keeps the text of each selector on one argument: %s', (source) => {
     for (const [n, g] of [
       [0, 'a'],
@@ -400,6 +402,10 @@ describe('ICU, against intl-messageformat', () => {
     [300, `{n, select, ${times(299, (k) => `k${k} {a} `)}other {b}}`],
     [3, '{n, plural, other {{g, select, a {A} other {B}}}}{g, select, b {C} other {D}}'],
     [3, '{n, plural, =0 {No items} other {{n, plural, one {# item} other {# items}}}}'],
+    [3, '{n, plural, =0 {a} other {b}}{n, plural, =1 {c} other {d}}'],
+    [15, times(14, (n) => `{n, plural, =${n} {a${n}} other {o}}`)],
+    [4, '{n, plural, =0 {a} one {b} other {c}} {n, plural, =0 {d} few {e} other {f}}'],
+    [4, '{n, plural, one {a} other {b}}{n, plural, =1 {X} other {Y}}'],
   ])('takes %i variants', (variants, source) => {
     expect(icu.parse(source)).toMatchObject({ variants: { length: variants } });
   });
