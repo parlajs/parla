@@ -82,7 +82,7 @@ export function babbleOnClick({ logo, word }: { logo: HTMLElement; word: SVGText
     for (const animation of logo.getAnimations({ subtree: true })) {
       animation.cancel();
     }
-    const timing = { duration: screaming ? 120 : 340, iterations: Infinity };
+    const timing = { duration: screaming ? 120 : 450, iterations: Infinity };
     const talking = still
       ? []
       : [
