@@ -188,7 +188,7 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
       return () => {
         // Emptied, so a second call releases nothing.
         for (const id of retained.splice(0)) {
-          const count = (held.get(id) ?? 1) - 1;
+          const count = (held.get(id) as number) - 1;
           if (count > 0) {
             held.set(id, count);
           } else {
@@ -231,12 +231,11 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
                 try {
                   await accessor(id, locale);
                 } catch (error) {
-                  // One released meanwhile, or never loaded, fails no switch.
-                  if (!loadedOnce(id)) {
-                    failed.add(id);
-                  } else if (loose.has(id) || held.has(id)) {
+                  // One never loaded fails no switch; a release meanwhile ended this wait already.
+                  if (loadedOnce(id)) {
                     throw error;
                   }
+                  failed.add(id);
                 }
               }),
             ),

@@ -444,6 +444,7 @@ describe(createParla, () => {
       },
     };
     const parla = createParla({ catalog });
+    await parla.load([gone]);
     const release = parla.retain([gone]);
     const switching = parla.switchLocale('it');
     await new Promise((resolve) => {
