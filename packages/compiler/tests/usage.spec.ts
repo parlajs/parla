@@ -490,7 +490,12 @@ const ready = parla.load([a]);`;
       scanned('A.ts', `${IMPORTS}const { t } = useParla([a]);\nt.a.title(;`).escaped,
     ).toStrictEqual(['a', 'b']);
     // Pug, and a kebab-case shorthand, which names a camelCase variable.
-    for (const template of ['<template lang="pug">p= t.a.title()</template>', '<Child :my-t />']) {
+    for (const template of [
+      '<template lang="pug">p= t.a.title()</template>',
+      '<template lang=pug>p= t.a.title()</template>',
+      '<template src="./a.html" />',
+      '<Child :my-t />',
+    ]) {
       expect(scanned('A.vue', `${VUE_SCRIPT}${template}`).escaped).toStrictEqual(['a']);
     }
   });

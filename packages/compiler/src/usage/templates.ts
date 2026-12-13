@@ -14,8 +14,8 @@ const DYNAMIC = /(?<=[\s"'])(?:v-[\w-]+:|[:@#.])\[(?<expr>[^\]\s]*)\]/g;
 const LOOP = /^(?<alias>[\s\S]*?)\s+(?:in|of)\s/;
 // Vue 3.4's same-name shorthand, `:t` or `v-bind:t`, reads the variable its argument names.
 const SHORTHAND = /(?<=[\s"'])(?::|v-bind:)(?<arg>[\w$-]+)(?=[\s/>])(?!\s*=)/g;
-// A template in Pug or another language, whose expressions the scan cannot find.
-const FOREIGN = /<template\b[^>]*\slang=["'](?!html["'])/;
+// A template in Pug or another language, or in another file, whose expressions the scan cannot find.
+const FOREIGN = /<template\b[^>]*\s(?:lang\s*=\s*(?!["']?html\b)|src\s*=)/;
 
 const within = (ranges: ReadonlyArray<Range>, at: number): boolean =>
   ranges.some(([from, to]) => from <= at && at < to);
