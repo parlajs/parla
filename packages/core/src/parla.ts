@@ -81,8 +81,8 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
           try {
             await accessor(id, locale);
           } catch (error) {
-            // A switch loads what did load: one that never did would fail every switch after it.
-            if (!held.has(id) && !loadedOnce(id)) {
+            // A switch loads what did load or still may: one that never did would fail every switch after it.
+            if (!held.has(id) && downloads(id).length === 0) {
               asked.delete(id);
               loose.delete(id);
             }

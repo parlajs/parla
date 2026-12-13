@@ -464,6 +464,17 @@ describe(createParla, () => {
     expect(parla.loaded([slow])).toBeDefined();
   });
 
+  it('keeps for switches a namespace a load in another locale downloads, though one failed', async () => {
+    const { common } = makeNamespaces();
+    const [flaky, held] = heldIn({ ...common, load: { ...common.load, en: unreachable } }, 'it');
+    const parla = createParla({ catalog });
+    const italian = parla.load([flaky], 'it');
+    await expect(parla.load([flaky], 'en')).rejects.toThrow('offline');
+    held.resolve(undefined);
+    await italian;
+    expect(parla.loaded([flaky], 'it')).toBeDefined();
+  });
+
   it('reads after a switch what is retained, though its load failed before', async () => {
     const { checkout } = makeNamespaces();
     const flaky = { ...checkout, load: { ...checkout.load, en: unreachable } };
