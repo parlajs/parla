@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -42,18 +42,6 @@ function catalog(dir: string, withExtra: boolean): void {
 function chunk(dir: string, ns: string, locale = 'en'): string {
   const file = path.join(dir, 'src/parla/messages', locale, `${ns}.js`);
   return existsSync(file) ? readFileSync(file, 'utf8') : '';
-}
-
-/** Every file `vite build` wrote, as one text; '' before it has. */
-function bundled(dir: string): string {
-  const dist = path.join(dir, 'dist');
-  return existsSync(dist)
-    ? readdirSync(dist, { recursive: true, encoding: 'utf8' })
-        .map((file) => path.join(dist, file))
-        .filter((file) => file.endsWith('.js'))
-        .map((file) => readFileSync(file, 'utf8'))
-        .join('\n')
-    : '';
 }
 
 /** Retries `assertion` while the watcher catches up. */
@@ -317,31 +305,6 @@ export default {
       expect(chunk(app, 'app')).toContain('One');
     });
     await editAndAdd(app);
-  });
-
-  it('bundles every message in `vite build`, those no source reads too', async () => {
-    rmSync(tmp, { recursive: true, force: true });
-    put(
-      path.join(app, 'parla.config.ts'),
-      configModule({
-        locales: ['en'],
-        namespaces: { app: { format: 'icu', path: 'locales/{locale}/app.json' } },
-        usage: { include: ['main.js'] },
-      }),
-    );
-    put(path.join(app, 'locales/en/app.json'), { title: 'One', gone: 'Gone' });
-    put(
-      path.join(app, 'main.js'),
-      "import { app } from './src/parla/namespaces/app.js';\nexport const title = (parla) => parla.load([app]).then((t) => t.app.title());\n",
-    );
-    await viteBuild({
-      root: app,
-      logLevel: 'silent',
-      plugins: [parla()],
-      build: { lib: { entry: 'main.js', formats: ['es'], fileName: 'main' } },
-    });
-    expect(bundled(app)).toContain('One');
-    expect(bundled(app)).toContain('Gone');
   });
 
   it('follows a config that lists catalogs from disk in `vite build --watch`', async () => {

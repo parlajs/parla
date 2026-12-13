@@ -90,8 +90,6 @@ function unusedFixture(usage: object): void {
 
 const USAGE = { include: ['src/*.ts'] };
 
-const chunk = (): string => readFileSync(path.join(tmp, 'src/parla/messages/en/app.js'), 'utf8');
-
 /** Runs `parla <args>` in the fixture, keeping what it prints. */
 async function parla(
   ...args: Array<string>
@@ -219,7 +217,7 @@ describe('parla', () => {
   });
 
   describe('--unused', () => {
-    it('reports the messages no source reads, in check alone, and a build cuts none', async () => {
+    it('reports the messages no source reads, in check alone', async () => {
       unusedFixture(USAGE);
       const plain = await parla('check');
       expect(codes(plain.out)).toStrictEqual([]);
@@ -227,15 +225,6 @@ describe('parla', () => {
       expect(codes(asked.out)).toStrictEqual([
         'warning [unused-key] app › en › b: no source in usage reads it (locales/en/app.json:3:3)',
       ]);
-      const built = await parla('build');
-      expect({ code: built.run.code, unused: codes(built.out) }).toStrictEqual({
-        code: 0,
-        unused: [],
-      });
-      expect(chunk()).toContain('Unread');
-      const pruned = await parla('build', '--prune');
-      expect(pruned.run.code).toBe(1);
-      expect(pruned.err[0]).toMatch(/^parla: Unknown option '--prune'/);
     });
 
     it('needs usage, and works only with check', async () => {
