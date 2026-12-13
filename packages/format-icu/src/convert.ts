@@ -8,6 +8,11 @@ import { selectorsIn } from './tokens.ts';
 type Part = Model.Pattern[number];
 type Key = Model.Variant['keys'][number];
 
+interface Selector {
+  readonly at: number;
+  readonly cases: ReadonlyMap<string, SelectCase>;
+}
+
 /** `tokens`' selectors alone. */
 const bare = (tokens: ReadonlyArray<Token>): Array<Token> =>
   tokens
@@ -27,10 +32,8 @@ function variantKey(s: Select, key: string): string {
  * variant for each token, quadratic in the copies `splitSelectors` adds.
  */
 export function convert(tokens: ReadonlyArray<Token>): Model.Message {
-  const msg = mf1ToMessageData(bare(tokens));
-  if (msg.type === 'message') {
-    return mf1ToMessageData(tokens as Array<Token>);
-  }
+  // A select: `icu.parse` converts a message without a selector itself.
+  const msg = mf1ToMessageData(bare(tokens)) as Model.SelectMessage;
   const parts = new Map<Token, Part>();
   const partOf = (token: Token, plural: string | undefined): Part => {
     // The parser reads `#` only within a plural.
@@ -44,28 +47,22 @@ export function convert(tokens: ReadonlyArray<Token>): Model.Message {
     }
     return part;
   };
-  // The converter's selectors, in the order it first meets them.
+  // Each selector's place among the converter's, in the order it first meets them, and its cases,
+  // read once: per variant, siblings of one name made conversion cubic.
   const index = new Map<string, number>();
+  const selectors = new Map<Select, Selector>();
   for (const s of selectorsIn(tokens)) {
-    index.set(groupOf(s), index.get(groupOf(s)) ?? index.size);
+    const group = groupOf(s);
+    const at = index.get(group) ?? index.size;
+    index.set(group, at);
+    selectors.set(s, { at, cases: new Map(s.cases.map((c) => [variantKey(s, c.key), c])) });
   }
-  // Read once: per variant, siblings of one name made conversion cubic.
-  const selectors = new Map<Select, { at: number; cases: Map<string, SelectCase> }>();
-  const selectorOf = (s: Select): { at: number; cases: Map<string, SelectCase> } => {
-    let found = selectors.get(s);
-    if (found === undefined) {
-      const cases = new Map(s.cases.map((c) => [variantKey(s, c.key), c]));
-      found = { at: index.get(groupOf(s)) as number, cases };
-      selectors.set(s, found);
-    }
-    return found;
-  };
   const valueOf = (keys: ReadonlyArray<Key>): Array<Part> => {
     const out: Array<Part> = [];
     const fill = (list: ReadonlyArray<Token>, plural?: string): void => {
       for (const token of list) {
         if ('cases' in token) {
-          const { at, cases } = selectorOf(token);
+          const { at, cases } = selectors.get(token) as Selector;
           const key = keys[at] as Key;
           // `splitSelectors` gives each selector every key of its name, or the one its path took.
           const c = cases.get(key.type === '*' ? '*' : key.value) as SelectCase;
