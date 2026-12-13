@@ -318,6 +318,7 @@ describe('ICU, against intl-messageformat', () => {
     "'<a#>' {n, plural, other {'<b#>' #}}",
     "'<a{b}''c>' {n}",
     "'<b>' \uE000\uE001 {n} \uE005",
+    "\uE000\uE001\uE002\uE003\uE004{n}'{'",
     "'>{n}'",
     "'#'{n}' y",
     "{n, plural, other {'#' '{<b>}'}}",
@@ -364,6 +365,7 @@ describe('ICU, against intl-messageformat', () => {
     'a<{n, plural, other {b/}}>',
     '<b.c>a</b.c> <bé>{n}</bé>',
     '<b >x</b\u2028> a < b <{n}',
+    '<b\u200E>x</b> a <1 b',
     "<b>a'}'b</b>}",
   ])('reads tags as FormatJS does: %s', (source) => {
     for (const n of [1, 2]) {
@@ -543,6 +545,7 @@ describe('ICU, against intl-messageformat', () => {
       `${times(14, (n) => `{n${n}, plural, one {a} other {`)}b${times(14, () => '}}')}`,
     ],
     ['of selects', times(5, (n) => `{n${n}, select, ${times(7, (k) => `k${k} {a} `)}other {b}}`)],
+    ['alone', `{n, plural, ${times(10_000, (k) => `=${k} {a} `)}other {b}}`],
     [
       'that share keys',
       `${times(100, (k) => `{n, plural, =${k} {a} other {b}}`)}${times(100, (k) => `{m, plural, =${k} {a} other {b}}`)}`,
