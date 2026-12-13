@@ -10,14 +10,6 @@ const alike = (a: Select, b: Select): boolean =>
 const opens = (plural: Select, token: Token): token is Select =>
   'cases' in token && (token.type === 'select' || alike(plural, token));
 
-/** Whether a selector like `plural` is within `tokens`. */
-const holds = (plural: Select, tokens: ReadonlyArray<Token>): boolean =>
-  tokens.some(
-    (token) =>
-      opens(plural, token) &&
-      (alike(plural, token) || token.cases.some((c) => holds(plural, c.tokens))),
-  );
-
 /** The keys of the selectors like `plural` within `tokens`. */
 function keysIn(plural: Select, tokens: ReadonlyArray<Token>, out: Set<string>): Set<string> {
   for (const token of tokens) {
@@ -89,8 +81,7 @@ export function joinNested(
     if (!('cases' in token)) {
       return token;
     }
-    const joint = token.cases.some((c) => holds(token, c.tokens)) ? joined(token) : undefined;
-    const cases = joint ?? token.cases;
+    const cases = joined(token) ?? token.cases;
     // Each case copies the selectors within: count variants down the path before they multiply.
     const group = JSON.stringify([token.type, token.arg, token.pluralOffset]);
     const inner = new Map(path).set(group, Math.max(path.get(group) ?? 0, cases.length));
