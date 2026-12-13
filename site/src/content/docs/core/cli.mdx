@@ -5,6 +5,7 @@ description: The parla CLI and the Vite plugin, from @parlajs/compiler.
 ---
 
 import PackageManagers from '../../../components/PackageManagers.astro';
+import MinVersion from '../../../components/MinVersion.astro';
 
 Builds catalogs into typed namespaces. Install it, then the
 [formats](/core/config#formats) the catalogs use:
@@ -84,6 +85,7 @@ its counts, have one line per problem, naming its first keys; `--json` lists the
 | `then-key`            | warning: a message named `then`, which `await` takes for a promise |
 | `unused-key`          | warning: no source in [`usage`](#unused-messages) reads it         |
 | `empty-include`       | warning: a glob in `usage.include` matches no file                 |
+| `missing-parser`      | warning: a template whose framework's compiler is not installed    |
 | `unfollowed-read`     | info: a source reads the namespace where the scan cannot follow    |
 | `unscanned-file`      | info: a source nested too deeply to scan                           |
 
@@ -98,6 +100,9 @@ warns for each message none reads; without `usage` it fails. A build cuts none o
 `exclude` skips `node_modules` and `.git`, and a glob led by `**`, wherever `include` reaches. A
 `*` matches names that start with a dot, and an `include` that matches no file warns, as
 `empty-include`: a glob writes a literal `[` as `[[]`.
+
+Templates are read by their framework's compiler: <MinVersion of="svelte" />, <MinVersion of="vue" />
+or <MinVersion of="astro" /> or later. Without it, a template's namespaces count as read whole.
 `callees` names your own hooks that take a list and return `{ t }`, beside `useParla`. The scan
 follows no symbolic link: list a linked file by its real path in `include`.
 

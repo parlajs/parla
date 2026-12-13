@@ -2,6 +2,8 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+import { writeSources } from './sources.ts';
+
 const LOCALES = ['en', 'it', 'de'] as const;
 
 /** One message per kind `runtime.bench.ts` formats, in MF2. */
@@ -50,7 +52,7 @@ function put(file: string, content: string): void {
   writeFileSync(file, content);
 }
 
-/** Writes the catalogs and `parla.config.ts` to `dir`, emptied first, with `root`'s formats. */
+/** Writes catalogs, sources and `parla.config.ts` to `dir`, emptied first, with `root`'s formats. */
 export function writeFixture(dir: string, root: string): void {
   rmSync(dir, { recursive: true, force: true });
   const namespaces: Record<string, { format: string; path: string }> = {
@@ -69,7 +71,8 @@ export function writeFixture(dir: string, root: string): void {
   }
   put(
     path.join(dir, 'parla.config.ts'),
-    `${['icu', 'mf2'].map((f) => `import { ${f} } from '${pathToFileURL(path.join(root, `packages/format-${f}/src/index.ts`)).href}';\n`).join('')}export default { formats: { icu, mf2 }, ...${JSON.stringify({ locales: LOCALES, sourceLocale: 'en', namespaces, runtime: '@parlajs/core' })} };\n`,
+    `${['icu', 'mf2'].map((f) => `import { ${f} } from '${pathToFileURL(path.join(root, `packages/format-${f}/src/index.ts`)).href}';\n`).join('')}export default { formats: { icu, mf2 }, ...${JSON.stringify({ locales: LOCALES, sourceLocale: 'en', namespaces, runtime: '@parlajs/core', usage: { include: ['src/**/*.{ts,vue,svelte,astro}'], exclude: ['src/parla/**'] } })} };\n`,
   );
   put(path.join(dir, 'package.json'), '{ "type": "module" }\n');
+  writeSources(dir, FILLER_NAMESPACES);
 }

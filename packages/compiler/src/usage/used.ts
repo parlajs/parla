@@ -3,6 +3,8 @@ import { open, readFile } from 'node:fs/promises';
 import type { ResolvedConfig } from '../config/config.ts';
 import type { Diagnostic } from '../diagnostics.ts';
 
+import { missingParser } from './parsers/missing.ts';
+import type { Framework } from './parsers/missing.ts';
 import { reachesNamespaces } from './reach.ts';
 import type { Scan } from './scan.ts';
 import { sourceFiles } from './sources.ts';
@@ -26,6 +28,22 @@ async function isBinary(file: string): Promise<boolean> {
   } finally {
     await handle.close();
   }
+}
+
+/** Why the scan read less of a file: `missing` holds the frameworks already named. */
+function unread(
+  { unscanned, missing: framework }: Scan,
+  { file, missing }: { file: string; missing: Set<Framework> },
+): Array<Diagnostic> {
+  if (unscanned) {
+    const message = 'nested too deeply to scan, so what it names counts as read';
+    return [{ level: 'info', code: 'unscanned-file', file, message }];
+  }
+  if (!framework || missing.has(framework)) {
+    return [];
+  }
+  missing.add(framework);
+  return [{ level: 'warning', code: 'missing-parser', file, message: missingParser(framework) }];
 }
 
 /** A file's usages, or for one the parser cannot read, the namespaces it mentions as escaped. */
@@ -66,13 +84,12 @@ export async function usedKeys(
   for (const message of empty) {
     diagnostics.push({ level: 'warning', code: 'empty-include', file: configFile, message });
   }
+  const missing = new Set<Framework>();
   for (const file of files) {
     // oxlint-disable-next-line no-await-in-loop -- one at a time: a large app's files at once would run out of handles
-    const { usages, escaped, reaches, unscanned } = await scanFile(file, usage.callees);
-    if (unscanned) {
-      const message = 'nested too deeply to scan, so what it names counts as read';
-      diagnostics.push({ level: 'info', code: 'unscanned-file', file, message });
-    }
+    const scan = await scanFile(file, usage.callees);
+    const { usages, escaped, reaches } = scan;
+    diagnostics.push(...unread(scan, { file, missing }));
     if (reaches.some((folder) => reachesNamespaces(folder, { file, root, outDir }))) {
       anywhere ??= file;
     }

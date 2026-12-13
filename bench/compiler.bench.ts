@@ -16,7 +16,7 @@ declare module 'vitest' {
 /** Bytes are deterministic, so this only leaves room for a deliberate addition. */
 const SIZE_DELTA = 0.02;
 
-/** Rewrites a catalog with one more space at its end, or one less, so a build reads it as changed. */
+/** Adds a space at a file's end, or takes it off, so a build reads it as changed. */
 function touch(file: string): void {
   const text = readFileSync(file, 'utf8');
   writeFileSync(file, text.endsWith(' ') ? text.trimEnd() : `${text} `);
@@ -26,6 +26,12 @@ const catalogsOf = (side: Side): Array<string> =>
   readdirSync(path.join(side.dir, 'locales'), { recursive: true, encoding: 'utf8' })
     .filter((file) => file.endsWith('.json'))
     .map((file) => path.join(side.dir, 'locales', file));
+
+/** The components in `src/`, without the catalog built beside them. */
+const sourcesOf = (side: Side): Array<string> =>
+  readdirSync(path.join(side.dir, 'src'))
+    .filter((file) => /\.(?:ts|vue|svelte|astro)$/.test(file))
+    .map((file) => path.join(side.dir, 'src', file));
 
 describe('compiler', () => {
   it('build a large catalog', async ({ bench }) => {
@@ -51,6 +57,29 @@ describe('compiler', () => {
       (side) => async (): Promise<unknown> => {
         touch(path.join(side.dir, 'locales/it/filler0.json'));
         return side.compiler.build({ cwd: side.dir });
+      },
+      { prime: 3, iterations: 20 },
+    );
+  });
+
+  it('check --unused over .ts, .vue, .svelte and .astro', async ({ bench }) => {
+    await ab(
+      bench,
+      (side) => {
+        const sources = sourcesOf(side);
+        return async (): Promise<unknown> => {
+          // Every source changed, as `main` keeps a scan while its text is the same.
+          for (const file of sources) {
+            touch(file);
+          }
+          // `main` names the option `usage`; each side ignores the other's.
+          return side.compiler.build({
+            cwd: side.dir,
+            write: false,
+            unused: true,
+            usage: true,
+          } as never);
+        };
       },
       { prime: 3, iterations: 20 },
     );

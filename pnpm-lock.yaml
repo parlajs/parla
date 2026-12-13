@@ -277,15 +277,24 @@ importers:
       '@types/node':
         specifier: 26.6.6
         version: 26.6.6
+      astro:
+        specifier: 7.4.13
+        version: 7.4.13(@astrojs/markdown-remark@7.3.10(supports-color@10.2.2))(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1)
       intl-messageformat:
         specifier: 12.2.0
         version: 12.2.0
+      svelte:
+        specifier: 5.59.2
+        version: 5.59.2
       vite:
         specifier: 8.3.8
         version: 8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1)
       vitest:
         specifier: catalog:default
         version: 5.1.1(@types/node@26.6.6)(@vitest/coverage-v8@5.1.1)(happy-dom@21.0.4)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))
+      vue:
+        specifier: 3.5.46
+        version: 3.5.46(typescript@7.0.2)
 
   packages/core:
     devDependencies:
@@ -423,6 +432,15 @@ importers:
       '@parlajs/compiler':
         specifier: workspace:^
         version: link:../compiler
+      astro:
+        specifier: ^7.3.0
+        version: 7.4.13(@astrojs/markdown-remark@7.3.10(supports-color@10.2.2))(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1)
+      svelte:
+        specifier: ^5.55.1
+        version: 5.59.2
+      vue:
+        specifier: ^3.5.0
+        version: 3.5.46(typescript@7.0.2)
     devDependencies:
       '@types/node':
         specifier: 26.6.6

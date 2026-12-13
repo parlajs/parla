@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
- * @file Runs the adapters' tests and `lib-check` with each peer at the lowest version its range
- * allows, in a copy of the repo under `.tmp/`: the checkout's own install stays as it is.
+ * @file Runs the adapters' and the usage scan's tests, and `lib-check`, with each peer at the
+ * lowest version its range allows, in a copy of the repo under `.tmp/`: the checkout's own
+ * install stays as it is.
  */
 
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -11,13 +12,31 @@ import path from 'node:path';
 const repo = path.join(import.meta.dirname, '..');
 const copy = path.join(repo, '.tmp', 'peer-floors');
 
-/** Each adapter's peer, and the packages its tests need at the same version. */
-const PEERS: Readonly<Record<string, readonly [peer: string, ...companions: Array<string>]>> = {
-  react: ['react', 'react-dom', '@types/react', '@types/react-dom'],
-  solid: ['solid-js', '@solidjs/web'],
-  svelte: ['svelte'],
-  vue: ['vue'],
-};
+/** A package's peer, the packages its tests need at the same version, and the tests to run. */
+interface Floor {
+  readonly pkg: string;
+  readonly peer: string;
+  readonly companions?: ReadonlyArray<string>;
+  readonly tests: ReadonlyArray<string>;
+}
+
+// The compiler's peers are its template parsers, which its usage scan imports.
+const SCAN = ['packages/compiler/tests/templates.spec.ts', 'packages/compiler/tests/usage.spec.ts'];
+
+const FLOORS: ReadonlyArray<Floor> = [
+  {
+    pkg: 'react',
+    peer: 'react',
+    companions: ['react-dom', '@types/react', '@types/react-dom'],
+    tests: ['packages/react'],
+  },
+  { pkg: 'solid', peer: 'solid-js', companions: ['@solidjs/web'], tests: ['packages/solid'] },
+  { pkg: 'svelte', peer: 'svelte', tests: ['packages/svelte'] },
+  { pkg: 'vue', peer: 'vue', tests: ['packages/vue'] },
+  { pkg: 'compiler', peer: 'svelte', tests: SCAN },
+  { pkg: 'compiler', peer: 'vue', tests: SCAN },
+  { pkg: 'compiler', peer: 'astro', tests: SCAN },
+];
 
 const pnpm = (args: ReadonlyArray<string>): void => {
   const { status } = spawnSync('pnpm', args, {
@@ -47,8 +66,8 @@ for (const file of files) {
   cpSync(path.join(repo, file), path.join(copy, file));
 }
 
-for (const [adapter, [peer, ...companions]] of Object.entries(PEERS)) {
-  const file = path.join(copy, 'packages', adapter, 'package.json');
+for (const { pkg: name, peer, companions = [] } of FLOORS) {
+  const file = path.join(copy, 'packages', name, 'package.json');
   const pkg = JSON.parse(readFileSync(file, 'utf8')) as {
     peerDependencies: Record<string, string>;
     devDependencies: Record<string, string>;
@@ -57,16 +76,16 @@ for (const [adapter, [peer, ...companions]] of Object.entries(PEERS)) {
     'version'
   ];
   if (!floor) {
-    throw new Error(`peer-floors: ${adapter}'s ${peer} range is not ^x.y.z`);
+    throw new Error(`peer-floors: ${name}'s ${peer} range is not ^x.y.z`);
   }
-  for (const name of [peer, ...companions]) {
-    pkg.devDependencies[name] = floor;
+  for (const dependency of [peer, ...companions]) {
+    pkg.devDependencies[dependency] = floor;
   }
   writeFileSync(file, `${JSON.stringify(pkg, null, 2)}\n`);
-  console.log(`peer-floors: ${adapter} on ${peer} ${floor}`);
+  console.log(`peer-floors: ${name} on ${peer} ${floor}`);
 }
 
 pnpm(['install', '--no-frozen-lockfile', '--ignore-scripts']);
 pnpm(['run', 'build:packages']);
-pnpm(['exec', 'vitest', '--run', ...Object.keys(PEERS).map((a) => `packages/${a}`)]);
+pnpm(['exec', 'vitest', '--run', ...new Set(FLOORS.flatMap(({ tests }) => tests))]);
 pnpm(['run', 'lint:lib-check']);

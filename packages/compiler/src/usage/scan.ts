@@ -5,7 +5,6 @@ import { isNode, keyOf, memberChain, staticKeys } from './ast.ts';
 import type { Chain, Node } from './ast.ts';
 import { collectBindings } from './bindings.ts';
 import type { Binding } from './bindings.ts';
-import type { Range as TemplateRange } from './braces.ts';
 import { callsOf } from './calls.ts';
 import type { Calls } from './calls.ts';
 import { keyChainsOf, passedOn } from './chains.ts';
@@ -19,14 +18,18 @@ import {
   namespaceImports,
   unreadEscapes,
 } from './namespaces.ts';
+import type { Framework } from './parsers/missing.ts';
 import { sitesOf } from './sites.ts';
 import type { Sites } from './sites.ts';
-import { scriptView, viewName } from './templates.ts';
+import { frameworkOf, templateView } from './template.ts';
+import type { Range as TemplateRange, ScriptView } from './view.ts';
 
 export { frozenReads } from './frozen.ts';
 export { reachesNamespaces } from './reach.ts';
 export type { KeyUsage, Range } from './chains.ts';
 export type { Sites } from './sites.ts';
+export { missingParser } from './parsers/missing.ts';
+export type { Framework } from './parsers/missing.ts';
 
 /** Files `scanUsages` parses; any other's text is read for the namespaces it names. */
 export const USAGE_EXTENSIONS = [
@@ -52,21 +55,23 @@ export const CALLEES: ReadonlySet<string> = new Set(['useParla']);
 const paramKeys = (params: Node | undefined): Array<string> | undefined =>
   params ? staticKeys(params) : [];
 
-// Offsets in the view are the file's, so usages point into the template itself.
-const TEMPLATE = /\.(?:vue|svelte|astro)$/;
-
 // JSX is common in `.js`, which oxc reads as plain JavaScript.
 const JS = /\.[cm]?js$/;
 
-/** A file's program, whether parts of it could not be parsed, and its template's value expressions. */
-function parse({ path, text }: { readonly path: string; readonly text: string }): {
+/**
+ * A file's program, whether parts of it could not be parsed, and its template's value expressions.
+ * A template is read through its view, whose offsets are the file's.
+ */
+function parse(
+  { path, text }: { readonly path: string; readonly text: string },
+  view: ScriptView | undefined,
+): {
   program: Program;
   partial: boolean;
   values: ReadonlyArray<TemplateRange>;
 } {
-  if (TEMPLATE.test(path)) {
-    const view = scriptView(path, text);
-    const parsed = parseSync(viewName(path, text), view.text);
+  if (view) {
+    const parsed = parseSync(view.name, view.text);
     const partial = view.partial || parsed.errors.length > 0;
     return { program: parsed.program, partial, values: view.values };
   }
@@ -84,6 +89,8 @@ export interface Scan {
   readonly sites: Sites;
   /** Nested too deeply to scan: read as a file the parser cannot read. */
   readonly unscanned?: true;
+  /** A template whose framework's compiler is not installed: read as a file the parser cannot read. */
+  readonly missing?: Framework;
 }
 
 // A name declared below where it is read takes another pass; nesting deeper than this is unfollowed.
@@ -109,9 +116,9 @@ function bindingsOf(
 /** `scanUsages`, which a file nested past the stack's depth throws from. */
 function scanProgram(
   file: { readonly path: string; readonly text: string },
-  callees: ReadonlySet<string>,
+  { callees, view }: { callees: ReadonlySet<string>; view: ScriptView | undefined },
 ): Scan {
-  const { program, partial, values } = parse(file);
+  const { program, partial, values } = parse(file, view);
   const root = program as unknown as Node;
   const imports = namespaceImports(root);
   const calls = callsOf(root, { callees, file: file.path });
@@ -205,7 +212,7 @@ function scanProgram(
 function unparsed(text: string, callees: ReadonlySet<string> | undefined): Scan {
   const sites = { loads: [], reads: [] };
   if (callees) {
-    return { usages: [], ...unreadEscapes(text, callees), sites, unscanned: true };
+    return { usages: [], ...unreadEscapes(text, callees), sites };
   }
   // `.mdx` say, which may name a namespace's module, or load any.
   const reaches = mentionsLoader(text) ? [''] : [];
@@ -213,24 +220,29 @@ function unparsed(text: string, callees: ReadonlySet<string> | undefined): Scan 
 }
 
 /** Every `t.ns.key` a file reads, through the hooks `callees` names or `parla.load`. */
-export function scanUsages(
+export async function scanUsages(
   file: { readonly path: string; readonly text: string },
   callees: ReadonlySet<string> = CALLEES,
-): Scan {
+): Promise<Scan> {
   if (!PARSED.test(file.path)) {
     return unparsed(file.text, undefined);
   }
-  // Nested past the parser's stack, which crashes the process.
-  if (tooDeep(file.text)) {
-    return unparsed(file.text, callees);
+  const framework = frameworkOf(file.path);
+  // Nested past the parser's stack, which crashes the process, as Astro's would.
+  if (tooDeep(file.text, framework === 'astro')) {
+    return { ...unparsed(file.text, callees), unscanned: true };
   }
   try {
-    return scanProgram(file, callees);
+    const view = framework ? await templateView(file, framework) : undefined;
+    if (view && 'missing' in view) {
+      return { ...unparsed(file.text, callees), missing: view.missing };
+    }
+    return scanProgram(file, { callees, view });
   } catch (error) {
     // The stack's end, past a few thousand nested terms.
     if (!(error instanceof RangeError)) {
       throw error;
     }
-    return unparsed(file.text, callees);
+    return { ...unparsed(file.text, callees), unscanned: true };
   }
 }

@@ -134,6 +134,8 @@ Comparisons with other libraries live in `parla-benchmark`, keeping their depend
   follow counts as read whole, and an `info` diagnostic names a file. The compiler and the x18n
   plugin share one usage scanner; x18n reports unused messages, and the plugin's scan of each
   `parla.config.ts` keeps `planUnused` from deleting one.
+- **Templates are read by their framework's compiler**, an optional peer imported on first use;
+  without it a file's namespaces count as read, and a `missing-parser` warning names the peer.
 - **A config's imports are tested in a process of their own**: under vitest, Vite resolves them, not Node.
 
 ## Commands
@@ -146,7 +148,7 @@ pnpm typecheck        # builds, then tsc
 pnpm lint             # oxlint (`lint:fix`, `lint:knip`, `lint:publish`, `lint:lib-check`)
 pnpm format           # oxfmt
 pnpm pack:all         # tarballs in .packs/
-pnpm test:floors      # adapters' tests and lib-check at each peer's floor, in a copy under .tmp/
+pnpm test:floors      # tests and lib-check at each peer's floor, in a copy under .tmp/
 pnpm validate         # every CI check, cheapest first (`-k` keeps going)
 pnpm site:dev         # docs site; `site:build` builds it
 ```

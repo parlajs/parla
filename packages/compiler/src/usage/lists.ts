@@ -1,8 +1,8 @@
 import { calleeName, isNode, WRAPPERS } from './ast.ts';
 import type { Node } from './ast.ts';
 import { FUNCTIONS } from './bindings.ts';
-import type { Range } from './braces.ts';
 import { valuesIn } from './values.ts';
+import type { Range } from './view.ts';
 
 /** A file's nodes by parent, and its value names by name, to follow where a value goes. */
 export interface Tree {

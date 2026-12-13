@@ -3,6 +3,7 @@ import type { Plugin } from '@x18n/core';
 import { configFinder } from './configs.ts';
 import { frozenCheck } from './frozen.ts';
 import { guardCheck } from './guards.ts';
+import { missingCheck } from './missing.ts';
 import { placeholders } from './placeholders.ts';
 import { accessorScanner } from './scanner.ts';
 import type { Declared } from './types.ts';
@@ -27,6 +28,8 @@ export default function parla(options: ParlaOptions = {}): Plugin {
     configs: new Map(),
     keys: new Map(),
     sites: new Map(),
+    frozen: new Map(),
+    missing: new Map(),
     root: '',
   };
   return {
@@ -36,6 +39,11 @@ export default function parla(options: ParlaOptions = {}): Plugin {
     localeFinders: [configFinder(options.configs, declared)],
     scanners: [accessorScanner(new Set(options.callees ?? ['useParla']), declared)],
     placeholders: [placeholders(declared)],
-    checks: [frozenCheck(declared), unloadedCheck(declared), guardCheck(declared)],
+    checks: [
+      frozenCheck(declared),
+      unloadedCheck(declared),
+      guardCheck(declared),
+      missingCheck(declared),
+    ],
   };
 }

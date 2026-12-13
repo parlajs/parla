@@ -25,6 +25,7 @@ const typescript = Object.keys(root.devDependencies)
   ?.slice('typescript-'.length);
 
 const MIN_VERSIONS = {
+  astro: `Astro ${floor(compiler.peerDependencies.astro)}`,
   node: `Node ${floor(compiler.engines.node)}`,
   react: `React ${floor(react.peerDependencies.react)}`,
   solid: `Solid ${floor(solid.peerDependencies['solid-js'])}`,

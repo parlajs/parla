@@ -36,7 +36,8 @@ export interface WarningDiagnostic extends Located {
     | 'namespace-name'
     | 'then-key'
     | 'unused-key'
-    | 'empty-include';
+    | 'empty-include'
+    | 'missing-parser';
 }
 
 /** Says why a check did less than asked; fails nothing. */

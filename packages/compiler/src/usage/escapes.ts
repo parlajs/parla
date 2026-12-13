@@ -4,7 +4,6 @@ import { isNode, keyName, segmentOf, WRAPPERS } from './ast.ts';
 import type { Node } from './ast.ts';
 import { FUNCTIONS, resolve } from './bindings.ts';
 import type { Binding } from './bindings.ts';
-import type { Range } from './braces.ts';
 import { loaderOf } from './calls.ts';
 import type { Calls } from './calls.ts';
 import { discards, drops, passesOnList, treeOf } from './lists.ts';
@@ -12,6 +11,7 @@ import type { Tree } from './lists.ts';
 import { loaderReach } from './loaders.ts';
 import { ANY, listOf, namespaceOf, namespaceOfPath } from './namespaces.ts';
 import { valuesIn } from './values.ts';
+import type { Range } from './view.ts';
 
 interface Scanned {
   /** The file's text, at the program's offsets. */

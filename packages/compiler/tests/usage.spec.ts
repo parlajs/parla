@@ -52,18 +52,47 @@ const IMPORTS = `import { a } from './parla/namespaces/a.js';
 import { b } from './parla/namespaces/b.js';
 `;
 
-const escaped = (text: string, callees?: ReadonlySet<string>): Array<string> => [
-  ...scanUsages({ path: 'a.tsx', text: `${IMPORTS}${text}` }, callees).escaped,
-];
+async function escaped(text: string, callees?: ReadonlySet<string>): Promise<Array<string>> {
+  const scan = await scanUsages({ path: 'a.tsx', text: `${IMPORTS}${text}` }, callees);
+  return [...scan.escaped];
+}
 
 /** The keys a file reads, called or not, and what it escapes. */
-function scanned(file: string, text: string): { keys: Array<string>; escaped: Array<string> } {
-  const scan = scanUsages({ path: file, text });
+async function scanned(
+  file: string,
+  text: string,
+): Promise<{ keys: Array<string>; escaped: Array<string> }> {
+  const scan = await scanUsages({ path: file, text });
   return {
     keys: [...new Set(scan.usages.filter(({ key }) => key).map(({ key }) => key))],
     escaped: [...scan.escaped],
   };
 }
+
+/** `scanned`'s escaped namespaces. */
+async function escapedIn(file: string, text: string): Promise<Array<string>> {
+  const scan = await scanned(file, text);
+  return scan.escaped;
+}
+
+/** `scanned`'s keys. */
+async function keysIn(file: string, text: string): Promise<Array<string>> {
+  const scan = await scanned(file, text);
+  return scan.keys;
+}
+
+/** `scanned` of each text, by text, so a failure names it. */
+const scannedEach = async (
+  file: string,
+  texts: ReadonlyArray<string>,
+): Promise<Record<string, { keys: Array<string>; escaped: Array<string> }>> =>
+  Object.fromEntries(
+    await Promise.all(texts.map(async (text) => [text, await scanned(file, text)] as const)),
+  );
+
+/** `scannedEach`'s result when each text reads `result`. */
+const allRead = (texts: ReadonlyArray<string>, result: object): Record<string, unknown> =>
+  Object.fromEntries(texts.map((text) => [text, result]));
 
 const VUE_SCRIPT = `<script setup lang="ts">
 import { a } from './parla/namespaces/a.js';
@@ -72,24 +101,30 @@ const { t } = useParla([a]);
 `;
 
 /** What a file reads, as `key` or `key*` for a group. */
-const keys = (text: string): Array<string> =>
-  scanUsages({ path: 'a.tsx', text: `${IMPORTS}${text}` }).usages.map(
-    ({ key, prefix }) => `${key}${prefix ? '*' : ''}`,
-  );
+async function keys(text: string): Promise<Array<string>> {
+  const { usages } = await scanUsages({ path: 'a.tsx', text: `${IMPORTS}${text}` });
+  return usages.map(({ key, prefix }) => `${key}${prefix ? '*' : ''}`);
+}
 
 /** The folders a file's loaders may reach, as written. */
-const reaches = (text: string): ReadonlyArray<string> =>
-  scanUsages({ path: 'a.ts', text: `${IMPORTS}${text}` }).reaches;
+async function reaches(text: string): Promise<ReadonlyArray<string>> {
+  const scan = await scanUsages({ path: 'a.ts', text: `${IMPORTS}${text}` });
+  return scan.reaches;
+}
 
 /** Each text's reached folders, by text, so a failure names it. */
-const reachesEach = (
+const reachesEach = async (
   pairs: Array<[string, Array<string>]>,
-): Record<string, ReadonlyArray<string>> =>
-  Object.fromEntries(pairs.map(([text]) => [text, reaches(text)]));
+): Promise<Record<string, ReadonlyArray<string>>> =>
+  Object.fromEntries(
+    await Promise.all(pairs.map(async ([text]) => [text, await reaches(text)] as const)),
+  );
 
 /** Each text's escaped namespaces, by text, so a failure names it. */
-const escapedEach = (texts: Array<string>): Record<string, Array<string>> =>
-  Object.fromEntries(texts.map((text) => [text, escaped(text)]));
+const escapedEach = async (texts: Array<string>): Promise<Record<string, Array<string>>> =>
+  Object.fromEntries(
+    await Promise.all(texts.map(async (text) => [text, await escaped(text)] as const)),
+  );
 
 const unused = ({ diagnostics }: BuildResult): Array<string> =>
   diagnostics.filter((d) => d.code === 'unused-key').map((d) => `${d.namespace}:${d.key}`);
@@ -136,8 +171,8 @@ function fixture(): void {
 describe(scanUsages, () => {
   beforeEach(fixture);
 
-  it('finds calls, groups read by a key chosen at run time, and namespaces passed on', () => {
-    const { usages } = scanUsages({
+  it('finds calls, groups read by a key chosen at run time, and namespaces passed on', async () => {
+    const { usages } = await scanUsages({
       path: 'a.tsx',
       text: `import { a } from './parla/namespaces/a.js';
 const { t } = useParla([a]);
@@ -154,57 +189,82 @@ show(t.a);`,
     ]);
   });
 
-  it('finds namespaces read where it cannot follow', () => {
-    expect(escaped('const { t } = useParla([a]);\nt.a.title();')).toStrictEqual([]);
-    expect(escaped('const list = [a];\nuseParla(list);')).toStrictEqual(['a']);
-    expect(escaped('const { t } = useParla([a, b]);\nshow(t);')).toStrictEqual(['a', 'b']);
-    expect(escaped('const parla = useParla([a]);\nshow(parla.t);')).toStrictEqual(['a']);
-    expect(escaped('const parla = useParla([a]);\nparla.t.a.title();')).toStrictEqual([]);
-    expect(escaped('const parla = useParla([a]);\nshow(parla, parla.ready);')).toStrictEqual(['a']);
-    expect(
+  it('finds namespaces read where it cannot follow', async () => {
+    await expect(escaped('const { t } = useParla([a]);\nt.a.title();')).resolves.toStrictEqual([]);
+    await expect(escaped('const list = [a];\nuseParla(list);')).resolves.toStrictEqual(['a']);
+    await expect(escaped('const { t } = useParla([a, b]);\nshow(t);')).resolves.toStrictEqual([
+      'a',
+      'b',
+    ]);
+    await expect(escaped('const parla = useParla([a]);\nshow(parla.t);')).resolves.toStrictEqual([
+      'a',
+    ]);
+    await expect(
+      escaped('const parla = useParla([a]);\nparla.t.a.title();'),
+    ).resolves.toStrictEqual([]);
+    await expect(
+      escaped('const parla = useParla([a]);\nshow(parla, parla.ready);'),
+    ).resolves.toStrictEqual(['a']);
+    await expect(
       escaped('let later;\n(0, useParla)([a]);\nuseParla();\nconst { t } = useParla([b, , b]);'),
-    ).toStrictEqual(['a']);
-    expect(escaped('const { t } = useT([a]);\nt.a.title();')).toStrictEqual(['a']);
-    expect(escaped('const { t } = useT([a]);\nt.a.title();', new Set(['useT']))).toStrictEqual([]);
-    expect(escaped("import * as all from './parla/namespaces/c.js';")).toStrictEqual(['c']);
-    expect(escaped("export { c } from './parla/namespaces/c';")).toStrictEqual(['c']);
-    expect(escaped("await import('./parla/namespaces/c.js');")).toStrictEqual(['c']);
-    expect(escaped("export * from './parla/namespaces/c.js';")).toStrictEqual(['c']);
-    expect(escaped("require('./parla/namespaces/c');")).toStrictEqual(['c']);
-    expect(
-      ['c.ts', 'c.mjs', 'c.d.ts', 'c.js?v=1', 'c.tsx#x'].map((file) =>
-        escaped(`await import('./parla/namespaces/${file}');`),
+    ).resolves.toStrictEqual(['a']);
+    await expect(escaped('const { t } = useT([a]);\nt.a.title();')).resolves.toStrictEqual(['a']);
+    await expect(
+      escaped('const { t } = useT([a]);\nt.a.title();', new Set(['useT'])),
+    ).resolves.toStrictEqual([]);
+    await expect(escaped("import * as all from './parla/namespaces/c.js';")).resolves.toStrictEqual(
+      ['c'],
+    );
+    await expect(escaped("export { c } from './parla/namespaces/c';")).resolves.toStrictEqual([
+      'c',
+    ]);
+    await expect(escaped("await import('./parla/namespaces/c.js');")).resolves.toStrictEqual(['c']);
+    await expect(escaped("export * from './parla/namespaces/c.js';")).resolves.toStrictEqual(['c']);
+    await expect(escaped("require('./parla/namespaces/c');")).resolves.toStrictEqual(['c']);
+    await expect(
+      Promise.all(
+        ['c.ts', 'c.mjs', 'c.d.ts', 'c.js?v=1', 'c.tsx#x'].map(async (file) =>
+          escaped(`await import('./parla/namespaces/${file}');`),
+        ),
       ),
-    ).toStrictEqual([['c'], ['c'], ['c'], ['c'], ['c']]);
-    expect(escaped("import mod = require('./parla/namespaces/c.js');")).toStrictEqual(['c']);
-    expect(
+    ).resolves.toStrictEqual([['c'], ['c'], ['c'], ['c'], ['c']]);
+    await expect(
+      escaped("import mod = require('./parla/namespaces/c.js');"),
+    ).resolves.toStrictEqual(['c']);
+    await expect(
       escaped("const req = createRequire(import.meta.url);\nreq('./parla/namespaces/c.js');"),
-    ).toStrictEqual(['c']);
+    ).resolves.toStrictEqual(['c']);
     expect(
       mentionedNamespaces("from '../parla/namespaces/c.d.ts';\n'../parla/namespaces/d.js?v=1'"),
     ).toStrictEqual(['c', 'd']);
-    expect(escaped("import { c } from '#ns/c';\nconst { t } = useParla([c]);")).toStrictEqual([]);
-    expect(reaches("import { c } from '#ns/c';\nconst { t } = useParla([c]);")).toStrictEqual(['']);
-    expect(escaped('const { t } = useParla([a]);\n<p><t.a.title /></p>;')).toStrictEqual(['a']);
-    expect(escaped('namespace N {\n  const { t } = useParla([a]);\n  show(t);\n}')).toStrictEqual([
-      'a',
-    ]);
-    expect(escaped('const { t } = useParla([a]);\nt!.a.title();')).toStrictEqual([]);
+    await expect(
+      escaped("import { c } from '#ns/c';\nconst { t } = useParla([c]);"),
+    ).resolves.toStrictEqual([]);
+    await expect(
+      reaches("import { c } from '#ns/c';\nconst { t } = useParla([c]);"),
+    ).resolves.toStrictEqual(['']);
+    await expect(
+      escaped('const { t } = useParla([a]);\n<p><t.a.title /></p>;'),
+    ).resolves.toStrictEqual(['a']);
+    await expect(
+      escaped('namespace N {\n  const { t } = useParla([a]);\n  show(t);\n}'),
+    ).resolves.toStrictEqual(['a']);
+    await expect(escaped('const { t } = useParla([a]);\nt!.a.title();')).resolves.toStrictEqual([]);
     const typed = 'function f(t: Translations<typeof a>, u: Translations<typeof b>) {';
-    expect(
+    await expect(
       escapedEach([
         `${typed}\n  return show(...arguments);\n}`,
         `${typed}\n  return () => show(arguments[0]);\n}`,
         `${typed}\n  return t.a.title() + u.b.hello();\n}`,
       ]),
-    ).toStrictEqual({
+    ).resolves.toStrictEqual({
       [`${typed}\n  return show(...arguments);\n}`]: ['a', 'b'],
       [`${typed}\n  return () => show(arguments[0]);\n}`]: ['a', 'b'],
       [`${typed}\n  return t.a.title() + u.b.hello();\n}`]: [],
     });
   });
 
-  it('finds the folders a module path built at run time may load from', () => {
+  it('finds the folders a module path built at run time may load from', async () => {
     const pairs: Array<[string, Array<string>]> = [
       [`await import(\`./parla/namespaces/\${name}.js\`);`, ['./parla/namespaces/']],
       ["require('./parla/namespaces/check' + name);", ['./parla/namespaces/']],
@@ -223,21 +283,24 @@ show(t.a);`,
       ["import('./pages/Home.tsx');", []],
       ["glob('./parla/namespaces/*.js');", ['./parla/namespaces/']],
     ];
-    expect(reachesEach(pairs)).toStrictEqual(Object.fromEntries(pairs));
+    await expect(reachesEach(pairs)).resolves.toStrictEqual(Object.fromEntries(pairs));
   });
 
-  it('follows a name declared below its use, and Svelte’s `$derived`', () => {
+  it('follows a name declared below its use, and Svelte’s `$derived`', async () => {
     const hoisted = `${IMPORTS}export async function title() {
   const t = await ready;
   return t.a.title();
 }
 const ready = parla.load([a]);`;
-    expect(scanned('a.ts', hoisted)).toStrictEqual({ keys: ['title'], escaped: [] });
+    await expect(scanned('a.ts', hoisted)).resolves.toStrictEqual({ keys: ['title'], escaped: [] });
     const derived = `<script>\n${IMPORTS}const t = $derived(await parla.load([a]));\nconst u = $derived(parla.loaded([b]));\n</script>\n{t.a.title()}{u.b.hello()}`;
-    expect(scanned('A.svelte', derived)).toStrictEqual({ keys: ['title', 'hello'], escaped: [] });
+    await expect(scanned('A.svelte', derived)).resolves.toStrictEqual({
+      keys: ['title', 'hello'],
+      escaped: [],
+    });
   });
 
-  it('finds a load whose result goes where it cannot follow', () => {
+  it('finds a load whose result goes where it cannot follow', async () => {
     const passedOn = [
       'export const getT = () => parla.load([a]);',
       'export const t = await parla.load([a]);',
@@ -268,15 +331,15 @@ const ready = parla.load([a]);`;
       'const t = await parla.load([a, common]);\nt.a.title();',
       'const t = await parla.load([a, ...more]);\nt.a.title();',
     ];
-    expect(escapedEach(passedOn)).toStrictEqual(
+    await expect(escapedEach(passedOn)).resolves.toStrictEqual(
       Object.fromEntries(passedOn.map((text) => [text, ['a']])),
     );
-    expect(escapedEach(followed)).toStrictEqual(
+    await expect(escapedEach(followed)).resolves.toStrictEqual(
       Object.fromEntries(followed.map((text) => [text, []])),
     );
   });
 
-  it('counts a list a load drops, or a `namespaces` prop or option holds as data', () => {
+  it('counts a list a load drops, or a `namespaces` prop or option holds as data', async () => {
     const route = "const route = { path: '/', meta: { namespaces: [a] } };\n";
     const listed = [
       'parla.load([a]);',
@@ -313,25 +376,29 @@ const ready = parla.load([a]);`;
       `${route}useParla(route.meta.namespaces);`,
       'const page = <Page options={{ namespaces: [a] }} />;',
     ];
-    expect(escapedEach(listed)).toStrictEqual(Object.fromEntries(listed.map((text) => [text, []])));
-    expect(escapedEach(passedOn)).toStrictEqual(
+    await expect(escapedEach(listed)).resolves.toStrictEqual(
+      Object.fromEntries(listed.map((text) => [text, []])),
+    );
+    await expect(escapedEach(passedOn)).resolves.toStrictEqual(
       Object.fromEntries(passedOn.map((text) => [text, ['a']])),
     );
     const svelte = `<script lang="ts">\n${IMPORTS}</script>\n`;
-    expect([
-      scanned('A.vue', `${VUE_SCRIPT}<template><ParlaLoad :namespaces="[a]" /></template>`).escaped,
-      scanned('A.svelte', `${svelte}<ParlaLoad namespaces={ [a] }><p /></ParlaLoad>`).escaped,
-      scanned('A.svelte', `${svelte}<Child list={[a]} />`).escaped,
-    ]).toStrictEqual([[], [], ['a']]);
+    await expect(
+      Promise.all([
+        escapedIn('A.vue', `${VUE_SCRIPT}<template><ParlaLoad :namespaces="[a]" /></template>`),
+        escapedIn('A.svelte', `${svelte}<ParlaLoad namespaces={ [a] }><p /></ParlaLoad>`),
+        escapedIn('A.svelte', `${svelte}<Child list={[a]} />`),
+      ]),
+    ).resolves.toStrictEqual([[], [], ['a']]);
   });
 
-  it('reads no key from a hook’s dependency array, which only compares', () => {
+  it('reads no key from a hook’s dependency array, which only compares', async () => {
     expect([
-      keys(
+      await keys(
         'const { t } = useParla([a, b]);\nuseMemo(() => t.a.title() + t.b.hello(), [t.a, t.b]);',
       ),
-      keys('const { a: m } = await parla.load([a]);\nuseMemo(() => m.title(), [m]);'),
-      keys('const { t } = useParla([a]);\nuseMemo(() => t.a.title(), [t.a!, t.a.errors]);'),
+      await keys('const { a: m } = await parla.load([a]);\nuseMemo(() => m.title(), [m]);'),
+      await keys('const { t } = useParla([a]);\nuseMemo(() => t.a.title(), [t.a!, t.a.errors]);'),
     ]).toStrictEqual([['title', 'hello'], ['title'], ['title']]);
     const compares = [
       'useImperativeHandle(ref, () => ({}), [t]);',
@@ -342,14 +409,14 @@ const ready = parla.load([a]);`;
       'useCustom(() => 0, [t]);',
       'useImperativeHandle(() => ({}), [t]);',
     ].map((hook) => `const { t } = useParla([a]);\n${hook}`);
-    expect(escapedEach([...compares, ...reads])).toStrictEqual({
+    await expect(escapedEach([...compares, ...reads])).resolves.toStrictEqual({
       ...Object.fromEntries(compares.map((text) => [text, []])),
       ...Object.fromEntries(reads.map((text) => [text, ['a']])),
     });
   });
 
-  it('tells apart a `t` per block of one function', () => {
-    const { usages } = scanUsages({
+  it('tells apart a `t` per block of one function', async () => {
+    const { usages } = await scanUsages({
       path: 'a.ts',
       text: `${IMPORTS}async function render(k) {
   if (k) {
@@ -366,62 +433,64 @@ const ready = parla.load([a]);`;
     ]);
   });
 
-  it('reads JSX in a .js file, and every Vue directive', () => {
-    expect(
+  it('reads JSX in a .js file, and every Vue directive', async () => {
+    await expect(
       scanned('App.js', `${IMPORTS}const { t } = useParla([a]);\nconst p = <p>{t.a.inJs()}</p>;`),
-    ).toStrictEqual({ keys: ['inJs'], escaped: [] });
+    ).resolves.toStrictEqual({ keys: ['inJs'], escaped: [] });
     const template = `<template>
   <p v-tooltip="t.a.tip()" :title='t.a.single()' :class="{ 'is-on': t.a.on() }">{{ t.a.title() }}</p>
   <li v-for="s of t.a.steps" :key="s">{{ s }}</li>
 </template>`;
-    expect(scanned('A.vue', `${VUE_SCRIPT}${template}`)).toStrictEqual({
+    await expect(scanned('A.vue', `${VUE_SCRIPT}${template}`)).resolves.toStrictEqual({
       keys: ['tip', 'single', 'on', 'title', 'steps'],
       escaped: [],
     });
   });
 
-  it('reads scripts in TSX or with a generic, and object literals in markup', () => {
+  it('reads scripts in TSX or with a generic, and object literals in markup', async () => {
     const generic = VUE_SCRIPT.replace(
       'lang="ts"',
       'lang="ts" generic="T extends Record<string, number>"',
     );
-    expect(scanned('A.vue', `${generic}<template>{{ t.a.title() }}</template>`).keys).toStrictEqual(
-      ['title'],
-    );
+    await expect(
+      keysIn('A.vue', `${generic}<template>{{ t.a.title() }}</template>`),
+    ).resolves.toStrictEqual(['title']);
     const tsx = VUE_SCRIPT.replace('lang="ts"', 'lang="tsx"').replace(
       '</script>',
       'const b = <b />;\n</script>',
     );
-    expect(scanned('A.vue', `${tsx}<template>{{ t.a.title() }}</template>`).keys).toStrictEqual([
-      'title',
-    ]);
+    await expect(
+      keysIn('A.vue', `${tsx}<template>{{ t.a.title() }}</template>`),
+    ).resolves.toStrictEqual(['title']);
     const svelte = VUE_SCRIPT.replace(' setup lang="ts"', '');
-    expect(
+    await expect(
       scanned('A.svelte', `${svelte}<div style={{ a: 1, b: 2 }}>{t.a.title()}</div>{t.a.next()}`),
-    ).toStrictEqual({ keys: ['title', 'next'], escaped: [] });
+    ).resolves.toStrictEqual({ keys: ['title', 'next'], escaped: [] });
   });
 
-  it('reads Vue’s handler statements, unquoted values, dynamic arguments and `.prop`', () => {
+  it('reads Vue’s handler statements, unquoted values, dynamic arguments and `.prop`', async () => {
     const template = `<template>
   <p @click="n = 1; t.a.go()" v-on:keyup="log(); t.a.up()" :title=t.a.bare() :[t.a.attr()]="1" .tip="t.a.prop()" />
   <Comp #[t.a.slot()]="{ x }" v-for="[k, v = t.a.pair()] in list" />
 </template>`;
-    expect(scanned('A.vue', `${VUE_SCRIPT}${template}`)).toStrictEqual({
+    await expect(scanned('A.vue', `${VUE_SCRIPT}${template}`)).resolves.toStrictEqual({
       keys: ['go', 'up', 'bare', 'attr', 'prop', 'slot', 'pair'],
       escaped: [],
     });
     // A default in a slot's or a loop's pattern runs code.
-    for (const attribute of [
+    const patterns = [
       '#default="{ x = t.a.d() }"',
       'v-slot="{ z = t.a.f() }"',
       'v-for="({ y = t.a.e() }) in list"',
-    ]) {
-      const comp = `<template><Comp ${attribute} /></template>`;
-      expect(scanned('A.vue', `${VUE_SCRIPT}${comp}`).escaped).toStrictEqual(['a']);
-    }
+    ].map((attribute) => `${VUE_SCRIPT}<template><Comp ${attribute} /></template>`);
+    await expect(scannedEach('A.vue', patterns)).resolves.toStrictEqual({
+      [patterns[0] ?? '']: { keys: ['d'], escaped: [] },
+      [patterns[1] ?? '']: { keys: ['f'], escaped: [] },
+      [patterns[2] ?? '']: { keys: ['e'], escaped: [] },
+    });
   });
 
-  it('reads Svelte’s keyed `each`, `await`, and spread props', () => {
+  it('reads Svelte’s keyed `each`, `await`, and spread props', async () => {
     const svelte = VUE_SCRIPT.replace(' setup lang="ts"', '');
     const markup = `{#each xs as x, i (t.a.key(x))}<p>{t.a.row()}</p>{/each}
 {#each xs as { id, label }}{label}{/each}
@@ -429,116 +498,123 @@ const ready = parla.load([a]);`;
 {#await p}…{/await}
 {#each { length: 3 }}<i />{/each}
 <Child {...props} title={t.a.title()} />`;
-    expect(scanned('A.svelte', `${svelte}${markup}`)).toStrictEqual({
+    await expect(scanned('A.svelte', `${svelte}${markup}`)).resolves.toStrictEqual({
       keys: ['key', 'row', 'done', 'failed', 'title'],
       escaped: [],
     });
-    // A pattern runs code through a default or a computed key: read as an expression, most give
-    // their keys, and `{ label = … }`, which is not one, keeps the namespace whole.
-    expect(
+    // A pattern runs code through a default or a computed key.
+    await expect(
       scanned(
         'A.svelte',
-        `${svelte}{#each xs as [k, v = t.a.d()]}{/each}{#each xs as { [t.a.k()]: v }}{/each}`,
+        `${svelte}{#each xs as [k, v = t.a.d()]}{/each}{#each xs as { [t.a.k()]: v }}{/each}{#each xs as { label = t.a.x() }}{label}{/each}`,
       ),
-    ).toStrictEqual({ keys: ['d', 'k'], escaped: [] });
-    expect(
-      scanned('A.svelte', `${svelte}{#each xs as { label = t.a.x() }}{label}{/each}`).escaped,
-    ).toStrictEqual(['a']);
-    expect(scanned('A.svelte', `${svelte}<Child {...t} />`).escaped).toStrictEqual(['a']);
+    ).resolves.toStrictEqual({ keys: ['d', 'k', 'x'], escaped: [] });
+    await expect(escapedIn('A.svelte', `${svelte}<Child {...t} />`)).resolves.toStrictEqual(['a']);
   });
 
-  it('reads a cast in Svelte’s `each` list, and the operators past it', () => {
+  it('reads a cast in Svelte’s `each` list, and the operators past it', async () => {
     const svelte = VUE_SCRIPT.replace(' setup', '');
-    for (const markup of [
+    const casts = [
       '{#each rows as any || t.a.x({ n: 1 }) as row (row.id)}{row}{/each}',
       '{#each t.a.x() as Row[] as row}{row}{/each}',
       '{#each rows as any || t.a.x()}<i />{/each}',
-    ]) {
-      expect(scanned('A.svelte', `${svelte}${markup}`)).toStrictEqual({ keys: ['x'], escaped: [] });
-    }
+    ].map((markup) => `${svelte}${markup}`);
+    await expect(scannedEach('A.svelte', casts)).resolves.toStrictEqual(
+      allRead(casts, { keys: ['x'], escaped: [] }),
+    );
   });
 
-  it('reads Vue’s directives spaced around `=` or glued to a quote, past a kebab-case tag', () => {
-    for (const attribute of [
+  it('reads Vue’s directives spaced around `=` or glued to a quote, past a kebab-case tag', async () => {
+    const spaced = [
       ':aria-label = "t.a.x()"',
       ':title= "t.a.x()"',
       'v-if ="t.a.x()"',
       'class="a":title="t.a.x()"',
-    ]) {
-      const template = `<template><p ${attribute} /></template>`;
-      expect(scanned('A.vue', `${VUE_SCRIPT}${template}`)).toStrictEqual({
-        keys: ['x'],
-        escaped: [],
-      });
-    }
+    ].map((attribute) => `${VUE_SCRIPT}<template><p ${attribute} /></template>`);
+    await expect(scannedEach('A.vue', spaced)).resolves.toStrictEqual(
+      allRead(spaced, { keys: ['x'], escaped: [] }),
+    );
     const template = '<template><style-switcher>{{ t.a.x() }}</style-switcher></template>';
-    expect(
-      scanned('A.vue', `${VUE_SCRIPT}${template}<style>p { color: red }</style>`).keys,
-    ).toStrictEqual(['x']);
+    await expect(
+      keysIn('A.vue', `${VUE_SCRIPT}${template}<style>p { color: red }</style>`),
+    ).resolves.toStrictEqual(['x']);
   });
 
-  it('reads expressions on an Astro script’s or style’s opening tag', () => {
+  it('reads expressions on an Astro script’s or style’s opening tag', async () => {
     const astro = `---\n${IMPORTS}const t = await parla.load([a]);\n---\n`;
     const tags = `<script define:vars={{ x: t.a.x() }}>const y = {};</script><style define:vars={{ y: t.a.y() }}>p {}</style>`;
-    expect(scanned('A.astro', `${astro}${tags}`)).toStrictEqual({ keys: ['x', 'y'], escaped: [] });
+    await expect(scanned('A.astro', `${astro}${tags}`)).resolves.toStrictEqual({
+      keys: ['x', 'y'],
+      escaped: [],
+    });
   });
 
-  it('keeps whole what a file names where the parser gave up', () => {
-    expect(
+  it('keeps whole what a file names where the parser gave up', async () => {
+    await expect(
       scanned('A.vue', `${VUE_SCRIPT}<template><p @click="n = = 1; t.a.go()" /></template>`),
-    ).toStrictEqual({ keys: [], escaped: ['a'] });
-    expect(
-      scanned('A.ts', `${IMPORTS}const { t } = useParla([a]);\nt.a.title(;`).escaped,
-    ).toStrictEqual(['a', 'b']);
+    ).resolves.toStrictEqual({ keys: [], escaped: ['a'] });
+    await expect(
+      escapedIn('A.ts', `${IMPORTS}const { t } = useParla([a]);\nt.a.title(;`),
+    ).resolves.toStrictEqual(['a', 'b']);
     // Pug, and a kebab-case shorthand, which names a camelCase variable.
-    for (const template of [
+    const foreign = [
       '<template lang="pug">p= t.a.title()</template>',
       '<template lang=pug>p= t.a.title()</template>',
       '<template src="./a.html" />',
-      '<Child :my-t />',
-    ]) {
-      expect(scanned('A.vue', `${VUE_SCRIPT}${template}`).escaped).toStrictEqual(['a']);
-    }
+      '<template><Child :my-t /></template>',
+    ].map((template) => `${VUE_SCRIPT}${template}`);
+    await expect(scannedEach('A.vue', foreign)).resolves.toStrictEqual(
+      allRead(foreign, { keys: [], escaped: ['a'] }),
+    );
   });
 
-  it('reads Vue’s same-name shorthand, and Astro’s frontmatter past a BOM', () => {
-    for (const shorthand of [':t', 'v-bind:t', ':t.prop', ':t.prop.camel']) {
-      const template = `<template><Child ${shorthand} /></template>`;
-      expect(scanned('A.vue', `${VUE_SCRIPT}${template}`).escaped).toStrictEqual(['a']);
-    }
+  it('reads Vue’s same-name shorthand, and Astro’s frontmatter past a BOM', async () => {
+    const shorthands = [':t', 'v-bind:t', ':t.prop', ':t.prop.camel'].map(
+      (shorthand) => `${VUE_SCRIPT}<template><Child ${shorthand} /></template>`,
+    );
+    await expect(scannedEach('A.vue', shorthands)).resolves.toStrictEqual(
+      allRead(shorthands, { keys: [], escaped: ['a'] }),
+    );
     const svelte = `<script>\n${IMPORTS}const { t } = useParla([a]);\n</script>\n<Child bind:t />`;
-    expect(scanned('A.svelte', svelte).escaped).toStrictEqual(['a']);
+    await expect(escapedIn('A.svelte', svelte)).resolves.toStrictEqual(['a']);
     const astro = `\uFEFF\n---\n${IMPORTS}const t = await parla.load([a]);\n---\n<p>{t.a.title()}</p>`;
-    expect(scanned('A.astro', astro)).toStrictEqual({ keys: ['title'], escaped: [] });
+    await expect(scanned('A.astro', astro)).resolves.toStrictEqual({
+      keys: ['title'],
+      escaped: [],
+    });
   });
 });
 
 describe('a file nested too deeply', () => {
   const hook = `${IMPORTS}const { t } = useParla([a]);\n`;
 
-  it('is unscanned before the parser runs out of stack', () => {
-    for (const deep of [
-      `${'function f(){'.repeat(3000)}${'}'.repeat(3000)}`,
-      `${'f('.repeat(6000)}${')'.repeat(6000)}`,
-      `x = \`\${${'['.repeat(3000)}${']'.repeat(3000)}}\`;`,
-    ]) {
-      const scan = scanUsages({ path: 'a.ts', text: `${hook}${deep}` });
-      expect([scan.unscanned, [...scan.escaped]]).toStrictEqual([true, ['a', 'b']]);
-    }
+  it('is unscanned before the parser runs out of stack', async () => {
+    const scans = await Promise.all(
+      [
+        `${'function f(){'.repeat(3000)}${'}'.repeat(3000)}`,
+        `${'f('.repeat(6000)}${')'.repeat(6000)}`,
+        `x = \`\${${'['.repeat(3000)}${']'.repeat(3000)}}\`;`,
+      ].map(async (deep) => scanUsages({ path: 'a.ts', text: `${hook}${deep}` })),
+    );
+    expect(scans.map((scan) => [scan.unscanned, [...scan.escaped]])).toStrictEqual(
+      Array.from({ length: 3 }, () => [true, ['a', 'b']]),
+    );
     // Brackets in strings and comments nest nothing.
     const flat = `${hook}t.a.title();\nconst s = '${'('.repeat(3000)}';\n// ${'['.repeat(3000)}`;
-    expect(scanUsages({ path: 'a.ts', text: flat }).unscanned).toBeUndefined();
+    const scan = await scanUsages({ path: 'a.ts', text: flat });
+    expect(scan.unscanned).toBeUndefined();
   });
 
-  it('reads no namespace as read once', () => {
+  it('reads no namespace as read once', async () => {
     const vue = "import { useParla } from '@parlajs/vue';\n";
-    for (const deep of [
-      `${'('.repeat(5000)}1${')'.repeat(5000)}`,
-      `() => { ${'function f(){'.repeat(3000)}${'}'.repeat(3000)} }`,
-      Array.from({ length: 5000 }, () => "'x'").join(' + '),
-    ]) {
-      expect(frozenReads('a.ts', `${vue}const x = ${deep};`)).toStrictEqual([]);
-    }
+    const reads = await Promise.all(
+      [
+        `${'('.repeat(5000)}1${')'.repeat(5000)}`,
+        `() => { ${'function f(){'.repeat(3000)}${'}'.repeat(3000)} }`,
+        Array.from({ length: 5000 }, () => "'x'").join(' + '),
+      ].map(async (deep) => frozenReads('a.ts', `${vue}const x = ${deep};`)),
+    );
+    expect(reads).toStrictEqual([[], [], []]);
   });
 });
 
