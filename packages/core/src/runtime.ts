@@ -157,6 +157,10 @@ export function createRuntime(
   const rt: MessageRuntime = {
     locale,
     str(value) {
+      // Text first, as most params are.
+      if (typeof value === 'string') {
+        return value;
+      }
       const integer = plainInteger(value);
       if (integer) {
         return integer;
