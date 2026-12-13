@@ -27,6 +27,9 @@ function selectKeys(
   return out;
 }
 
+/** The converter multiplies selectors; five plurals of Arabic's six forms make 7,776 variants. */
+const MAX_VARIANTS = 10_000;
+
 export interface Split {
   readonly tokens: Array<Token>;
   /** Each alias's argument. */
@@ -43,6 +46,7 @@ export function splitSelectors(tokens: ReadonlyArray<Token>): Split {
   const names = new Map<string, string>();
   const aliases = new Map<string, string>();
   const named = new Set<string>();
+  let variants = 1;
   const walk = (list: ReadonlyArray<Token>): Array<Token> =>
     list.map((token): Token => {
       if (!('cases' in token)) {
@@ -68,6 +72,13 @@ export function splitSelectors(tokens: ReadonlyArray<Token>): Split {
         names.set(id, name);
         if (name !== token.arg) {
           aliases.set(name, token.arg);
+        }
+        // Before the converter writes a message's text once per variant.
+        variants *= new Set(cases.map((c) => c.key)).size;
+        if (variants > MAX_VARIANTS) {
+          throw new Error(
+            `ICU plurals and selects multiply to over ${MAX_VARIANTS} variants: split the message`,
+          );
         }
       }
       return { ...token, arg: name, cases: cases.map((c) => ({ ...c, tokens: walk(c.tokens) })) };

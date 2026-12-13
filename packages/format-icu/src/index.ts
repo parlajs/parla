@@ -10,7 +10,7 @@ import { joinNested } from './nested.ts';
 import { normalize } from './normalize.ts';
 import { quote } from './quotes.ts';
 import { splitSelectors, unalias } from './selectors.ts';
-import { check, keepNumbers, limitVariants } from './tokens.ts';
+import { check, keepNumbers } from './tokens.ts';
 
 /** The index of `line` and `col` in `source`. */
 function indexOf(source: string, { line, col }: { line: number; col: number }): number {
@@ -40,7 +40,6 @@ export const icu = {
     const ast = tokensOf(source, marks);
     check(ast);
     const { tokens, aliases } = splitSelectors(joinNested(keepNumbers(ast)));
-    limitVariants(tokens);
     return normalize(unalias(mf1ToMessageData(tokens), aliases), marks);
   },
 };
