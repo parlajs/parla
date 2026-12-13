@@ -60,14 +60,14 @@ export function jsonKeys(text: string): JsonKeys {
       lineStart = i + 1;
     } else if (char === '"') {
       const end = stringEnd(text, i);
-      if (frame?.object && frame.expectsKey) {
+      if (frame?.expectsKey) {
         frame.key = JSON.parse(text.slice(i, end + 1)) as string;
         frame.expectsKey = false;
         addKey(frame, { at: { line, column: i - lineStart + 1 }, keys });
       }
       i = end;
     } else if (char === '{' || char === '[') {
-      const keyed = char === '{' && (frame === undefined || (frame.object && frame.keyed));
+      const keyed = char === '{' && (frame?.keyed ?? true);
       stack.push({
         path: frame ? dotted(frame.path, frame.key) : undefined,
         keyed,

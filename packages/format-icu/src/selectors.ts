@@ -2,20 +2,8 @@ import type { Select, SelectCase, Token } from '@messageformat/parser';
 import type { Model } from 'messageformat';
 
 import { caseFor, groupOf } from './nested.ts';
+import { selectorsIn } from './tokens.ts';
 import { limitVariants } from './variants.ts';
-
-/** Every selector within `tokens`. */
-function selectorsIn(tokens: ReadonlyArray<Token>, out: Array<Select> = []): Array<Select> {
-  for (const token of tokens) {
-    if ('cases' in token) {
-      out.push(token);
-      for (const c of token.cases) {
-        selectorsIn(c.tokens, out);
-      }
-    }
-  }
-  return out;
-}
 
 /** Each selector's keys: its party's, selectors of its group that each read every key as alone. */
 function sharedKeys(tokens: ReadonlyArray<Token>): Map<Select, ReadonlySet<string>> {

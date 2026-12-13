@@ -3,6 +3,7 @@ import type { Select, SelectCase, Token } from '@messageformat/parser';
 import type { Model } from 'messageformat';
 
 import { groupOf } from './nested.ts';
+import { selectorsIn } from './tokens.ts';
 
 type Part = Model.Pattern[number];
 type Key = Model.Variant['keys'][number];
@@ -45,17 +46,9 @@ export function convert(tokens: ReadonlyArray<Token>): Model.Message {
   };
   // The converter's selectors, in the order it first meets them.
   const index = new Map<string, number>();
-  const visit = (list: ReadonlyArray<Token>): void => {
-    for (const token of list) {
-      if ('cases' in token) {
-        index.set(groupOf(token), index.get(groupOf(token)) ?? index.size);
-        for (const c of token.cases) {
-          visit(c.tokens);
-        }
-      }
-    }
-  };
-  visit(tokens);
+  for (const s of selectorsIn(tokens)) {
+    index.set(groupOf(s), index.get(groupOf(s)) ?? index.size);
+  }
   // Read once: per variant, siblings of one name made conversion cubic.
   const selectors = new Map<Select, { at: number; cases: Map<string, SelectCase> }>();
   const selectorOf = (s: Select): { at: number; cases: Map<string, SelectCase> } => {
@@ -67,30 +60,24 @@ export function convert(tokens: ReadonlyArray<Token>): Model.Message {
     }
     return found;
   };
-  const fill = (
-    {
-      list,
-      keys,
-      plural,
-    }: { list: ReadonlyArray<Token>; keys: ReadonlyArray<Key>; plural?: string | undefined },
-    out: Array<Part>,
-  ): Array<Part> => {
-    for (const token of list) {
-      if ('cases' in token) {
-        const { at, cases } = selectorOf(token);
-        const key = keys[at] as Key;
-        // `splitSelectors` gives each selector every key of its name, or the one its path took.
-        const c = cases.get(key.type === '*' ? '*' : key.value) as SelectCase;
-        fill({ list: c.tokens, keys, plural: token.type === 'select' ? plural : token.arg }, out);
-      } else {
-        // Kept apart: `normalize` reads tags in each text, as `<` and `b>` of two cases form none.
-        out.push(partOf(token, plural));
+  const valueOf = (keys: ReadonlyArray<Key>): Array<Part> => {
+    const out: Array<Part> = [];
+    const fill = (list: ReadonlyArray<Token>, plural?: string): void => {
+      for (const token of list) {
+        if ('cases' in token) {
+          const { at, cases } = selectorOf(token);
+          const key = keys[at] as Key;
+          // `splitSelectors` gives each selector every key of its name, or the one its path took.
+          const c = cases.get(key.type === '*' ? '*' : key.value) as SelectCase;
+          fill(c.tokens, token.type === 'select' ? plural : token.arg);
+        } else {
+          // Kept apart: `normalize` reads tags in each text, as `<` and `b>` of two cases form none.
+          out.push(partOf(token, plural));
+        }
       }
-    }
+    };
+    fill(tokens);
     return out;
   };
-  return {
-    ...msg,
-    variants: msg.variants.map((v) => ({ ...v, value: fill({ list: tokens, keys: v.keys }, []) })),
-  };
+  return { ...msg, variants: msg.variants.map((v) => ({ ...v, value: valueOf(v.keys) })) };
 }

@@ -1,4 +1,4 @@
-import type { Token } from '@messageformat/parser';
+import type { Select, Token } from '@messageformat/parser';
 
 /**
  * Throws on what ICU rejects and the parser takes: a lone `{` as text, a selector with no `other` or
@@ -32,15 +32,13 @@ export function check(tokens: ReadonlyArray<Token>): void {
   }
 }
 
-/** The arguments of plurals with an offset. */
-function offsetArgs(tokens: ReadonlyArray<Token>, out = new Set<string>()): Set<string> {
+/** Every selector within `tokens`. */
+export function selectorsIn(tokens: ReadonlyArray<Token>, out: Array<Select> = []): Array<Select> {
   for (const token of tokens) {
     if ('cases' in token) {
-      if (token.pluralOffset) {
-        out.add(token.arg);
-      }
+      out.push(token);
       for (const c of token.cases) {
-        offsetArgs(c.tokens, out);
+        selectorsIn(c.tokens, out);
       }
     }
   }
@@ -50,7 +48,11 @@ function offsetArgs(tokens: ReadonlyArray<Token>, out = new Set<string>()): Set<
 /** `{n}` is plain where a plural of `n` has an offset: the converter's `.input` offsets every one. */
 export function keepNumbers(
   tokens: ReadonlyArray<Token>,
-  offset: ReadonlySet<string> = offsetArgs(tokens),
+  offset: ReadonlySet<string> = new Set(
+    selectorsIn(tokens)
+      .filter((s) => s.pluralOffset)
+      .map((s) => s.arg),
+  ),
 ): Array<Token> {
   return tokens.map((token) => {
     if (token.type === 'argument' && offset.has(token.arg)) {
