@@ -141,13 +141,6 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
     }
   };
 
-  // Settles at the next switch or release: the running one need not wait for those downloads.
-  // oxlint-disable-next-line typescript/promise-function-async -- a plain promise, to race
-  const woken = (): Promise<void> =>
-    new Promise((resolve) => {
-      wake = resolve;
-    });
-
   const readOrLoad = (list: ReadonlyArray<Namespace>, locale: Locale, keep?: boolean): Settled => {
     let promise = again(reads.get(locale), list);
     if (!promise || keep) {
@@ -246,7 +239,11 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
                 }
               }),
             ),
-            woken(),
+            // Settles at the next switch or release: the running one need not wait for those downloads.
+            // oxlint-disable-next-line no-loop-func -- the executor runs at once, in this iteration
+            new Promise<void>((resolve) => {
+              wake = resolve;
+            }),
           ]);
           // In the same microtask as the switch: a load between the two would be missing after it.
           missing = missingIn(locale, failed);
