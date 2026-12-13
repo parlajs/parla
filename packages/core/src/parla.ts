@@ -55,9 +55,12 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
   const isLoaded = (id: number, locale: string): boolean =>
     perLocale.get(locale)?.values.has(loaderOf(id, locale)) === true;
 
-  // Loaded or still loading, by any instance sharing the download: a failed one is forgotten.
+  // The downloads this instance started or read: another's retry of one that failed here is not its own.
+  const mine = new WeakSet<Promise<void>>();
+
+  // Loaded or still loading for this instance: a failed one is forgotten.
   const started = (id: number, locale: string): boolean =>
-    perLocale.get(locale)?.accessors.has(loaderOf(id, locale)) === true;
+    mine.has(perLocale.get(locale)?.accessors.get(loaderOf(id, locale)) as Promise<void>);
 
   // oxlint-disable-next-line typescript/promise-function-async -- `async` would add microtasks
   const accessor = (id: number, locale: string): Promise<void> => {
@@ -66,7 +69,9 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
       shared = sharedIn(locale, options);
       perLocale.set(locale, shared);
     }
-    return accessorIn(shared, loaderOf(id, locale));
+    const promise = accessorIn(shared, loaderOf(id, locale));
+    mine.add(promise);
+    return promise;
   };
 
   const fetchTranslations = async (
@@ -96,6 +101,9 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
     }
     if (!promise?.value && list.every(([, id]) => isLoaded(id, locale))) {
       // Loaded by a switch, or before `fetchTranslations` resumed: fulfilled now, so nothing suspends.
+      for (const [, id] of list) {
+        void accessor(id, locale);
+      }
       const value = valuesOf(list, locale);
       promise = Object.assign(promise ?? Promise.resolve(value), { status: 'fulfilled', value });
     }

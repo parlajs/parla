@@ -575,6 +575,28 @@ describe(createParla, () => {
     releaseC();
   });
 
+  it('switches although a namespace it failed to load was loaded since by another instance', async () => {
+    const { common } = makeNamespaces();
+    let attempts = 0;
+    const a = {
+      name: 'a',
+      load: {
+        en: async (): Promise<MessageModule> => {
+          attempts += 1;
+          return attempts === 1 ? Promise.reject(new Error('offline')) : common.load.en();
+        },
+        it: unreachable,
+      },
+    };
+    const one = createParla({ catalog });
+    const two = createParla({ catalog });
+    const release = one.retain([a]);
+    await expect(loadShown(one, { namespaces: [a] })).rejects.toThrow('offline');
+    await two.load([a]);
+    await expect(one.switchLocale('it')).resolves.toBe(true);
+    release();
+  });
+
   it.each(Array.from({ length: 6 }, (_, i) => i))(
     'reads at a switch a list loaded during it, though the switch lands %i microtasks after its download',
     async (microtasks) => {
