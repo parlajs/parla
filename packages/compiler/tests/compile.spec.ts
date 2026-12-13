@@ -261,6 +261,13 @@ describe(signature, () => {
     expect(compile('mf2', later).sig).toBe(
       '<G extends string>(params: { g: "a"; n: number; x: string | number; y: string | number } | { g: "other" | Other<G>; n: number; x: string | number; y: string | number }): string',
     );
+    // Where each `*` of the select has a twin with `a`, `a` decides alone after a plural or in one.
+    for (const source of [
+      '{n, plural, one {1} other {#}} {g, select, a {{x}} other {{y}}}',
+      '{n, plural, one {{g, select, a {{x}} other {{y}}}} other {{g, select, a {{x}} other {#}}}}',
+    ]) {
+      expect(compile('icu', source).sig).toContain('{ g: "a"; n: number; x: string | number } |');
+    }
   });
 });
 

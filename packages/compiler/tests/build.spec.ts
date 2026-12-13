@@ -821,13 +821,21 @@ describe('select params', () => {
       }),
     );
     const ref = '{kind, select, part {Part {part}} chapter {Chapter {chapter}} other {{title}}}';
+    // The select decides alone after a plural, or in one, as it does first.
+    const late = {
+      after: '{n, plural, one {1} other {#}} {g, select, a {{x}} other {{y}}}',
+      within:
+        '{n, plural, one {{g, select, a {{x}} other {{y}}}} other {{g, select, a {{x}} other {#}}}}',
+    };
     put(dir, 'locales/en/app.json', {
       ref,
       heading: '{context, select, part_one {Part one} other {Part {part} / {title}}}',
+      ...late,
     });
     put(dir, 'locales/it/app.json', {
       ref: '{kind, select, part {Parte {part}} chapter {Capitolo {chapter}} other {{title}}}',
       heading: '{context, select, part_one {Parte {part}} other {Parte {part} / {title}}}',
+      ...late,
     });
     const built = await build({ cwd: dir });
     expect(
@@ -848,7 +856,13 @@ export const ok: string[] = [
   t.heading({ context: 'part_one' }),
   t.heading({ context: 'other', part: 2, title: 'Dune' }),
   t.heading({ context: kind, part: 2, title: 'Dune' }),
+  t.after({ n: 2, g: 'a', x: 1 }),
+  t.within({ n: 2, g: 'a', x: 1 }),
 ];
+// @ts-expect-error \`x\` is needed when g is "a"
+t.after({ n: 2, g: 'a', y: 1 });
+// @ts-expect-error \`y\` is needed when g is any other
+t.within({ n: 2, g: 'b', x: 1 });
 // @ts-expect-error \`part\` is needed when kind is "part"
 t.ref({ kind: 'part', chapter: 2 });
 // @ts-expect-error \`chapter\` is needed when kind is "chapter"
