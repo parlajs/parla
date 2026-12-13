@@ -3,12 +3,13 @@ import { computed } from 'vue';
 import type { ComputedRef } from 'vue';
 
 import { useInstance } from './install.ts';
+import type { Parla } from './parla.ts';
 
 /** The current locale, the supported ones, a switch that loads first, and how the last one went. */
 export function useLocale(): {
   readonly locale: ComputedRef<Locale>;
   readonly locales: ComputedRef<ReadonlyArray<Locale>>;
-  readonly switchLocale: (locale: Locale) => Promise<boolean>;
+  readonly switchLocale: Parla['switchLocale'];
   readonly pending: ComputedRef<boolean>;
   readonly error: ComputedRef<unknown>;
 } {
