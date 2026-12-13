@@ -1,13 +1,10 @@
 import type { Token } from '@messageformat/parser';
 
-// The parser's own quoting: what is left of a text has no `{`.
-const QUOTED = /''|'[{}#](?:[^']|'')*'(?!')/gu;
-
 /** Throws on what ICU rejects and the parser takes: a lone `{` as text, a selector with no `other`. */
 export function check(tokens: ReadonlyArray<Token>): void {
   for (const token of tokens) {
     if (token.type === 'content') {
-      if (token.ctx.text.replaceAll(QUOTED, '').includes('{')) {
+      if (token.value.includes('{')) {
         throw new Error(`ICU "{" opens no argument: write {name}, or '{' for the character`);
       }
     } else if ('cases' in token) {
@@ -70,22 +67,6 @@ export function keepNumbers(tokens: ReadonlyArray<Token>, offset?: string): Arra
   });
 }
 
-/** A content's text as read outside a plural, where `'#` quotes nothing. */
-function outsidePlural(raw: string): string {
-  return raw.replaceAll(QUOTED, (quoted) => {
-    if (quoted === "''") {
-      return "'";
-    }
-    if (quoted[1] !== '#') {
-      return quoted.slice(1, -1).replaceAll("''", "'");
-    }
-    if (/[{}]|''/.test(quoted)) {
-      throw new Error(`ICU '# quotes nothing in a select: "${quoted}"`);
-    }
-    return quoted;
-  });
-}
-
 /** A select's cases are text, `#` too: the parser, not strict, reads a plural's `#` in them. */
 export function selectHashes(tokens: ReadonlyArray<Token>, text = false): Array<Token> {
   return tokens.map((token): Token => {
@@ -99,12 +80,8 @@ export function selectHashes(tokens: ReadonlyArray<Token>, text = false): Array<
     if (token.type === 'function' && token.param) {
       return { ...token, param: selectHashes(token.param, text) };
     }
-    if (!text) {
-      return token;
-    }
-    if (token.type === 'octothorpe') {
-      return { type: 'content', value: '#', ctx: token.ctx };
-    }
-    return token.type === 'content' ? { ...token, value: outsidePlural(token.ctx.text) } : token;
+    return text && token.type === 'octothorpe'
+      ? { type: 'content', value: '#', ctx: token.ctx }
+      : token;
   });
 }

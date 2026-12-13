@@ -131,6 +131,7 @@ describe('ICU, against intl-messageformat', () => {
     '{n, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}',
     '{n, plural, other {{g, select, a {# in select} other {#}}}}',
     "{n, plural, other {{g, select, other {{g} '#' it''s '{x}' {m, plural, other {#}}}}}}",
+    '{n, plural, other {{g, select, other {{n, number, ::.0#} #}}}}',
   ])('selects by %s', (source) => {
     for (const n of [0, 1, 2, 3, 11, 21]) {
       const params = { n, g: 'a', m: 7 };
@@ -148,8 +149,15 @@ describe('ICU, against intl-messageformat', () => {
     "'<a#>' {n, plural, other {'<b#>' #}}",
     "'<a{b}''c>' {n}",
     "'<b>' \uE000\uE001 {n} \uE005",
+    "'>{n}'",
+    "'#'{n}' y",
+    "{n, plural, other {'#' '{<b>}'}}",
+    "{g, select, other {a'#'{n}'b}}",
+    "{n, plural, other {{g, select, other {'#'{n}' '#'}' it''s '#''{n}' z}}}}",
+    "{n, plural, other {{g, select, other {No. '#'<b>' it''s {n}'s '#{n}' '#''x}}}}",
   ])('%s quotes as FormatJS does', (source) => {
-    expect(run(icu, { source, params: { n: 5 } })).toBe(formatJs(source, { n: 5 }));
+    const params = { n: 5, g: 'a' };
+    expect(run(icu, { source, params })).toBe(formatJs(source, params));
   });
 
   it.each([
@@ -209,11 +217,13 @@ describe('ICU, against intl-messageformat', () => {
     ['{n, plural, one {#}}', 'plural of "n" has no "other"'],
     ['{n, plural, other {{g, select, a {A}}}}', 'select of "g" has no "other"'],
     ['{n, plural, =-1 {a} other {b}}', 'ICU "=-1" is no key: an exact key is 0 or more'],
-    [
-      "{n, plural, other {{g, select, other {'#{x}' }}}}",
-      `'# quotes nothing in a select: "'#{x}'"`,
-    ],
-    ["{n, plural, other {{g, select, other {'#''x' }}}}", "'# quotes nothing in a select"],
+    ["{n, plural, other {{d, date, '#x'}}}", 'date style "#x" is not supported'],
+    ["{d, date, 'x}' y}", 'date style "x} y" is not supported'],
+    ["{d, date, 'x}", "ICU 'x quotes the rest of the message"],
+    ["l'{n}", "ICU '{ quotes the rest of the message"],
+    ["{n, plural, other {{g, select, other {'#'{x}}}}}", "ICU '{ quotes the rest of the message"],
+    ["{n, plural, other {{g, select, other {'#'}}}}", "ICU '} quotes the rest of the message"],
+    ["{n, plural, other {'# items}}", "ICU '# quotes the rest of the message"],
     ["{d, date, '<x>'}", 'date style "<x>" is not supported'],
   ])('rejects %s', (source, message) => {
     expect(() => icu.parse(source)).toThrow(message);
@@ -225,6 +235,35 @@ describe('ICU, against intl-messageformat', () => {
       'ICU Unexpected message end at line 1 col 30 of the message: "… other {#}"',
     ],
     ['Hi\n{a b}', String.raw`ICU invalid syntax at line 2 col 4 of the message: "Hi\n{a b}"`],
+    [
+      'Hi\nthere\nmy friend {a b}',
+      String.raw`ICU invalid syntax at line 3 col 14 of the message: "…friend {a b}"`,
+    ],
+    [
+      '😀😀😀😀😀😀  {a b} 😀😀😀😀😀',
+      'ICU invalid syntax at line 1 col 18 of the message: "…😀😀😀  {a b} 😀😀😀😀…"',
+    ],
+    [
+      '{n, plural, other {a} =-1.5 {b}}',
+      'ICU invalid syntax at line 1 col 22 of the message: "… other {a} =-1.5 {b}…"',
+    ],
+    [
+      '{n, plural, =5.0 {a}}',
+      'ICU invalid syntax at line 1 col 13 of the message: "…, plural, =5.0 {a}}"',
+    ],
+    [
+      '{g, select, =-1 {a}}',
+      'ICU invalid syntax at line 1 col 13 of the message: "…, select, =-1 {a}}"',
+    ],
+    ['{count =-1}', 'ICU invalid syntax at line 1 col 8 of the message: "{count =-1}"'],
+    [
+      '{n, plural, one {a} =-12 {b} other {c}}',
+      'ICU "=-12" is no key: an exact key is 0 or more: "…, one {a} =-12 {b} o…"',
+    ],
+    [
+      "{n, plural, other {{a, b c} x {'{}}}",
+      `ICU invalid syntax at line 1 col 26 of the message: "…er {{a, b c} x {'{}}…"`,
+    ],
   ])('explains invalid syntax in one line: %j', (source, message) => {
     expect(() => icu.parse(source)).toThrow(new Error(message));
   });
