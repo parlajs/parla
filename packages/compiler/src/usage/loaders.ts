@@ -55,13 +55,6 @@ function globReach(arg: unknown): Array<Reach> {
   });
 }
 
-/** `import.meta.x` → `x`. */
-const metaName = (callee: Node): string | undefined => {
-  const { object } = callee;
-  const isMeta = isNode(object) && object.type === 'MetaProperty';
-  return isMeta ? segmentOf(callee)?.name : undefined;
-};
-
 /** A namespace's module path any other call is given, as `createRequire`'s function is. */
 function namespacePath(arg: unknown): Array<Reach> | undefined {
   const text = textOf(arg);
@@ -93,7 +86,8 @@ export function loaderReach(node: Node): Array<Reach> | undefined {
   }
   const member = callee.type === 'MemberExpression' ? segmentOf(callee)?.name : undefined;
   const { object } = callee;
-  const meta = callee.type === 'MemberExpression' ? metaName(callee) : undefined;
+  // `import.meta.x` → `x`.
+  const meta = isNode(object) && object.type === 'MetaProperty' ? member : undefined;
   if (meta === 'glob') {
     return globReach(arg);
   }

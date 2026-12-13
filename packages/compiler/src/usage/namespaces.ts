@@ -10,10 +10,8 @@ export const namespaceOfPath = (path: string): string | undefined =>
   NAMESPACE_MODULE.exec(path)?.groups?.['name'];
 
 /** The namespace a module specifier names. */
-export const namespaceOf = (source: unknown): string | undefined => {
-  const path = stringValue(source);
-  return path === undefined ? undefined : namespaceOfPath(path);
-};
+export const namespaceOf = (source: unknown): string | undefined =>
+  namespaceOfPath(stringValue(source) ?? '');
 
 // A module path in any text, `.mdx` say: `…/namespaces/checkout.js'`.
 const MENTION =

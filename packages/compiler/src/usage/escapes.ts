@@ -87,8 +87,8 @@ function walk(program: Node, { text, calls, imports, followed, values }: Scanned
       }
     }
   };
-  const reexported = (node: Node): void => {
-    const name = namespaceOf(node['source']);
+  const reexported = (source: unknown): void => {
+    const name = namespaceOf(source);
     if (name !== undefined) {
       escapes.namespaces.add(name);
     }
@@ -108,21 +108,18 @@ function walk(program: Node, { text, calls, imports, followed, values }: Scanned
       const node = declaration as unknown as Node;
       const specifiers = node['specifiers'] as Array<Node>;
       if (specifiers.some((s) => s.type !== 'ImportSpecifier')) {
-        reexported(node);
+        reexported(node['source']);
       }
     },
     ExportNamedDeclaration(node): void {
-      reexported(node as unknown as Node);
+      reexported(node.source);
     },
     ExportAllDeclaration(node): void {
-      reexported(node as unknown as Node);
+      reexported(node.source);
     },
     TSImportEqualsDeclaration(declaration): void {
       const reference = (declaration as unknown as Node)['moduleReference'] as Node;
-      const name = namespaceOf(reference['expression']);
-      if (name !== undefined) {
-        escapes.namespaces.add(name);
-      }
+      reexported(reference['expression']);
     },
     ImportExpression(node): void {
       loader(node as unknown as Node);

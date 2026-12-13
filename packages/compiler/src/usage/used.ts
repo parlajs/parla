@@ -59,12 +59,11 @@ export async function usedKeys(
   // The first file whose module path, built at run time, may load any namespace's.
   let anywhere: string | undefined;
   const { files, unmatched } = await sourceFiles(usage, root);
-  if (usage.include.length === 0) {
-    const message = 'usage.include lists no glob, so no source is read';
-    diagnostics.push({ level: 'warning', code: 'empty-include', file: configFile, message });
-  }
-  for (const pattern of unmatched) {
-    const message = `usage.include's "${pattern}" matches no file`;
+  const empty =
+    usage.include.length === 0
+      ? ['usage.include lists no glob, so no source is read']
+      : unmatched.map((pattern) => `usage.include's "${pattern}" matches no file`);
+  for (const message of empty) {
     diagnostics.push({ level: 'warning', code: 'empty-include', file: configFile, message });
   }
   for (const file of files) {
