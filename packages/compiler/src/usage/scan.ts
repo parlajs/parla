@@ -213,10 +213,10 @@ function unparsed(text: string, callees: ReadonlySet<string> | undefined): Scan 
   return { usages: [], escaped: new Set(mentionedNamespaces(text)), reaches, sites };
 }
 
-/** Every `t.ns.key` a file reads, through the hooks `callees` names or `parla.load`. */
-export function scanUsages(
+/** `scanUsages`, past a file the parser cannot read. */
+function scanned(
   file: { readonly path: string; readonly text: string },
-  callees: ReadonlySet<string> = CALLEES,
+  callees: ReadonlySet<string>,
 ): Scan {
   if (!PARSED.test(file.path)) {
     return unparsed(file.text, undefined);
@@ -235,3 +235,9 @@ export function scanUsages(
     return unparsed(file.text, callees);
   }
 }
+
+/** Every `t.ns.key` a file reads, through the hooks `callees` names or `parla.load`. */
+export const scanUsages = async (
+  file: { readonly path: string; readonly text: string },
+  callees: ReadonlySet<string> = CALLEES,
+): Promise<Scan> => Promise.resolve(scanned(file, callees));

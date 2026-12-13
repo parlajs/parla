@@ -1,6 +1,6 @@
 import path from 'node:path';
 
-import { reachesNamespaces, scanUsages } from '@parlajs/compiler/usage';
+import { frozenReads, reachesNamespaces, scanUsages } from '@parlajs/compiler/usage';
 import type { KeyUsage, Range, Scan } from '@parlajs/compiler/usage';
 import type { Scanner } from '@x18n/core';
 
@@ -95,11 +95,12 @@ export function accessorScanner(callees: ReadonlySet<string>, declared: Declared
   return {
     id: 'parla:accessor',
     extensions: ['*'],
-    scan(file): { usages: Array<Usage> } {
+    async scan(file): Promise<{ usages: Array<Usage> }> {
       // Absolute, so the scan finds the packages a file imports.
       const at = path.resolve(declared.root, file.path);
-      const scan = scanUsages({ path: at, text: file.text }, callees);
+      const scan = await scanUsages({ path: at, text: file.text }, callees);
       declared.sites.set(file.path, scan.sites);
+      declared.frozen.set(file.path, await frozenReads(at, file.text));
       const usages = scan.usages
         // A `t` of any namespace may be no `t` at all, `data.user.name()`, unless no config is read.
         .filter(

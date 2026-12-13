@@ -13,11 +13,11 @@ import { b } from './parla/namespaces/b.js';
 const foreign = fileURLToPath(new URL('../../../.tmp/usage-foreign-test', import.meta.url));
 
 /** What a file reads, as `ns:key`, what it escapes, and whether it may read any namespace. */
-function scanned(
+async function scanned(
   text: string,
   file = 'a.tsx',
-): { keys: Array<string>; escaped: Array<string>; any: boolean } {
-  const scan = scanUsages({ path: file, text: `${IMPORTS}${text}` });
+): Promise<{ keys: Array<string>; escaped: Array<string>; any: boolean }> {
+  const scan = await scanUsages({ path: file, text: `${IMPORTS}${text}` });
   return {
     keys: scan.usages.map(({ namespace, key }) => `${namespace}:${key}`),
     escaped: [...scan.escaped],
@@ -25,23 +25,32 @@ function scanned(
   };
 }
 
-const loads = (text: string): ReadonlyArray<string> =>
-  scanUsages({ path: 'a.ts', text: `${IMPORTS}${text}` }).sites.loads;
+async function loads(text: string): Promise<ReadonlyArray<string>> {
+  const { sites } = await scanUsages({ path: 'a.ts', text: `${IMPORTS}${text}` });
+  return sites.loads;
+}
 
-const each = (texts: ReadonlyArray<string>, file?: string): Record<string, unknown> =>
-  Object.fromEntries(texts.map((text) => [text, scanned(text, file)]));
+const each = async (
+  texts: ReadonlyArray<string>,
+  file?: string,
+): Promise<Record<string, unknown>> =>
+  Object.fromEntries(
+    await Promise.all(texts.map(async (text) => [text, await scanned(text, file)] as const)),
+  );
 
 const all = (texts: ReadonlyArray<string>, result: object): Record<string, unknown> =>
   Object.fromEntries(texts.map((text) => [text, result]));
 
 /** What a file reads, as `ns:key`, `?` marking a read from a `t` of any namespace. */
-const usages = (text: string): Array<string> =>
-  scanUsages({ path: 'a.ts', text: `${IMPORTS}${text}` })
-    .usages.filter(({ prefix }) => !prefix)
+async function usages(text: string): Promise<Array<string>> {
+  const scan = await scanUsages({ path: 'a.ts', text: `${IMPORTS}${text}` });
+  return scan.usages
+    .filter(({ prefix }) => !prefix)
     .map(({ namespace, key, any }) => `${namespace}:${key}${any ? '?' : ''}`);
+}
 
 describe('lists the scan cannot read', () => {
-  it('reads a `t` loaded from a list built elsewhere by the keys it reads', () => {
+  it('reads a `t` loaded from a list built elsewhere by the keys it reads', async () => {
     const read = [
       "import { page } from './page.ts';\nconst { t } = useParla(page.namespaces);\nt.a.title();",
       'function Section({ namespaces }) {\n  const { t } = useParla(namespaces);\n  return t.a.title();\n}',
@@ -51,10 +60,12 @@ describe('lists the scan cannot read', () => {
       'const o = { setup() {\n  const { t } = useParla(this.namespaces);\n  return t.a.title();\n} };',
       'const { a: m } = await parla.load(list);\nm.title();',
     ];
-    expect(each(read)).toStrictEqual(all(read, { keys: ['a:title'], escaped: [], any: false }));
+    await expect(each(read)).resolves.toStrictEqual(
+      all(read, { keys: ['a:title'], escaped: [], any: false }),
+    );
   });
 
-  it('counts every namespace as read where such a `t` or its load goes on', () => {
+  it('counts every namespace as read where such a `t` or its load goes on', async () => {
     const passed = [
       'const { t } = useParla(page.namespaces);\nshow(t);',
       'show(useParla(page.namespaces));',
@@ -64,10 +75,12 @@ describe('lists the scan cannot read', () => {
       'const p = parla.load(list);\np.then(show);',
       "createFileRoute('/')({ loader: () => parla.load(list) });",
     ];
-    expect(each(passed)).toStrictEqual(all(passed, { keys: [], escaped: [], any: true }));
+    await expect(each(passed)).resolves.toStrictEqual(
+      all(passed, { keys: [], escaped: [], any: true }),
+    );
   });
 
-  it('reads nothing from a load whose result is dropped, as a router guard’s', () => {
+  it('reads nothing from a load whose result is dropped, as a router guard’s', async () => {
     const dropped = [
       'router.beforeResolve(async (to) => {\n  await parla.load(to.meta.namespaces ?? []);\n});',
       'router.beforeEach((to) => parla.load(to.meta.namespaces));',
@@ -77,15 +90,24 @@ describe('lists the scan cannot read', () => {
       "const routes = [{ path: '/', meta: { namespaces: [a, b] } }];\ncreateRouter({ routes });",
       'const font = await document.fonts.load("1em serif");\nshow(font);',
     ];
-    expect(each(dropped)).toStrictEqual(all(dropped, { keys: [], escaped: [], any: false }));
+    await expect(each(dropped)).resolves.toStrictEqual(
+      all(dropped, { keys: [], escaped: [], any: false }),
+    );
   });
 });
 
 describe('a `namespaces` option', () => {
-  it('is named by its key, never by a name computed at run time', () => {
+  it('is named by its key, never by a name computed at run time', async () => {
     const named = ["const page = { ['namespaces']: [a] };", "const page = { 'namespaces': [a] };"];
     const computed = 'const page = { [namespaces]: [a] };';
-    expect([...named, computed].map((text) => [loads(text), scanned(text).escaped])).toStrictEqual([
+    await expect(
+      Promise.all(
+        [...named, computed].map(async (text) => {
+          const { escaped } = await scanned(text);
+          return [await loads(text), escaped];
+        }),
+      ),
+    ).resolves.toStrictEqual([
       [['a'], []],
       [['a'], []],
       [[], ['a']],
@@ -94,16 +116,18 @@ describe('a `namespaces` option', () => {
 });
 
 describe('a load the scan follows', () => {
-  it('reads the list a load takes first, whatever follows', () => {
+  it('reads the list a load takes first, whatever follows', async () => {
     const read = [
       'router.beforeEach(async (to) => {\n  const t = await parla.load(to.meta.namespaces, to.params.locale);\n  t.a.title();\n});',
       'const t = parla.loaded(list, locale.value);\nt.a.title();',
       'parla.load(list, locale).then((t) => t.a.title());',
     ];
-    expect(each(read)).toStrictEqual(all(read, { keys: ['a:title'], escaped: [], any: false }));
+    await expect(each(read)).resolves.toStrictEqual(
+      all(read, { keys: ['a:title'], escaped: [], any: false }),
+    );
   });
 
-  it('follows a hook or load past an alias, a wrapper or `bind`, and escapes `call`', () => {
+  it('follows a hook or load past an alias, a wrapper or `bind`, and escapes `call`', async () => {
     const read = [
       "import { useParla as useT } from '@parlajs/react';\nconst { t } = useT(p.namespaces);\nt.a.title();",
       "import * as P from '@parlajs/react';\nconst { t } = P.useParla(p.namespaces);\nt.a.title();",
@@ -113,16 +137,20 @@ describe('a load the scan follows', () => {
       'const t = await (parla.load)(list);\nt.a.title();',
       'const t = await parla.load!(list);\nt.a.title();',
     ];
-    expect(each(read)).toStrictEqual(all(read, { keys: ['a:title'], escaped: [], any: false }));
+    await expect(each(read)).resolves.toStrictEqual(
+      all(read, { keys: ['a:title'], escaped: [], any: false }),
+    );
     const passed = [
       "import { useParla as useT } from '@parlajs/react';\nshow(useT(p.namespaces));",
       'const { load } = parla;\nshow(load(list));',
       'const t = await parla.load.call(parla, list);\nt.a.title();',
     ];
-    expect(each(passed)).toStrictEqual(all(passed, { keys: [], escaped: [], any: true }));
+    await expect(each(passed)).resolves.toStrictEqual(
+      all(passed, { keys: [], escaped: [], any: true }),
+    );
   });
 
-  it('skips a load on an installed package that depends on no Parla package, or made with `new`', () => {
+  it('skips a load on an installed package that depends on no Parla package, or made with `new`', async () => {
     rmSync(foreign, { recursive: true, force: true });
     const manifests: Record<string, object> = {
       'node_modules/js-yaml': { dependencies: { argparse: '2' } },
@@ -144,7 +172,9 @@ describe('a load the scan follows', () => {
       "import { load } from 'cheerio';\nshow(load(html));",
       'show(new Loader().load(url));',
     ];
-    expect(each(skipped, file)).toStrictEqual(all(skipped, { keys: [], escaped: [], any: false }));
+    await expect(each(skipped, file)).resolves.toStrictEqual(
+      all(skipped, { keys: [], escaped: [], any: false }),
+    );
     // A receiver it cannot tell from a Parla instance still loads.
     const kept = [
       "import { parla } from './parla.ts';\nshow(parla.load(list));",
@@ -155,21 +185,23 @@ describe('a load the scan follows', () => {
       "import { parla } from '@acme/alias';\nshow(parla.load(list));",
       'show(store.load(id));',
     ];
-    expect(each(kept, file)).toStrictEqual(all(kept, { keys: [], escaped: [], any: true }));
+    await expect(each(kept, file)).resolves.toStrictEqual(
+      all(kept, { keys: [], escaped: [], any: true }),
+    );
   });
 
-  it('marks what a `t` of any namespace reads, in both readings of `t.value`', () => {
-    expect(usages('const { t } = useParla(list);\nt.value.title();\nt.a.title();')).toStrictEqual([
-      'value:title?',
-      'a:title?',
-    ]);
-    expect(usages('const { t } = useParla(list);\nt.value.a.title();')).toStrictEqual([
-      'a:title?',
-      'value:a.title?',
-    ]);
-    expect(usages('const { t } = useParla([a]);\nt.value.a.title();')).toStrictEqual(['a:title']);
-    expect(usages('const { a: m } = await parla.load(list);\nm.title();')).toStrictEqual([
-      'a:title?',
-    ]);
+  it('marks what a `t` of any namespace reads, in both readings of `t.value`', async () => {
+    await expect(
+      usages('const { t } = useParla(list);\nt.value.title();\nt.a.title();'),
+    ).resolves.toStrictEqual(['value:title?', 'a:title?']);
+    await expect(
+      usages('const { t } = useParla(list);\nt.value.a.title();'),
+    ).resolves.toStrictEqual(['a:title?', 'value:a.title?']);
+    await expect(usages('const { t } = useParla([a]);\nt.value.a.title();')).resolves.toStrictEqual(
+      ['a:title'],
+    );
+    await expect(
+      usages('const { a: m } = await parla.load(list);\nm.title();'),
+    ).resolves.toStrictEqual(['a:title?']);
   });
 });

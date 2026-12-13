@@ -10,6 +10,8 @@ import { scriptView } from './view.ts';
 const FOLLOWING = new Set(['@parlajs/solid', '@parlajs/svelte', '@parlajs/vue']);
 const FUNCTIONS = new Set(['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression']);
 const TEMPLATE = /\.(?:vue|svelte)$/;
+// What such an adapter's `useParla` may be called in.
+const READ = /\.(?:[cm]?[jt]sx?|vue|svelte)$/;
 
 interface Range {
   readonly start: number;
@@ -147,10 +149,10 @@ function readsOnce(file: string, text: string): Array<Range> {
   return out;
 }
 
-/** Ranges where a namespace is read once from a `t` that follows the locale, keeping the first one. */
-export function frozenReads(file: string, text: string): Array<Range> {
+/** `frozenReads`, past a file the parser cannot read. */
+function readsOnceSafe(file: string, text: string): Array<Range> {
   // Nested past the parser's stack, which crashes the process: unscanned, as `scanUsages` reads it.
-  if (tooDeep(text)) {
+  if (!READ.test(file) || tooDeep(text)) {
     return [];
   }
   try {
@@ -162,3 +164,7 @@ export function frozenReads(file: string, text: string): Array<Range> {
     throw error;
   }
 }
+
+/** Ranges where a namespace is read once from a `t` that follows the locale, keeping the first one. */
+export const frozenReads = async (file: string, text: string): Promise<Array<Range>> =>
+  Promise.resolve(readsOnceSafe(file, text));

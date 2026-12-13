@@ -27,6 +27,7 @@ export default function parla(options: ParlaOptions = {}): Plugin {
     configs: new Map(),
     keys: new Map(),
     sites: new Map(),
+    frozen: new Map(),
     root: '',
   };
   return {
