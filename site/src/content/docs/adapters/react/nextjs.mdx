@@ -26,11 +26,6 @@ system:
 A package without `"type": "module"`, as `create-next-app` makes, names the config
 `parla.config.mts`. Add `src/parla/` to `.gitignore`.
 
-To leave out the messages no component reads, set [`usage`](/core/cli#unused-messages) with
-`prune: true`, and build with `"parla build --prune && next build"`: it prunes `src/parla/` in place,
-which `parla build` writes whole again for `next dev`. A `parla build --watch` left running serves the
-cut chunks until its next rebuild.
-
 ## The request's locale
 
 An instance cannot pass from server to client, so each side makes its own for the request's locale:
