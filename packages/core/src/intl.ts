@@ -17,12 +17,6 @@ function intl<K extends IntlName>(name: K): (typeof Intl)[K] {
 export type Select = (n: number) => string;
 type Formatter = Intl.NumberFormat | Intl.DateTimeFormat | Select;
 
-/** Formatters kept per constructor. A catalog's constant options need far fewer. */
-const CACHE_SIZE = 256;
-
-/** The longest key kept, as options bound to params may hold text of any length. */
-const MAX_KEY = 1024;
-
 // Shared by every runtime, as a server's instance per request would build its own; by constructor,
 // so a polyfill installed later gets its own.
 const formats = new WeakMap<object, Map<string, Formatter>>();
@@ -33,7 +27,8 @@ export function cached<K extends IntlName, T extends Formatter>(
   { key, make }: { readonly key: string; readonly make: (ctor: (typeof Intl)[K]) => T },
 ): T {
   const ctor = intl(name);
-  if (key.length > MAX_KEY) {
+  // Never kept: options bound to params may hold text of any length.
+  if (key.length > 1024) {
     return make(ctor);
   }
   let cache = formats.get(ctor);
@@ -43,9 +38,10 @@ export function cached<K extends IntlName, T extends Formatter>(
   }
   let hit = cache.get(key) as T | undefined;
   if (!hit) {
-    // Options bound to params (`minimumFractionDigits=$d`) make new keys: drop the oldest.
+    // Options bound to params (`minimumFractionDigits=$d`) make new keys: past 256, drop the oldest.
+    // A catalog's constant options need far fewer.
     const [oldest] = cache.keys();
-    if (cache.size >= CACHE_SIZE && oldest !== undefined) {
+    if (cache.size >= 256 && oldest !== undefined) {
       cache.delete(oldest);
     }
     cache.set(key, (hit = make(ctor)));
