@@ -79,10 +79,6 @@ class Scan {
     if (!this.take(ARGUMENT)) {
       return false;
     }
-    if (this.source[this.i] === '}') {
-      this.i += 1;
-      return true;
-    }
     const type = this.take(TYPE);
     if (type?.['select']) {
       this.stack.push(type['select'] === 'select' ? 'select' : 'plurals');
@@ -92,7 +88,7 @@ class Scan {
         throw new Error(`ICU "," opens no style: write one, or drop the comma${where}`);
       }
       this.stack.push('style');
-    } else if (type && this.source[this.i] === '}') {
+    } else if (this.source[this.i] === '}') {
       this.i += 1;
     } else {
       return false;
