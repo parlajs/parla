@@ -94,6 +94,7 @@ When one `:string` selector decides the params, each branch types its own:
 t.shop.delivery({ method: 'pickup', store: 'Milano Centrale' }); // store only
 t.shop.delivery({ method: 'courier', courier: 'Rita', day: new Date() }); // no store
 t.shop.delivery({ method: 'pickup' }); // error: store is missing
+t.shop.delivery({ method: 'other' }); // the catch-all's: none
 
 declare const method: string; // may hold any key
 t.shop.delivery({ method, store: '…', courier: '…', day: new Date() }); // needs every branch's
@@ -107,7 +108,8 @@ delivery<G extends string>(
   params:
     | { method: 'pickup'; store: string | number }
     | { method: 'courier'; courier: string | number; day: Date | number }
-    | { method: 'other' | Other<G>; store: string | number; courier: string | number; day: Date | number },
+    | { method: 'other' }
+    | { method: Other<G>; store: string | number; courier: string | number; day: Date | number },
 ): string;
 ```
 

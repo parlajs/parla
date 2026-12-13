@@ -96,12 +96,22 @@ export function signature(info: MessageInfo, defaults: ReadonlySet<string> = new
       .toSorted(
         ([a], [b]) => Number(a === null) - Number(b === null) || String(a).localeCompare(String(b)),
       )
-      .map(([key, names]) => {
+      .flatMap(([key, names]): Array<[string, ReadonlySet<string>]> => {
+        if (key !== null) {
+          return [[JSON.stringify(key), names]];
+        }
         // a plain `string` may hold any key, so it needs every branch's params; a literal must be listed
-        const [type, needed] =
-          key === null ? ['"other" | Other<G>', every] : [JSON.stringify(key), names];
-        return `{ ${fields(info, { names: needed, defaults, selected: [branches.param, type] }).fields.join('; ')} }`;
-      });
+        return branches.needs.has('other') || names.size === every.size
+          ? [['"other" | Other<G>', every]]
+          : [
+              ['"other"', names],
+              ['Other<G>', every],
+            ];
+      })
+      .map(
+        ([type, needed]) =>
+          `{ ${fields(info, { names: needed, defaults, selected: [branches.param, type] }).fields.join('; ')} }`,
+      );
     return `<G extends string>(params: ${members.join(' | ')}): ${ret}`;
   }
   const own = fields(info, { names: info.params.keys(), defaults });

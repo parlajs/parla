@@ -253,13 +253,17 @@ describe(signature, () => {
         '{g, select, male {{n, plural, one {# {x}} other {#}}} other {{n, number} {y}}}',
       ).sig,
     ).toBe(
-      '<G extends string>(params: { g: "male"; n: number; x: string | number } | { g: "other" | Other<G>; n: number; x: string | number; y: string | number }): string',
+      '<G extends string>(params: { g: "male"; n: number; x: string | number } | { g: "other"; n: number; y: string | number } | { g: Other<G>; n: number; x: string | number; y: string | number }): string',
+    );
+    // MF2's `other` is a key like any.
+    expect(compile('mf2', '.input {$g :string}\n.match $g\nother {{{$x}}}\n* {{{$y}}}').sig).toBe(
+      '<G extends string>(params: { g: "other"; x: string | number } | { g: "other" | Other<G>; x: string | number; y: string | number }): string',
     );
     // Not first, so `a` may fall through to `*` for some `n`.
     const later =
       '.input {$n :number}\n.input {$g :string}\n.match $n $g\none a {{{$x}}}\n* * {{{$y}}}';
     expect(compile('mf2', later).sig).toBe(
-      '<G extends string>(params: { g: "a"; n: number; x: string | number; y: string | number } | { g: "other" | Other<G>; n: number; x: string | number; y: string | number }): string',
+      '<G extends string>(params: { g: "a"; n: number; x: string | number; y: string | number } | { g: "other"; n: number; y: string | number } | { g: Other<G>; n: number; x: string | number; y: string | number }): string',
     );
     // Where each `*` of the select has a twin with `a`, `a` decides alone after a plural or in one.
     for (const source of [
