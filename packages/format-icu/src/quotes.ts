@@ -122,10 +122,8 @@ class Scan {
   /** A text's apostrophe: a quote, or text as FormatJS reads it. */
   apostrophe(plural: boolean): void {
     const next = this.source[this.i + 1] ?? '';
-    if (next === '#' && !plural) {
-      // FormatJS reads both as text, the parser a quote.
-      this.out[this.i + 1] = this.marks['#'];
-    } else if (next && '{}<>#'.includes(next)) {
+    // Outside a plural, FormatJS reads `'#` as text, which the main loop masks.
+    if (next && (plural ? '{}<>#' : '{}<>').includes(next)) {
       this.quote();
       return;
     }
