@@ -104,6 +104,16 @@ describe('template blocks', () => {
     expect(scanEach('A.svelte', svelte)).toStrictEqual(readsX(svelte));
   });
 
+  it('closes Vue’s `<!-->` and `<!--->`, which Svelte reads as opening a comment', () => {
+    const vue = [
+      `${VUE}<template><!--><p>{{ t.a.x() }}</p></template>`,
+      `${VUE}<template><!---><p>{{ t.a.x() }}</p></template>`,
+    ];
+    expect(scanEach('A.vue', vue)).toStrictEqual(readsX(vue));
+    const svelte = `${SVELTE}<!--><p>{t.a.y()}</p>--><p>{t.a.x()}</p>`;
+    expect(scanEach('A.svelte', [svelte])).toStrictEqual(readsX([svelte]));
+  });
+
   it('reads past a tag, a block or a mustache that never closes', () => {
     const svelte = [
       `${SVELTE}<p>{t.a.x()}</p><img src="x"`,

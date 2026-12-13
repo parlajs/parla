@@ -157,7 +157,9 @@ export function blocksOf(path: string, text: string): Blocks {
   let depth = 0;
   let i = frontmatter ? frontmatter.index + frontmatter[0].length : 0;
   while (i < text.length) {
-    const comment = text.startsWith('<!--', i) ? text.indexOf('-->', i + 4) : undefined;
+    // Vue closes `<!-->` and `<!--->`, as HTML does.
+    const from = i + (kind === 'vue' ? 2 : 4);
+    const comment = text.startsWith('<!--', i) ? text.indexOf('-->', from) : undefined;
     const past = pastExpression(text, { i, kind, depth });
     const tag = past === i && comment === undefined ? tagAt(text, { i, kind }) : undefined;
     if (comment !== undefined) {

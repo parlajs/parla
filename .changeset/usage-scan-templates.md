@@ -6,7 +6,7 @@
 fix: the usage scan reads more of Vue, Svelte and Astro templates
 
 - Svelte: keyed `each`, `await`, spread props, typed `{#snippet}` and `{@const}`.
-- Vue: handler statements, unquoted values, dynamic arguments, `.prop`, code in slot and `v-for` patterns, directives spaced around `=` or glued to a quote, classes such as `@[400px]:grid`, and `v-bind()` in a `<style>`.
+- Vue: handler statements, unquoted values, dynamic arguments, `.prop`, code in slot and `v-for` patterns, directives spaced around `=` or glued to a quote, classes such as `@[400px]:grid`, `v-bind()` in a `<style>`, and a comment `<!-->` or `<!--->` closes.
 - Astro: expressions on a `<script>` or `<style>` tag, `{/* note */}`, and a frontmatter fence with trailing blanks.
 - Vue and Svelte: a `<textarea>`'s expressions, and Vue's `<title>`'s, with no tag or comment inside.
 - All three: a tag such as `<style-switcher>`, a self-closing `<style />`, and `"<style>"` in a quote or an expression.
