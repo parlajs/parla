@@ -129,6 +129,19 @@ describe(showing, () => {
     expect(calls).toStrictEqual(['it/common', 'en/common', 'it/checkout', 'en/checkout']);
     expect(after.calls).toStrictEqual(['it/common']);
   });
+
+  it("keeps each adapter's locale until its own stop", async () => {
+    const { common, calls } = makeNamespaces();
+    const parla = createParla({ catalog });
+    const first = showing(parla, 'en');
+    const second = showing(parla, 'en');
+    await parla.switchLocale('it');
+    second();
+    second();
+    await parla.load([common]);
+    first();
+    expect(calls).toStrictEqual(['it/common', 'en/common']);
+  });
 });
 
 describe(createParla, () => {

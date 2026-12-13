@@ -2,6 +2,7 @@ import type { Locale } from './catalog.ts';
 import { namespaceIds } from './ids.ts';
 import type { Parla, ParlaOptions } from './instance.ts';
 import { screen, shown } from './instances.ts';
+import type { Screen } from './instances.ts';
 import { parlaMessage } from './message.ts';
 import type { Namespace } from './namespace.ts';
 import { again, remember } from './reads.ts';
@@ -133,7 +134,7 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
   // Not a getter: V8 keeps an object that has one, and all it closes over, until a full collection.
   const parla: Mutable<Node> & {
     readonly [shown]: typeof readOrLoad;
-    [screen]?: (() => Locale) | undefined;
+    [screen]?: Screen;
   } = {
     [shown]: readOrLoad,
     locale: known(options.locale ?? sourceLocale),
@@ -146,15 +147,15 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
       for (const [, id] of resolveList(list)) {
         loose.set(id, target);
       }
-      const promise = readOrLoad(list, target);
-      // A route's page may mount in the locale an adapter still shows, holding a switch back.
-      const onScreen = locale ?? parla[screen]?.() ?? target;
-      return (
-        onScreen === target
-          ? promise
-          : // oxlint-disable-next-line promise/prefer-await-to-then -- shorter than an async function
-            Promise.all([promise, readOrLoad(list, onScreen)]).then(([t]) => t)
-      ) as never;
+      let promise: Promise<object> = readOrLoad(list, target);
+      // A route's page may mount in a locale an adapter still shows, holding a switch back.
+      for (const [onScreen] of locale ? [] : (parla[screen] ?? [])) {
+        if (onScreen !== target) {
+          // oxlint-disable-next-line promise/prefer-await-to-then -- shorter than an async function
+          promise = Promise.all([promise, readOrLoad(list, onScreen)]).then(([t]) => t);
+        }
+      }
+      return promise as never;
     },
     loaded(list, locale = parla.locale) {
       const promise =

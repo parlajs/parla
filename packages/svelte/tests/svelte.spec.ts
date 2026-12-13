@@ -136,6 +136,30 @@ describe('@parlajs/svelte', () => {
     });
   });
 
+  it("shows a route loader's namespaces in the locale held on screen after another root unmounts", async () => {
+    const parla = createParla({ catalog: { ...catalog } });
+    await parla.load([shop]);
+    const data = Promise.withResolvers<string>();
+    page.posts = async (locale): Promise<string> =>
+      locale === 'it' ? data.promise : Promise.resolve('posts');
+    show({ parla, child: Held });
+    show({ parla, child: Held });
+    await vi.waitFor(() => {
+      expect(shown()).toBe('posts 0 Shop en posts 0 Shop en');
+    });
+    await parla.switchLocale('it');
+    flushSync();
+    await unmount(mounted.pop() as Record<string, unknown>);
+    await parla.load([extra]);
+    page.extra = true;
+    await tick();
+    expect(shown()).toBe('posts 0 Shop en Hello en');
+    data.resolve('articoli');
+    await vi.waitFor(() => {
+      expect(shown()).toBe('articoli 0 Negozio it Ciao it');
+    });
+  });
+
   it('ParlaLoad shows no pending when a switch it mounted during lands', async () => {
     const slow: typeof extra = {
       name: 'extra',
