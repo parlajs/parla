@@ -217,14 +217,20 @@ describe('ICU, against intl-messageformat', () => {
     ['{n, plural, one {#}}', 'plural of "n" has no "other"'],
     ['{n, plural, other {{g, select, a {A}}}}', 'select of "g" has no "other"'],
     ['{n, plural, =-1 {a} other {b}}', 'ICU "=-1" is no key: an exact key is 0 or more'],
-    ["{n, plural, other {{d, date, '#x'}}}", 'date style "#x" is not supported'],
-    ["{d, date, 'x}' y}", 'date style "x} y" is not supported'],
+    ["{n, plural, other {{d, date, '#x'}}}", `date style "'#x'" is not supported`],
+    ["{d, date, 'x}' y}", `date style "'x}' y" is not supported`],
+    ["{d, date, 'short'}", `date style "'short'" is not supported`],
+    ["{n, number, '%'}", `number style "'%'" is not supported`],
+    ["{n, number, #,##0'%'}", `number style "#,##0'%'" is not supported`],
+    ["{n, number, '::percent'}", `number style "'::percent'" is not supported`],
+    ["{n, number, 'per'cent}", `number style "'per'cent" is not supported`],
+    ["{n, number, '0.000'}", `number style "'0.000'" is not supported`],
     ["{d, date, 'x}", "ICU 'x quotes the rest of the message"],
     ["l'{n}", "ICU '{ quotes the rest of the message"],
     ["{n, plural, other {{g, select, other {'#'{x}}}}}", "ICU '{ quotes the rest of the message"],
     ["{n, plural, other {{g, select, other {'#'}}}}", "ICU '} quotes the rest of the message"],
     ["{n, plural, other {'# items}}", "ICU '# quotes the rest of the message"],
-    ["{d, date, '<x>'}", 'date style "<x>" is not supported'],
+    ["{d, date, '<x>'}", `date style "'<x>'" is not supported`],
   ])('rejects %s', (source, message) => {
     expect(() => icu.parse(source)).toThrow(message);
   });
