@@ -641,6 +641,31 @@ describe('usage', () => {
     expect(unused(deeper.result)).toStrictEqual([]);
   });
 
+  it('warns of an include that matches no file', async () => {
+    // Seven wildcards make past 64 variants that reach dot entries, which it leaves out.
+    const deep = 'src/*/*/*/*/*/*/*.tsx';
+    const cases: Array<[Array<string>, Array<string>]> = [
+      [
+        ['src/**', 'sorc/**', deep],
+        ['"sorc/**" matches no file', `"${deep}" matches no file`],
+      ],
+      [[], ['lists no glob, so no source is read']],
+    ];
+    for (const [include, messages] of cases) {
+      config({ include });
+      // oxlint-disable-next-line no-await-in-loop -- one build per config, over one fixture
+      const { result } = await rebuild();
+      expect(result.diagnostics.filter((d) => d.code === 'empty-include')).toStrictEqual(
+        messages.map((message) => ({
+          level: 'warning',
+          code: 'empty-include',
+          file: path.join(dir, 'parla.config.ts'),
+          message: `usage.include${include.length > 0 ? "'s" : ''} ${message}`,
+        })),
+      );
+    }
+  });
+
   it('skips a binary file, which names nothing', async () => {
     config({ include: ['src/**'], exclude: ['src/skipped/**'] });
     put('src/logo.png', "\0PNG './parla/namespaces/b.js'");

@@ -1,5 +1,4 @@
-import type { Dirent } from 'node:fs';
-import { glob, open, readFile } from 'node:fs/promises';
+import { open, readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import type { ResolvedConfig } from '../config/config.ts';
@@ -7,6 +6,7 @@ import type { Diagnostic } from '../diagnostics.ts';
 
 import { mentionedNamespaces, mentionsLoader } from './namespaces.ts';
 import type { Scan } from './scan.ts';
+import { inside, sourceFiles } from './sources.ts';
 
 /** What a namespace's sources read: keys, groups whose every key may be read, or anything. */
 export interface Used {
@@ -44,9 +44,6 @@ async function scanFile(file: string, callees: ReadonlyArray<string>): Promise<S
   return scanUsages({ path: file, text }, new Set(callees));
 }
 
-const inside = (folder: string, file: string): boolean =>
-  !path.relative(folder, file).startsWith('..');
-
 /** Whether a folder a loader reaches may hold a namespace's module: one holds the other. */
 function reachesNamespaces(
   folder: string,
@@ -63,57 +60,15 @@ function reachesNamespaces(
   return inside(dir, namespaces) || inside(namespaces, dir);
 }
 
-// The root joined to a glob is read as one, so a `[` in it would be a class.
-const literal = (folder: string): string => folder.replaceAll(/[*?[\]{}()]/g, '[$&]');
-
-// As Node's own `exclude` matches, where the file system ignores case.
-const NOCASE = ['darwin', 'win32'].includes(process.platform);
-const fold = (text: string): string => (NOCASE ? text.toLowerCase() : text);
-
-/**
- * Whether `exclude` leaves an entry out, or a folder it lies in below the root's own: a glob led by
- * `**` wherever an include reaches, others below the root.
- */
-function excluder(root: string, exclude: ReadonlyArray<string>): (entry: Dirent) => boolean {
-  // `src/gen/` names the folder, though as a glob it matches no path.
-  const globs = ['**/node_modules', ...exclude].map((pattern) => fold(pattern.replace(/\/+$/, '')));
-  const anchored = globs
-    .filter((pattern) => !pattern.startsWith('**/'))
-    .map((pattern) =>
-      path.isAbsolute(pattern) ? pattern : fold(path.join(literal(root), pattern)),
-    );
-  // Matched against each tail below the root's folders, as `**` passes no `.tmp`.
-  const anywhere = globs
-    .filter((pattern) => pattern.startsWith('**/'))
-    .map((pattern) => pattern.slice(3));
-  const matches = (file: string): boolean => {
-    const below = fold(path.relative(root, file))
-      .split(path.sep)
-      .filter((segment) => segment !== '..');
-    const tails = below.map((_, at) => below.slice(at).join(path.sep));
-    return (
-      anchored.some((pattern) => path.matchesGlob(fold(file), pattern)) ||
-      anywhere.some((pattern) => tails.some((tail) => path.matchesGlob(tail, pattern)))
-    );
-  };
-  const folders = new Map<string, boolean>();
-  const excluded = (file: string): boolean => {
-    // Node checks no folder a pattern's literal segments name, as `deep` in `src/gen/deep/**`.
-    const dir = path.dirname(file);
-    let out = folders.get(dir);
-    if (out === undefined) {
-      out = !inside(dir, root) && excluded(dir);
-      folders.set(dir, out);
-    }
-    return out || matches(file);
-  };
-  return ({ parentPath, name }) => excluded(path.resolve(root, parentPath, name));
-}
-
 /** Each namespace's usages in the files `usage` lists, and what kept the scan from reading them. */
 export async function usedKeys(
   usage: NonNullable<ResolvedConfig['usage']>,
-  { root, outDir, namespaces }: Pick<ResolvedConfig, 'root' | 'outDir' | 'namespaces'>,
+  {
+    root,
+    outDir,
+    namespaces,
+    configFile,
+  }: Pick<ResolvedConfig, 'root' | 'outDir' | 'namespaces' | 'configFile'>,
 ): Promise<{ used: Map<string, Used>; diagnostics: Array<Diagnostic> }> {
   const used = new Map<string, Used>();
   const diagnostics: Array<Diagnostic> = [];
@@ -127,18 +82,16 @@ export async function usedKeys(
   };
   // The first file whose module path, built at run time, may load any namespace's.
   let anywhere: string | undefined;
-  const files: Array<string> = [];
-  for await (const entry of glob(usage.include, {
-    cwd: root,
-    exclude: excluder(root, usage.exclude),
-    withFileTypes: true,
-  })) {
-    if (entry.isFile()) {
-      files.push(path.resolve(root, entry.parentPath, entry.name));
-    }
+  const { files, unmatched } = await sourceFiles(usage, root);
+  if (usage.include.length === 0) {
+    const message = 'usage.include lists no glob, so no source is read';
+    diagnostics.push({ level: 'warning', code: 'empty-include', file: configFile, message });
   }
-  // Once, though two includes match it; by path, as a glob's order is the file system's and a diagnostic names the first.
-  for (const file of [...new Set(files)].toSorted()) {
+  for (const pattern of unmatched) {
+    const message = `usage.include's "${pattern}" matches no file`;
+    diagnostics.push({ level: 'warning', code: 'empty-include', file: configFile, message });
+  }
+  for (const file of files) {
     // oxlint-disable-next-line no-await-in-loop -- one at a time: a large app's files at once would run out of handles
     const { usages, escaped, reaches, unscanned } = await scanFile(file, usage.callees);
     if (unscanned) {

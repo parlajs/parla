@@ -35,7 +35,8 @@ export interface WarningDiagnostic extends Located {
     | 'unknown-key'
     | 'namespace-name'
     | 'then-key'
-    | 'unused-key';
+    | 'unused-key'
+    | 'empty-include';
 }
 
 /** Says why a check did less than asked; fails nothing. */
