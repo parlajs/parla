@@ -46,6 +46,12 @@ export function segmentOf({ computed, property }: Node): Segment | undefined {
   return name === undefined ? undefined : { name, start: start + 1, end: end - 1 };
 }
 
+/** A property's name, `x`, `'x'` or `['x']`; undefined for a key computed at run time, `[x]`. */
+export const keyName = ({ computed, key }: Node): string | undefined =>
+  isNode(key)
+    ? (stringValue(key) ?? (computed ? undefined : (key['name'] as string | undefined)))
+    : undefined;
+
 /** A callee's name, `f` in `f()` or `x.f()`; undefined for any other. */
 export const calleeName = (callee: Node): string | undefined =>
   callee.type === 'Identifier' ? (callee['name'] as string) : segmentOf(callee)?.name;

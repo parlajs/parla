@@ -1,6 +1,6 @@
 import { Visitor } from 'oxc-parser';
 
-import { isNode, segmentOf, stringValue, WRAPPERS } from './ast.ts';
+import { isNode, keyName, segmentOf, WRAPPERS } from './ast.ts';
 import type { Node } from './ast.ts';
 import { FUNCTIONS, resolve } from './bindings.ts';
 import type { Binding } from './bindings.ts';
@@ -65,9 +65,6 @@ function unwrapped(node: unknown): unknown {
   }
   return current;
 }
-
-const keyName = ({ computed, key }: Node): string | undefined =>
-  computed || !isNode(key) ? undefined : ((key['name'] as string | undefined) ?? stringValue(key));
 
 /** Names a file imports by name, from any module. */
 function namedImports(program: Node): Set<string> {

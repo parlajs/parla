@@ -16,6 +16,9 @@ function scanned(text: string): { keys: Array<string>; escaped: Array<string>; a
   };
 }
 
+const loads = (text: string): ReadonlyArray<string> =>
+  scanUsages({ path: 'a.ts', text: `${IMPORTS}${text}` }).sites.loads;
+
 const each = (texts: ReadonlyArray<string>): Record<string, unknown> =>
   Object.fromEntries(texts.map((text) => [text, scanned(text)]));
 
@@ -60,5 +63,17 @@ describe('lists the scan cannot read', () => {
       'const font = await document.fonts.load("1em serif");\nshow(font);',
     ];
     expect(each(dropped)).toStrictEqual(all(dropped, { keys: [], escaped: [], any: false }));
+  });
+});
+
+describe('a `namespaces` option', () => {
+  it('is named by its key, never by a name computed at run time', () => {
+    const named = ["const page = { ['namespaces']: [a] };", "const page = { 'namespaces': [a] };"];
+    const computed = 'const page = { [namespaces]: [a] };';
+    expect([...named, computed].map((text) => [loads(text), scanned(text).escaped])).toStrictEqual([
+      [['a'], []],
+      [['a'], []],
+      [[], ['a']],
+    ]);
   });
 });
