@@ -4,6 +4,8 @@ import { isNode, segmentOf, stringValue, WRAPPERS } from './ast.ts';
 import type { Node } from './ast.ts';
 import { resolve } from './bindings.ts';
 import type { Binding } from './bindings.ts';
+import { passesOnList, treeOf } from './lists.ts';
+import type { Tree } from './lists.ts';
 import { loaderReach } from './loaders.ts';
 import { namespaceOf, namespaceOfPath } from './namespaces.ts';
 import { valuesIn } from './values.ts';
@@ -27,11 +29,10 @@ export interface Escapes {
   readonly reaches: Array<string>;
 }
 
-/** What the walk records: lists a followed load reads, members by their object, and hooks' dependencies. */
+/** What the walk records: lists a followed load reads, and members by their object. */
 interface Seen {
   readonly listed: Set<Node>;
   readonly memberOf: Map<Node, Node>;
-  readonly deps: Set<Node>;
   readonly escapes: Escapes;
 }
 
@@ -47,9 +48,6 @@ function loads(callee: Node, callees: ReadonlySet<string>): boolean {
 
 // A list a component loads: `namespaces={[a]}`, or Vue's `:namespaces="[a]"`.
 const LIST_PROP = /\s:?namespaces=["{]\s*$/;
-// Router options whose function loads before a route renders.
-const ROUTE_LOADERS = new Set(['loader', 'preload']);
-const HOOK = /^use[A-Z]/;
 
 /** What `await x`, `void x` and `(x)` hand on unchanged. */
 function unwrapped(node: unknown): unknown {
@@ -63,16 +61,6 @@ function unwrapped(node: unknown): unknown {
     current = current['argument'] ?? current['expression'];
   }
   return current;
-}
-
-/** What a function returns: its expression body, or each `return` of its block. */
-function returned(fn: unknown): Array<unknown> {
-  const body = isNode(fn) && fn.type.endsWith('FunctionExpression') ? fn['body'] : undefined;
-  if (!isNode(body) || body.type !== 'BlockStatement') {
-    return [body];
-  }
-  const statements = body['body'] as Array<Node>;
-  return statements.filter(({ type }) => type === 'ReturnStatement').map((r) => r['argument']);
 }
 
 const keyName = ({ computed, key }: Node): string | undefined =>
@@ -94,11 +82,11 @@ function namedImports(program: Node): Set<string> {
 
 function walk(program: Node, { text, callees, imports, followed }: Scanned): Seen {
   const escapes: Escapes = { namespaces: new Set(), reaches: [] };
-  const seen: Seen = { listed: new Set(), memberOf: new Map(), deps: new Set(), escapes };
+  const seen: Seen = { listed: new Set(), memberOf: new Map(), escapes };
   const named = namedImports(program);
-  // Loads whose list counts as listed though no name holds the result: dropped, or a route loader's.
+  // Loads whose list counts as listed though no name holds the result.
   const dropped = new Set<unknown>();
-  const calls: Array<[Node, Node]> = [];
+  let tree: Tree | undefined;
   const list = (node: unknown): void => {
     const elements = isNode(node) && node.type === 'ArrayExpression' ? node['elements'] : [];
     for (const element of elements as Array<unknown>) {
@@ -145,12 +133,13 @@ function walk(program: Node, { text, callees, imports, followed }: Scanned): See
     },
     Property(property): void {
       const node = property as unknown as Node;
-      const key = keyName(node);
-      if (key === 'namespaces') {
-        list(node['value']);
+      if (keyName(node) !== 'namespaces') {
+        return;
       }
-      for (const value of ROUTE_LOADERS.has(key ?? '') ? returned(node['value']) : []) {
-        dropped.add(unwrapped(value));
+      tree ??= treeOf(program);
+      const object = tree.parents.get(node);
+      if (object?.type === 'ObjectExpression' && !passesOnList(object, tree)) {
+        list(node['value']);
       }
     },
     ArrayExpression(expression): void {
@@ -162,16 +151,8 @@ function walk(program: Node, { text, callees, imports, followed }: Scanned): See
     CallExpression(expression): void {
       const call = expression as unknown as Node;
       const callee = call['callee'] as Node;
-      const args = call['arguments'] as Array<Node>;
-      const [first] = args;
+      const [first] = call['arguments'] as Array<Node>;
       loader(call);
-      const hook = callee.type === 'Identifier' ? callee['name'] : segmentOf(callee)?.name;
-      const deps = args.length === 2 ? args[1] : undefined;
-      if (HOOK.test(String(hook)) && first?.type.endsWith('FunctionExpression') && deps) {
-        for (const id of deps.type === 'ArrayExpression' ? (deps['elements'] as Array<Node>) : []) {
-          seen.deps.add(id);
-        }
-      }
       if (!loads(callee, callees) || first?.type !== 'ArrayExpression') {
         return;
       }
@@ -186,18 +167,16 @@ function walk(program: Node, { text, callees, imports, followed }: Scanned): See
       if (aliased) {
         escapes.reaches.push('');
       }
-      calls.push([call, first]);
+      // A statement is entered before the calls in it, so `dropped` already holds its own.
+      if (followed.has(call) || dropped.has(call)) {
+        list(first);
+      }
     },
     MemberExpression(expression): void {
       const node = expression as unknown as Node;
       seen.memberOf.set(node['object'] as Node, node);
     },
   }).visit(program as unknown as Parameters<Visitor['visit']>[0]);
-  for (const [call, args] of calls) {
-    if (followed.has(call) || dropped.has(call)) {
-      list(args);
-    }
-  }
   return seen;
 }
 
@@ -249,10 +228,6 @@ export function escapedNamespaces(program: Node, scanned: Scanned): Escapes {
       if (!seen.listed.has(id)) {
         seen.escapes.namespaces.add(imported);
       }
-      continue;
-    }
-    // A dependency array only compares `t`.
-    if (seen.deps.has(id)) {
       continue;
     }
     const binding = read.has(id) ? undefined : resolve(bindings, { name, position: id.start });

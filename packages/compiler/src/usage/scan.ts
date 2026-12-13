@@ -5,6 +5,7 @@ import { isNode, keyOf, memberChain, staticKeys } from './ast.ts';
 import type { Chain, Node, Segment } from './ast.ts';
 import { collectBindings, resolve } from './bindings.ts';
 import type { Binding } from './bindings.ts';
+import { hookDeps } from './deps.ts';
 import { escapedNamespaces } from './escapes.ts';
 import { mentionedNamespaces, mentionsLoader, namespaceImports } from './namespaces.ts';
 import { sitesOf } from './sites.ts';
@@ -180,6 +181,15 @@ export function scanUsages(
       read.add(member);
     }
   };
+  // A hook only compares its dependencies, so `[t.a, m]` reads no key and passes nothing on.
+  for (const dep of hookDeps(root)) {
+    const chain = memberChain(dep);
+    if (chain) {
+      markRead(chain);
+    } else if (dep.type === 'Identifier') {
+      read.add(dep);
+    }
+  }
 
   new Visitor({
     CallExpression(expression): void {

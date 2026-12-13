@@ -93,14 +93,15 @@ usage: { include: ['src/**/*.{ts,tsx,svelte,vue}'], exclude: ['src/parla/**'] },
 
 `check --unused` reads these sources as the [x18n plugin](/tooling/x18n#what-it-reads) does, and
 warns for each message none reads; without `usage` it fails. A build cuts none of them.
+`exclude` skips `node_modules`, and a glob led by `**`, wherever `include` reaches.
 `callees` names your own hooks that take a list and return `{ t }`, beside `useParla`. The scan follows
 no symbolic link: list a linked file by its real path in `include`.
 
 A key chosen at run time counts its whole group as read, and a namespace read where the scan cannot
 follow counts every key, warns for none, and names a file, as `unfollowed-read`: a list written
-elsewhere than in a `namespaces` prop or option, or a call whose result a name holds, a statement
-drops or a route's `loader` or `preload` returns; a `t`, a hook's result or a promise of `t` passed
-on, but to a hook's dependency array; `import *`, a re-export, or a mention in a file, or part of one, it cannot parse, such as `.mdx`. A
+elsewhere than in a call whose result a name holds or a statement drops, or in a `namespaces` prop
+or option the file neither reads back nor passes to a call whose result it keeps; a `t`, a hook's
+result or a promise of `t` passed on, but to a hook's dependency array; `import *`, a re-export, or a mention in a file, or part of one, it cannot parse, such as `.mdx`. A
 namespace imported through an alias, or a module path built at run time, a glob or a context whose
 folder may hold `namespaces/`, counts every namespace as read. A package others import warns for
 keys only they read, unless `include` lists their sources.

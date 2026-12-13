@@ -57,6 +57,7 @@ export interface ParlaConfig<Formats extends string = string> {
 export interface UsageConfig {
   /** Globs relative to the config. */
   include: Array<string>;
+  /** Globs relative to the config; one led by `**`, and `node_modules`, wherever `include` reaches. */
   exclude?: Array<string>;
   /** Your own hooks that take a list of namespaces and return `{ t }`, beside Parla's. */
   callees?: Array<string>;

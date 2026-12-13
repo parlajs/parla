@@ -1,3 +1,4 @@
+import type { Dirent } from 'node:fs';
 import { glob, open, readFile } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -61,8 +62,51 @@ function reachesNamespaces(
   return inside(dir, namespaces) || inside(namespaces, dir);
 }
 
-// Node joins `exclude` to `cwd` and reads the whole as a glob, so a `[` in the root would be a class.
+// The root joined to a glob is read as one, so a `[` in it would be a class.
 const literal = (folder: string): string => folder.replaceAll(/[*?[\]{}()]/g, '[$&]');
+
+// As Node's own `exclude` matches, where the file system ignores case.
+const NOCASE = ['darwin', 'win32'].includes(process.platform);
+const fold = (text: string): string => (NOCASE ? text.toLowerCase() : text);
+
+/**
+ * Whether `exclude` leaves an entry out, or a folder it lies in below the root's own: a glob led by
+ * `**` wherever an include reaches, others below the root.
+ */
+function excluder(root: string, exclude: ReadonlyArray<string>): (entry: Dirent) => boolean {
+  const globs = ['**/node_modules', ...exclude].map((pattern) => fold(pattern));
+  const anchored = globs
+    .filter((pattern) => !pattern.startsWith('**/'))
+    .map((pattern) =>
+      path.isAbsolute(pattern) ? pattern : fold(path.join(literal(root), pattern)),
+    );
+  // Matched against each tail below the root's folders, as `**` passes no `.tmp`.
+  const anywhere = globs
+    .filter((pattern) => pattern.startsWith('**/'))
+    .map((pattern) => pattern.slice(3));
+  const matches = (file: string): boolean => {
+    const below = fold(path.relative(root, file))
+      .split(path.sep)
+      .filter((segment) => segment !== '..');
+    const tails = below.map((_, at) => below.slice(at).join(path.sep));
+    return (
+      anchored.some((pattern) => path.matchesGlob(fold(file), pattern)) ||
+      anywhere.some((pattern) => tails.some((tail) => path.matchesGlob(tail, pattern)))
+    );
+  };
+  const folders = new Map<string, boolean>();
+  const excluded = (file: string): boolean => {
+    // Node checks no folder a pattern's literal segments name, as `deep` in `src/gen/deep/**`.
+    const dir = path.dirname(file);
+    let out = folders.get(dir);
+    if (out === undefined) {
+      out = !inside(dir, root) && excluded(dir);
+      folders.set(dir, out);
+    }
+    return out || matches(file);
+  };
+  return ({ parentPath, name }) => excluded(path.resolve(root, parentPath, name));
+}
 
 /** Each namespace's usages in the files `usage` lists. */
 export async function usedKeys(
@@ -83,17 +127,15 @@ export async function usedKeys(
   const files: Array<string> = [];
   for await (const entry of glob(usage.include, {
     cwd: root,
-    exclude: ['**/node_modules/**', ...usage.exclude].map((pattern) =>
-      path.isAbsolute(pattern) ? pattern : path.join(literal(root), pattern),
-    ),
+    exclude: excluder(root, usage.exclude),
     withFileTypes: true,
   })) {
     if (entry.isFile()) {
       files.push(path.resolve(root, entry.parentPath, entry.name));
     }
   }
-  // By path, as a glob's order is the file system's and a diagnostic names the first.
-  for (const file of files.toSorted()) {
+  // Once, though two includes match it; by path, as a glob's order is the file system's and a diagnostic names the first.
+  for (const file of [...new Set(files)].toSorted()) {
     // oxlint-disable-next-line no-await-in-loop -- one at a time: a large app's files at once would run out of handles
     const { usages, escaped, reaches } = await scanFile(file, usage.callees);
     if (reaches.some((folder) => reachesNamespaces(folder, { file, root, outDir }))) {

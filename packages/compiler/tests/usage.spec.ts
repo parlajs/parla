@@ -16,6 +16,8 @@ import { FORMATS } from './fixture-config.ts';
 // Glob characters in the root, which a glob must not read as a pattern.
 const dir = fileURLToPath(new URL('../../../.tmp/usage-test [acme]+(1)', import.meta.url));
 const format = path.join(dir, '../usage-test-format/counted.js');
+// Beside the root, which an include may reach.
+const shared = path.join(dir, '../usage-test-shared');
 // Outside the config's folder, so importing the config again keeps the same format object.
 const COUNTED = `${FORMATS}export const counted = { name: 'counted', parse: (source) => { globalThis.parlaUsageTest.push(source); return icu.parse(source); } };\n`;
 const parsed = globalThis as { parlaUsageTest?: Array<string> };
@@ -68,6 +70,12 @@ const { t } = useParla([a]);
 </script>
 `;
 
+/** What a file reads, as `key` or `key*` for a group. */
+const keys = (text: string): Array<string> =>
+  scanUsages({ path: 'a.tsx', text: `${IMPORTS}${text}` }).usages.map(
+    ({ key, prefix }) => `${key}${prefix ? '*' : ''}`,
+  );
+
 /** The folders a file's loaders may reach, as written. */
 const reaches = (text: string): ReadonlyArray<string> =>
   scanUsages({ path: 'a.ts', text: `${IMPORTS}${text}` }).reaches;
@@ -107,6 +115,7 @@ async function rebuild(): Promise<{ result: BuildResult; sources: Array<string> 
 function fixture(): void {
   rmSync(dir, { recursive: true, force: true });
   rmSync(path.dirname(format), { recursive: true, force: true });
+  rmSync(shared, { recursive: true, force: true });
   mkdirSync(path.dirname(format), { recursive: true });
   writeFileSync(format, COUNTED);
   put('package.json', '{ "type": "module" }');
@@ -239,25 +248,42 @@ const ready = parla.load([a]);`;
     );
   });
 
-  it('counts a list loaded where the result is dropped, returned by a route loader, or a `namespaces` prop', () => {
+  it('counts a list a load drops, or a `namespaces` prop or option holds as data', () => {
+    const route = "const route = { path: '/', meta: { namespaces: [a] } };\n";
     const listed = [
       'parla.load([a]);',
       'await parla.load([a]);',
       'void (parla.load([a]));',
       'useParla([a]);',
-      "const route = { path: '/', loader: () => parla.load([a]) };",
-      'const route = { preload: async () => {\n  return await parla.load([a]);\n} };',
-      "const route = { path: '/', meta: { namespaces: [a] } };",
+      'const route = { preload: async () => {\n  await parla.load([a]);\n} };',
+      route,
+      `${route}const router = createRouter({ routes: [route] });`,
+      "const router = createRouter({ routes: [{ path: '/', meta: { namespaces: [a] } }] });",
+      "router.addRoute({ path: '/', meta: { namespaces: [a] } });",
+      'export const page = { namespaces: [a] };',
       'const page = <ParlaLoad namespaces={[a]}><p /></ParlaLoad>;',
+      'const page = h(ParlaLoad, { namespaces: [a] }, { default: () => h(Page) });',
       'const { t } = useParla([a]);\nconst title = useMemo(() => t.a.title(), [t]);',
     ];
     const passedOn = [
       'const t = await parla.load([a]);\nshow(t);',
       'void parla.load([a]).then(show);',
+      "const route = { path: '/', loader: () => parla.load([a]) };",
+      'const route = { preload: async () => {\n  return await parla.load([a]);\n} };',
+      "export const Route = createFileRoute('/')({ loader: () => parla.load([a]) });",
+      'const route = { preload: () => parla.load([a]), component: (p) => p.data.a.title() };',
       'const route = { loader: () => parla.load([a]).then(show) };',
       'const route = { action: () => parla.load([a]) };',
       'const page = <Child list={[a]} />;',
       'const { t } = useParla([a]);\nuseMemo(() => 0, [show(t)]);',
+      'const { t } = await createPage({ namespaces: [a] });\nt.a.title();',
+      'const page = createPage(Page, { namespaces: [a] });',
+      'const o = { namespaces: [a] };\nuseParla(o.namespaces);',
+      'const o = { namespaces: [a] };\nconst { namespaces } = o;',
+      'const o = { namespaces: [a] };\nconst p = o;\nconst page = useParla(p);',
+      'const o = { namespaces: [a] };\nconst page = createPage({ ...o, path: "/" });',
+      `${route}useParla(route.meta.namespaces);`,
+      'const page = <Page options={{ namespaces: [a] }} />;',
     ];
     expect(escapedEach(listed)).toStrictEqual(Object.fromEntries(listed.map((text) => [text, []])));
     expect(escapedEach(passedOn)).toStrictEqual(
@@ -269,6 +295,16 @@ const ready = parla.load([a]);`;
       scanned('A.svelte', `${svelte}<ParlaLoad namespaces={ [a] }><p /></ParlaLoad>`).escaped,
       scanned('A.svelte', `${svelte}<Child list={[a]} />`).escaped,
     ]).toStrictEqual([[], [], ['a']]);
+  });
+
+  it('reads no key from a hook’s dependency array, which only compares', () => {
+    expect([
+      keys(
+        'const { t } = useParla([a, b]);\nuseMemo(() => t.a.title() + t.b.hello(), [t.a, t.b]);',
+      ),
+      keys('const { a: m } = await parla.load([a]);\nuseMemo(() => m.title(), [m]);'),
+      keys('const { t } = useParla([a]);\nuseMemo(() => t.a.title(), [t.a!, t.a.errors]);'),
+    ]).toStrictEqual([['title', 'hello'], ['title'], ['title']]);
   });
 
   it('tells apart a `t` per block of one function', () => {
@@ -564,6 +600,31 @@ describe('usage', () => {
       const { result } = await rebuild();
       expect(unused(result)).toStrictEqual(['a:gone', 'a:extra.p', 'b:bye']);
     }
+  });
+
+  it('excludes `node_modules` and a glob led by `**` wherever an include reaches', async () => {
+    const bye = `${IMPORTS}const { t } = useParla([a, b]);\nt.b.bye();\n`;
+    config({ include: ['src/**', '../usage-test-shared/**'], exclude: ['**/*.spec.tsx'] });
+    put('src/skipped/Other.tsx', APP);
+    put('../usage-test-shared/Gone.tsx', bye.replace('t.b.bye()', 't.a.gone()'));
+    put('../usage-test-shared/node_modules/x/Bye.tsx', bye);
+    put('../usage-test-shared/Bye.spec.tsx', bye);
+    put('src/Bye.spec.tsx', bye);
+    const { result } = await rebuild();
+    expect(unused(result)).toStrictEqual(['a:extra.p', 'b:bye']);
+  });
+
+  it('scans a file two includes list once', async () => {
+    const root = dir.replaceAll(/[*?[\]{}()]/g, '[$&]');
+    config({ include: ['src/*.tsx', path.join(root, 'src/*.tsx')] });
+    put('src/Hoisted.tsx', `${IMPORTS}const list = [a];\nuseParla(list);\n`);
+    const { result } = await rebuild();
+    expect(unfollowed(result)).toStrictEqual([
+      {
+        ...readByHoisted('a', ''),
+        message: 'read where the scan cannot follow, so every key counts as read',
+      },
+    ]);
   });
 
   it.skipIf(process.platform === 'win32')('skips a folder it cannot enter', async () => {
