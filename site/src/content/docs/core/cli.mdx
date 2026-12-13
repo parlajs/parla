@@ -103,7 +103,9 @@ elsewhere than in a call whose result a name holds or a statement drops, or in a
 or option the file neither reads back nor passes to a call whose result it keeps; a `t`, a hook's
 result or a promise of `t` passed on, but to a hook's dependency array; `import *`, a re-export, or a mention in a file, or part of one, it cannot parse, such as `.mdx`. A
 namespace imported through an alias, or a module path built at run time, a glob or a context whose
-folder may hold `namespaces/`, counts every namespace as read. A package others import warns for
+folder may hold `namespaces/`, counts every namespace as read, as does a `t` loaded from a list
+built elsewhere, `useParla(page.namespaces)`, passed on, or whose load's result no name holds and
+nothing drops: the keys such a `t` reads count. A package others import warns for
 keys only they read, unless `include` lists their sources.
 
 ## `@parlajs/compiler/vite`

@@ -5,10 +5,10 @@ import type { Node } from './ast.ts';
 import { resolve } from './bindings.ts';
 import type { Binding } from './bindings.ts';
 import type { Range } from './braces.ts';
-import { drops, passesOnList, treeOf } from './lists.ts';
+import { discards, drops, passesOnList, treeOf } from './lists.ts';
 import type { Tree } from './lists.ts';
 import { loaderReach } from './loaders.ts';
-import { namespaceOf, namespaceOfPath } from './namespaces.ts';
+import { ANY, listOf, namespaceOf, namespaceOfPath } from './namespaces.ts';
 import { valuesIn } from './values.ts';
 
 interface Scanned {
@@ -159,7 +159,18 @@ function walk(program: Node, { text, callees, imports, followed, values }: Scann
       const callee = call['callee'] as Node;
       const [first] = call['arguments'] as Array<Node>;
       loader(call);
-      if (!loads(callee, callees) || first?.type !== 'ArrayExpression') {
+      if (!loads(callee, callees) || !first) {
+        return;
+      }
+      // A list the scan cannot read may hold any namespace, as a route's data or a prop does.
+      const any = listOf(call['arguments'] as Array<Node>, imports)?.includes(ANY) === true;
+      if (any && !followed.has(call)) {
+        tree ??= treeOf(program, values);
+        if (!discards(call, tree)) {
+          escapes.reaches.push('');
+        }
+      }
+      if (first.type !== 'ArrayExpression') {
         return;
       }
       const elements = (first['elements'] as Array<unknown>).filter((element): element is Node =>
@@ -238,7 +249,11 @@ export function escapedNamespaces(program: Node, scanned: Scanned): Escapes {
     }
     const binding = read.has(id) ? undefined : resolve(bindings, { name, position: id.start });
     for (const namespace of heldBy(binding, { id, seen, scanned })) {
-      seen.escapes.namespaces.add(namespace);
+      if (namespace === ANY) {
+        seen.escapes.reaches.push('');
+      } else {
+        seen.escapes.namespaces.add(namespace);
+      }
     }
   }
   return seen.escapes;

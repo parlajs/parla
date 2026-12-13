@@ -8,7 +8,12 @@ import type { Binding } from './bindings.ts';
 import type { Range as TemplateRange } from './braces.ts';
 import { hookDeps } from './deps.ts';
 import { escapedNamespaces } from './escapes.ts';
-import { mentionedNamespaces, mentionsLoader, namespaceImports } from './namespaces.ts';
+import {
+  holdsNamespace,
+  mentionedNamespaces,
+  mentionsLoader,
+  namespaceImports,
+} from './namespaces.ts';
 import { sitesOf } from './sites.ts';
 import type { Sites } from './sites.ts';
 import { scriptView, viewName } from './templates.ts';
@@ -88,7 +93,7 @@ function keyChainOf(node: Node, bindings: ReadonlyArray<Binding>): KeyChain | un
   }
   // `t` is keyed by namespace: `t.checkout.title()`.
   const [namespace, ...key] = segments;
-  return namespace && namespaces.includes(namespace.name)
+  return namespace && holdsNamespace(namespaces, namespace.name)
     ? { ...chain, namespace: namespace.name, key }
     : undefined;
 }

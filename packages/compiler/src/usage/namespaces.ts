@@ -1,4 +1,4 @@
-import { isNode, stringValue } from './ast.ts';
+import { isNode, stringValue, WRAPPERS } from './ast.ts';
 import type { Node } from './ast.ts';
 
 // Parla writes each namespace to `namespaces/<name>.js`, so the path names it whatever the binding.
@@ -46,7 +46,7 @@ export function namespaceImports(program: Node): Map<string, string> {
 }
 
 /** `[a, b]`; undefined unless every element is an imported namespace object. */
-export function namespacesOf(
+function namespacesOf(
   arg: unknown,
   imports: ReadonlyMap<string, string>,
 ): Array<string> | undefined {
@@ -59,6 +59,36 @@ export function namespacesOf(
       : undefined,
   );
   return namespaces.every((ns) => ns !== undefined) ? namespaces : undefined;
+}
+
+/** What a `t` loaded from a list the scan cannot read holds: any namespace. */
+export const ANY = '*';
+
+/** Whether a `t` of `namespaces` holds `name`. */
+export const holdsNamespace = (namespaces: ReadonlyArray<string>, name: string): boolean =>
+  namespaces.includes(name) || namespaces.includes(ANY);
+
+// What may evaluate to a list, `page.namespaces` say: a string, an object or a function cannot.
+const LISTY = new Set([
+  'Identifier',
+  'MemberExpression',
+  'ArrayExpression',
+  'CallExpression',
+  'ConditionalExpression',
+  'LogicalExpression',
+  'AwaitExpression',
+  'ThisExpression',
+  ...WRAPPERS,
+]);
+
+/** The namespaces a call's arguments list, or `[ANY]` for its one argument the scan cannot read. */
+export function listOf(
+  args: ReadonlyArray<Node>,
+  imports: ReadonlyMap<string, string>,
+): Array<string> | undefined {
+  const [list] = args;
+  const namespaces = namespacesOf(list, imports);
+  return namespaces ?? (args.length === 1 && list && LISTY.has(list.type) ? [ANY] : undefined);
 }
 
 /** `Translations<typeof a | typeof b>` → the namespaces of `a` and `b`; undefined for anything else. */

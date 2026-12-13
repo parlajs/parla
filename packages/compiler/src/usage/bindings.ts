@@ -1,6 +1,6 @@
 import { isNode, segmentOf, stringValue, WRAPPERS } from './ast.ts';
 import type { Node } from './ast.ts';
-import { namespacesOf, translationsOf } from './namespaces.ts';
+import { holdsNamespace, listOf, translationsOf } from './namespaces.ts';
 
 /** What a name holds: a `t`, one namespace's messages, a hook's result with a `t`, or a promise of `t`. */
 type Holds =
@@ -28,7 +28,12 @@ export function resolve(
   return best;
 }
 
-const FUNCTIONS = new Set(['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression']);
+export const FUNCTIONS = new Set([
+  'FunctionDeclaration',
+  'FunctionExpression',
+  'ArrowFunctionExpression',
+]);
+
 // Where `let` and `const` are scoped, beside functions.
 const BLOCKS = new Set([
   'BlockStatement',
@@ -76,7 +81,7 @@ function boundNames(id: unknown, namespaces: ReadonlyArray<string>): Array<Named
     if (value.type !== 'Identifier') {
       return undefined;
     }
-    if (namespaces.includes(namespace)) {
+    if (holdsNamespace(namespaces, namespace)) {
       named.push({ name: value['name'] as string, namespace });
     }
   }
@@ -159,7 +164,7 @@ function called(
   { awaited, callees, imports }: Context & { awaited: boolean },
 ): Holds | undefined {
   const { callee } = node;
-  const namespaces = namespacesOf((node['arguments'] as Array<Node>)[0], imports);
+  const namespaces = listOf(node['arguments'] as Array<Node>, imports);
   if (!namespaces || !isNode(callee)) {
     return undefined;
   }

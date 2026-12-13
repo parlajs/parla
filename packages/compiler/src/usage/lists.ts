@@ -1,5 +1,6 @@
 import { isNode, segmentOf, WRAPPERS } from './ast.ts';
 import type { Node } from './ast.ts';
+import { FUNCTIONS } from './bindings.ts';
 import type { Range } from './braces.ts';
 import { valuesIn } from './values.ts';
 
@@ -67,6 +68,33 @@ const isDropped = (call: Node, tree: Tree): boolean => {
   const { parent } = outer(call, tree);
   return parent !== undefined && drops(parent, tree.values);
 };
+
+/** The function whose result `value`, its arrow body or a `return`'s argument, is. */
+function returnedBy(value: Node, { parent, tree }: { parent: Node; tree: Tree }): Node | undefined {
+  if (parent.type === 'ArrowFunctionExpression') {
+    return parent['body'] === value ? parent : undefined;
+  }
+  let node = parent.type === 'ReturnStatement' ? tree.parents.get(parent) : undefined;
+  while (node && !FUNCTIONS.has(node.type)) {
+    node = tree.parents.get(node);
+  }
+  return node;
+}
+
+/**
+ * Whether a call's result is dropped, or returned by a callback to a call whose result is: a
+ * router guard's `(to) => parla.load(to.meta.namespaces)`.
+ */
+export function discards(call: Node, tree: Tree): boolean {
+  const { value, parent } = outer(call, tree);
+  if (!parent || drops(parent, tree.values)) {
+    return parent !== undefined;
+  }
+  const callback = returnedBy(value, { parent, tree });
+  const caller = callback && tree.parents.get(callback);
+  const args = caller?.type === 'CallExpression' ? (caller['arguments'] as Array<Node>) : [];
+  return callback !== undefined && args.includes(callback) && isDropped(caller as Node, tree);
+}
 
 // Calls whose later arguments are an element's props: `h(ParlaLoad, { namespaces })`.
 const ELEMENT = /^_*(?:h|createElement|createVNode|createComponent|jsxs?|jsxDEV)$/;

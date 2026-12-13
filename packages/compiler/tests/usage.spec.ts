@@ -162,7 +162,7 @@ show(t.a);`,
     expect(escaped('const parla = useParla([a]);\nshow(parla, parla.ready);')).toStrictEqual(['a']);
     expect(
       escaped('let later;\n(0, useParla)([a]);\nuseParla();\nconst { t } = useParla([b, , b]);'),
-    ).toStrictEqual(['a', 'b']);
+    ).toStrictEqual(['a']);
     expect(escaped('const { t } = useT([a]);\nt.a.title();')).toStrictEqual(['a']);
     expect(escaped('const { t } = useT([a]);\nt.a.title();', new Set(['useT']))).toStrictEqual([]);
     expect(escaped("import * as all from './parla/namespaces/c.js';")).toStrictEqual(['c']);
@@ -227,8 +227,6 @@ const ready = parla.load([a]);`;
       'parla.load([a]).then(({ a: { title } }) => title());',
       'const p = parla.load([a]);\nshow(p);',
       'const p = parla.load([a]);\np.then(setT);',
-      'const t = await parla.load([a, common]);\nt.a.title();',
-      'const t = await parla.load([a, ...more]);\nt.a.title();',
       'function C({ list = [a] }) {\n  const { t } = useParla(list);\n}',
       'function f(t = parla.loaded([a])) {\n  return t.a.title();\n}',
       'const t = parla.loaded([a]);\nfunction C({ m = t }) {\n  return m.a.title();\n}',
@@ -239,6 +237,8 @@ const ready = parla.load([a]);`;
       'const p = parla.load([a]);\nconst t = await p;\nt.a.title();',
       'parla.load([a]).then(({ a: m }) => m.title());',
       'const { t } = await useParla([a]);\nt.a.title();',
+      'const t = await parla.load([a, common]);\nt.a.title();',
+      'const t = await parla.load([a, ...more]);\nt.a.title();',
     ];
     expect(escapedEach(passedOn)).toStrictEqual(
       Object.fromEntries(passedOn.map((text) => [text, ['a']])),

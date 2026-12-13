@@ -195,7 +195,7 @@ pick(texts);`;
     ]);
   });
 
-  it('skips a promise of t, another method, and a list with anything else', async () => {
+  it('skips a promise of t and another method', async () => {
     await expect(
       usages(`${header}
 async function mail(parla) {
@@ -203,8 +203,6 @@ async function mail(parla) {
   promise.checkout.title();
   const a = await parla.fetch([checkout]);
   a.checkout.title();
-  const b = await parla.load([checkout, ns]);
-  b.checkout.title();
   const c = await load([checkout]);
   c.checkout.title();
 }`),
@@ -366,14 +364,19 @@ function A({ code }) {
     ]);
   });
 
-  it('needs every listed namespace to be an imported namespace object', async () => {
+  it('reads a list with anything else as one that may hold any namespace', async () => {
     await expect(
       usages(`${header}
-function A() {
+async function A() {
   const { t } = useParla([checkout, 'common']);
   t.checkout.title();
+  const b = await parla.load([checkout, ns]);
+  b.common.title();
 }`),
-    ).resolves.toStrictEqual([]);
+    ).resolves.toStrictEqual([
+      { raw: 'title', namespace: 'checkout', params: [] },
+      { raw: 'title', namespace: 'common', params: [] },
+    ]);
   });
 });
 
