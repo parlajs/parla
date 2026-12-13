@@ -133,7 +133,7 @@ export function scriptView(path: string, text: string): { text: string; partial:
   ];
   // Written in order, so a `)` the next expression's `;` would overwrite makes `(a)(b)`, which parses.
   const written = new Set<number>();
-  let partial = isVue && isForeign(text);
+  let partial = found.partial || (isVue && isForeign(text));
   for (const [start, end, handler] of expressions.toSorted(([a], [b]) => a - b)) {
     if (BLANK.test(text.slice(start, end))) {
       continue;

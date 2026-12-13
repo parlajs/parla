@@ -74,6 +74,24 @@ describe('template blocks', () => {
     expect(scanEach('A.astro', astro)).toStrictEqual(readsX(astro));
   });
 
+  it('reads Astro’s frontmatter closed by an indented fence, and keeps whole one it cannot find', () => {
+    const body = `${IMPORTS}const t = await parla.load([a]);`;
+    const indented = [
+      `---\n${body}\n  ---\n<p>{t.a.x()}</p>`,
+      `---\n${body}\n\t---\n<p>{t.a.x()}</p>`,
+    ];
+    expect(scanEach('A.astro', indented)).toStrictEqual(readsX(indented));
+    const unfenced = [
+      `---${body}\n---\n<p>{t.a.x()}</p>`,
+      `---js\n${body}\n---\n<p>{t.a.x()}</p>`,
+      `---\n${body} ---\n<p>{t.a.x()}</p>`,
+    ];
+    const whole = { keys: [], escaped: ['a'] };
+    expect(scanEach('A.astro', unfenced)).toStrictEqual(
+      Object.fromEntries(unfenced.map((text) => [text, whole])),
+    );
+  });
+
   it('reads typed Svelte heads, Astro comments and Vue classes without keeping a namespace whole', () => {
     const svelte = [
       `${SVELTE}{#snippet row(item: Item)}<p>{t.a.x()}</p>{/snippet}`,

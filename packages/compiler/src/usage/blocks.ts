@@ -1,7 +1,9 @@
 import { closingBrace } from './braces.ts';
 import type { Range } from './braces.ts';
 
-const FRONTMATTER = /^\uFEFF?\s*---[ \t]*\r?\n(?<body>[\s\S]*?)\r?\n---[ \t]*/d;
+const FRONTMATTER = /^\uFEFF?\s*---[ \t]*\r?\n(?<body>[\s\S]*?)\r?\n[ \t]*---[ \t]*/d;
+// A fence with code on its line, `---import …`, which FRONTMATTER does not take.
+const FENCE = /^﻿?\s*---/;
 // `<style-switcher>` is not `<style>`.
 const TAG = /<\/?(?<name>[A-Za-z][\w:.-]*)/y;
 
@@ -115,6 +117,8 @@ interface Blocks {
   readonly styles: Array<Range>;
   readonly tags: Array<Range>;
   readonly values: Array<Range>;
+  /** An Astro frontmatter whose fences the scan cannot find. */
+  readonly partial: boolean;
 }
 
 /** Records the tag that opens at `i`, and the block it opens; where the scan goes on. */
@@ -149,9 +153,10 @@ function pastTag(
  * opens only at a tag: text in a quote, `{…}` or `{{…}}` opens none. Vue's are its top-level ones.
  */
 export function blocksOf(path: string, text: string): Blocks {
-  const found: Blocks = { blocks: [], scripts: [], styles: [], tags: [], values: [] };
   const kind = kindOf(path);
   const frontmatter = kind === 'astro' ? FRONTMATTER.exec(text) : null;
+  const partial = kind === 'astro' && !frontmatter && FENCE.test(text);
+  const found: Blocks = { blocks: [], scripts: [], styles: [], tags: [], values: [], partial };
   if (frontmatter) {
     found.blocks.push([frontmatter.index, frontmatter.index + frontmatter[0].length]);
     found.scripts.push(frontmatter.indices?.groups?.['body'] ?? [0, 0]);
