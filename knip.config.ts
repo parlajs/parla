@@ -27,7 +27,7 @@ export default defineConfig({
     },
     'packages/compiler': {
       // imported by a specifier the scan computes, as an optional peer
-      ignoreDependencies: ['svelte'],
+      ignoreDependencies: ['svelte', 'vue'],
     },
     'packages/format-icu': {
       // the types of `@messageformat/parser` import `moo`; `skipLibCheck: false` needs them

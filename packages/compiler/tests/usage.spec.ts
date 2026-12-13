@@ -483,9 +483,11 @@ const ready = parla.load([a]);`;
       'v-slot="{ z = t.a.f() }"',
       'v-for="({ y = t.a.e() }) in list"',
     ].map((attribute) => `${VUE_SCRIPT}<template><Comp ${attribute} /></template>`);
-    await expect(scannedEach('A.vue', patterns)).resolves.toStrictEqual(
-      allRead(patterns, { keys: [], escaped: ['a'] }),
-    );
+    await expect(scannedEach('A.vue', patterns)).resolves.toStrictEqual({
+      [patterns[0] ?? '']: { keys: ['d'], escaped: [] },
+      [patterns[1] ?? '']: { keys: ['f'], escaped: [] },
+      [patterns[2] ?? '']: { keys: ['e'], escaped: [] },
+    });
   });
 
   it('reads Svelte’s keyed `each`, `await`, and spread props', async () => {
@@ -559,7 +561,7 @@ const ready = parla.load([a]);`;
       '<template lang="pug">p= t.a.title()</template>',
       '<template lang=pug>p= t.a.title()</template>',
       '<template src="./a.html" />',
-      '<Child :my-t />',
+      '<template><Child :my-t /></template>',
     ].map((template) => `${VUE_SCRIPT}${template}`);
     await expect(scannedEach('A.vue', foreign)).resolves.toStrictEqual(
       allRead(foreign, { keys: [], escaped: ['a'] }),

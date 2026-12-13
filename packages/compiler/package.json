@@ -78,17 +78,22 @@
     "intl-messageformat": "12.2.0",
     "svelte": "5.59.2",
     "vite": "8.3.8",
-    "vitest": "catalog:default"
+    "vitest": "catalog:default",
+    "vue": "3.5.46"
   },
   "peerDependencies": {
     "svelte": "^5.55.1",
-    "vite": ">=6"
+    "vite": ">=6",
+    "vue": "^3.5.0"
   },
   "peerDependenciesMeta": {
     "svelte": {
       "optional": true
     },
     "vite": {
+      "optional": true
+    },
+    "vue": {
       "optional": true
     }
   },

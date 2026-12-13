@@ -18,8 +18,8 @@ async function partsOf(
   file: { path: string; text: string },
   framework: Framework,
 ): Promise<TemplateParts | undefined> {
-  if (framework !== 'svelte') {
-    return templateParts(file.path, file.text);
+  if (framework === 'astro') {
+    return templateParts(file.text);
   }
   const parse = await parserOf(framework);
   if (!parse) {

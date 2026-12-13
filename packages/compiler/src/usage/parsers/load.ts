@@ -2,11 +2,13 @@ import type { TemplateParts } from '../view.ts';
 
 import type { Framework } from './missing.ts';
 import { svelteParser } from './svelte.ts';
+import { vueParser } from './vue.ts';
 
 export type TemplateParser = (text: string) => TemplateParts;
 
 const PARSERS: Partial<Record<Framework, () => Promise<TemplateParser>>> = {
   svelte: svelteParser,
+  vue: vueParser,
 };
 
 const loaded = new Map<Framework, Promise<TemplateParser | undefined>>();

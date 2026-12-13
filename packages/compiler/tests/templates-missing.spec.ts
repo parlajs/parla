@@ -15,25 +15,38 @@ vi.mock(import('../src/usage/parsers/peer.ts'), () => ({
 const dir = fileURLToPath(new URL('../../../.tmp/templates-missing-test', import.meta.url));
 
 const IMPORTS = "import { a } from './parla/namespaces/a.js';\n";
-const SVELTE = `<script>\nimport { useParla } from '@parlajs/svelte';\n${IMPORTS}const { t } = useParla([a]);\nconst x = t.a;\n</script>\n<p>{t.a.x()}</p>`;
+const SCRIPT = `import { useParla } from '@parlajs/vue';\n${IMPORTS}const { t } = useParla([a]);\nconst x = t.a;\n`;
+
+/** A file per framework, whose script reads `a` once. */
+const FILES = {
+  svelte: `<script>\n${SCRIPT}</script>\n<p>{t.a.x()}</p>`,
+  vue: `<script setup>\n${SCRIPT}</script>\n<template><p>{{ t.a.x() }}</p></template>`,
+} as const;
+
+const frameworks = Object.keys(FILES) as Array<keyof typeof FILES>;
 
 describe('a template whose framework’s compiler is not installed', () => {
   it('counts what the file names as read, and names its framework', async () => {
-    const scan = await scanUsages({ path: 'A.svelte', text: SVELTE });
-    expect([scan.usages, [...scan.escaped], scan.missing, scan.unscanned]).toStrictEqual([
-      [],
-      ['a'],
-      'svelte',
-      undefined,
-    ]);
-    await expect(frozenReads('A.svelte', SVELTE)).resolves.toStrictEqual([]);
+    const scans = await Promise.all(
+      frameworks.map(async (framework) => {
+        const file = `A.${framework}`;
+        const scan = await scanUsages({ path: file, text: FILES[framework] });
+        const frozen = await frozenReads(file, FILES[framework]);
+        return [scan.usages, [...scan.escaped], scan.missing, scan.unscanned, frozen];
+      }),
+    );
+    expect(scans).toStrictEqual(
+      frameworks.map((framework) => [[], ['a'], framework, undefined, []]),
+    );
   });
 
   it('warns once per framework, naming its first file', async () => {
     rmSync(dir, { recursive: true, force: true });
     mkdirSync(path.join(dir, 'src'), { recursive: true });
-    for (const file of ['A.svelte', 'B.svelte']) {
-      writeFileSync(path.join(dir, 'src', file), SVELTE);
+    for (const framework of frameworks) {
+      for (const name of ['A', 'B']) {
+        writeFileSync(path.join(dir, 'src', `${name}.${framework}`), FILES[framework]);
+      }
     }
     const usage = { include: ['src/**'], exclude: [], callees: ['useParla'] };
     const config = {
@@ -45,14 +58,12 @@ describe('a template whose framework’s compiler is not installed', () => {
     const { used, diagnostics } = await usedKeys(usage, config);
     expect([[...used.keys()], diagnostics]).toStrictEqual([
       ['a'],
-      [
-        {
-          level: 'warning',
-          code: 'missing-parser',
-          file: path.join(dir, 'src/A.svelte'),
-          message: '`svelte` is not installed, so what each .svelte file names counts as read',
-        },
-      ],
+      frameworks.map((framework) => ({
+        level: 'warning',
+        code: 'missing-parser',
+        file: path.join(dir, `src/A.${framework}`),
+        message: `\`${framework}\` is not installed, so what each .${framework} file names counts as read`,
+      })),
     ]);
   });
 });

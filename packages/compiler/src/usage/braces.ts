@@ -43,10 +43,6 @@ function* outside(text: string, [start, end]: Range): Generator<number> {
   }
 }
 
-// A pattern runs code only through a default or a computed key. Read as an expression, most give
-// their keys; `{ v = t.a.b() }` fails to parse, which keeps the file's namespaces whole.
-export const RUNS = /[=[]/;
-
 /** The expression of one `{…}` whose content runs from `start` to `end`, past a spread's `...`. */
 function partOf(text: string, [start, end]: Range): Range {
   const spread = /^\s*\.\.\./.exec(text.slice(start, end))?.[0].length ?? 0;

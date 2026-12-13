@@ -124,8 +124,8 @@ describe('template blocks', () => {
 
   it('reads a Vue directive after a value or a text that ends in `=`', async () => {
     const vue = [
-      '<a href="./search?q=" :title="t.a.x()" :aria-label="t.a.x()">',
-      '<a href="#q=" :title="t.a.x()">',
+      '<a href="./search?q=" :title="t.a.x()" :aria-label="t.a.x()"></a>',
+      '<a href="#q=" :title="t.a.x()"></a>',
       '<input placeholder="@user=" :title="t.a.x()">',
       '<p title="v-if=" :title="t.a.x()" />',
       '<p class=".a=" :title="t.a.x()" />',
@@ -179,10 +179,14 @@ describe('template blocks', () => {
     const svelte = [`${SVELTE}<p title="{'<style>'}">{t.a.x()}</p><style>p {}</style>`];
     await expect(scanEach('A.svelte', svelte)).resolves.toStrictEqual(readsX(svelte));
     const vue = [
-      `${VUE}<template><p>{{ a</p><p :title="t.a.x()" /></template>`,
       `${VUE}<template><p class="l" /></template><style>.l { color: v-bind(t.a.x); }</style>`,
     ];
     await expect(scanEach('A.vue', vue)).resolves.toStrictEqual(readsX(vue));
+    // Vue reports an unclosed mustache, which takes the rest of the template.
+    const mustache = `${VUE}<template><p>{{ a</p><p :title="t.a.x()" /></template>`;
+    await expect(scanEach('A.vue', [mustache])).resolves.toStrictEqual({
+      [mustache]: { keys: [], escaped: ['a'] },
+    });
     // A head that does not parse keeps the namespace whole.
     const head = `${SVELTE}{#snippet row(item = )}{t.a.x()}{/snippet}`;
     await expect(scanEach('A.svelte', [head])).resolves.toMatchObject({
@@ -252,6 +256,8 @@ describe('template parsers', () => {
       'x',
       'y',
     ]);
+    const vue = `${VUE}<template><!-- 😀 --><p title="é😀">é😀{{ t.a.x() }}</p><p :title="t.a.y()" /></template><style>p::after { content: '😀'; color: v-bind('t.a.z()'); }</style>`;
+    await expect(keysAt('A.vue', vue)).resolves.toStrictEqual(['x', 'y', 'z']);
   });
 
   it('reads what a Svelte pattern runs past rest elements', async () => {
@@ -267,6 +273,24 @@ describe('template parsers', () => {
     const deep = `${SVELTE}${'<div>'.repeat(3000)}{t.a.x()}${'</div>'.repeat(3000)}`;
     const scan = await scanUsages({ path: 'A.svelte', text: deep });
     expect([scan.unscanned, [...scan.escaped]]).toStrictEqual([true, ['a']]);
+  });
+
+  it('reads `v-pre` content as text, as Vue does', async () => {
+    const vue = [
+      `${VUE}<template><div v-pre>{{ t.a.y() }}</div><p v-if="ok" /><p v-else :title="t.a.x()" /></template>`,
+    ];
+    await expect(scanEach('A.vue', vue)).resolves.toStrictEqual(readsX(vue));
+  });
+
+  it('keeps whole a Vue file with a loop, a slot or a style binding it cannot place', async () => {
+    const vue = [
+      '<template><li v-for="t.a.x()">{{ t.a.x() }}</li></template>',
+      '<template><Comp #default="{ x = }">{{ t.a.x() }}</Comp></template>',
+      `<template><p :title="t.a.x()" /></template><style>p { color: v-bind(/* note */ t.a.x()); }</style>`,
+    ].map((template) => `${VUE}${template}`);
+    await expect(scanEach('A.vue', vue)).resolves.toStrictEqual(
+      Object.fromEntries(vue.map((text) => [text, { keys: ['x'], escaped: ['a'] }])),
+    );
   });
 
   it('keeps whole a Svelte file with TypeScript in its markup but not in its script', async () => {
