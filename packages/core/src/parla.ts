@@ -138,13 +138,14 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
     let promise = again(reads.get(locale), list);
     if (!promise || keep) {
       const resolved = resolveList(list);
+      known(locale);
       if (keep) {
         for (const [, id] of resolved) {
           loose.add(id);
         }
       }
       if (!promise) {
-        promise = load(resolved, known(locale));
+        promise = load(resolved, locale);
         remember(reads, { list, locale, promise });
       }
     }

@@ -766,13 +766,15 @@ describe(createParla, () => {
     expect(calls).toStrictEqual(['en/common', 'it/common']);
   });
 
-  it('rejects an unknown locale to load or read', () => {
-    const { common } = makeNamespaces();
+  it('rejects an unknown locale to load or read, keeping nothing for switches', async () => {
+    const { common, calls } = makeNamespaces();
     const parla = createParla({ catalog });
     expect(() => {
       void parla.load([common], 'fr');
     }).toThrow(/unknown locale "fr"/);
     expect(() => parla.loaded([common], 'fr')).toThrow(/unknown locale "fr"/);
+    await parla.switchLocale('it');
+    expect(calls).toStrictEqual([]);
   });
 
   it('rejects an unknown locale', () => {
