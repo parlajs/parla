@@ -51,7 +51,8 @@ counts every key under it as used, as does a namespace read where the
 `parla check --unused` reads usages with the same scanner, for [unused messages](/core/cli#unused-messages).
 
 x18n reports unused messages but deletes none, as a build cuts none: the plugin's scan of each
-`parla.config.ts` keeps them from `planUnused`, so `usage.include` lists it.
+`parla.config.ts` keeps them from `x18n delete --unused` and `x18n check --fix=unsafe`, so
+`usage.include` lists it.
 
 `.astro` templates need their extension in `usage.include` too. A namespace counts only when imported from
 its `namespaces/{ns}.js`. A catalog read through [`parseFile`](/formats/writing-an-adapter#catalog-files)
