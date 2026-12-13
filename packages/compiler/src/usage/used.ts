@@ -75,7 +75,8 @@ const fold = (text: string): string => (NOCASE ? text.toLowerCase() : text);
  * `**` wherever an include reaches, others below the root.
  */
 function excluder(root: string, exclude: ReadonlyArray<string>): (entry: Dirent) => boolean {
-  const globs = ['**/node_modules', ...exclude].map((pattern) => fold(pattern));
+  // `src/gen/` names the folder, though as a glob it matches no path.
+  const globs = ['**/node_modules', ...exclude].map((pattern) => fold(pattern.replace(/\/+$/, '')));
   const anchored = globs
     .filter((pattern) => !pattern.startsWith('**/'))
     .map((pattern) =>

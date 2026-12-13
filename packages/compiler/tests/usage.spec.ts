@@ -660,8 +660,12 @@ describe('usage', () => {
     const nocase = ['darwin', 'win32'].includes(process.platform);
     const skipped = nocase ? 'SRC/Skipped' : 'src/skipped';
     put('src/skipped/deep/Bye.tsx', `${IMPORTS}const { t } = useParla([b]);\nt.b.bye();\n`);
-    for (const include of [['src/**'], ['src/App.tsx', 'src/skipped/deep/**']]) {
-      config({ include, exclude: [skipped] });
+    for (const [include, exclude] of [
+      [['src/**'], skipped],
+      [['src/App.tsx', 'src/skipped/deep/**'], skipped],
+      [['src/**'], `${skipped}/`],
+    ]) {
+      config({ include, exclude: [exclude] });
       // oxlint-disable-next-line no-await-in-loop -- one build per config, over one fixture
       const { result } = await rebuild();
       expect(unused(result)).toStrictEqual(['a:gone', 'a:extra.p', 'b:bye']);
