@@ -239,6 +239,38 @@ const ready = parla.load([a]);`;
     );
   });
 
+  it('counts a list loaded where the result is dropped, returned by a route loader, or a `namespaces` prop', () => {
+    const listed = [
+      'parla.load([a]);',
+      'await parla.load([a]);',
+      'void (parla.load([a]));',
+      'useParla([a]);',
+      "const route = { path: '/', loader: () => parla.load([a]) };",
+      'const route = { preload: async () => {\n  return await parla.load([a]);\n} };',
+      "const route = { path: '/', meta: { namespaces: [a] } };",
+      'const page = <ParlaLoad namespaces={[a]}><p /></ParlaLoad>;',
+      'const { t } = useParla([a]);\nconst title = useMemo(() => t.a.title(), [t]);',
+    ];
+    const passedOn = [
+      'const t = await parla.load([a]);\nshow(t);',
+      'void parla.load([a]).then(show);',
+      'const route = { loader: () => parla.load([a]).then(show) };',
+      'const route = { action: () => parla.load([a]) };',
+      'const page = <Child list={[a]} />;',
+      'const { t } = useParla([a]);\nuseMemo(() => 0, [show(t)]);',
+    ];
+    expect(escapedEach(listed)).toStrictEqual(Object.fromEntries(listed.map((text) => [text, []])));
+    expect(escapedEach(passedOn)).toStrictEqual(
+      Object.fromEntries(passedOn.map((text) => [text, ['a']])),
+    );
+    const svelte = `<script lang="ts">\n${IMPORTS}</script>\n`;
+    expect([
+      scanned('A.vue', `${VUE_SCRIPT}<template><ParlaLoad :namespaces="[a]" /></template>`).escaped,
+      scanned('A.svelte', `${svelte}<ParlaLoad namespaces={ [a] }><p /></ParlaLoad>`).escaped,
+      scanned('A.svelte', `${svelte}<Child list={[a]} />`).escaped,
+    ]).toStrictEqual([[], [], ['a']]);
+  });
+
   it('tells apart a `t` per block of one function', () => {
     const { usages } = scanUsages({
       path: 'a.ts',
@@ -482,6 +514,29 @@ describe('usage', () => {
     const { result } = await rebuild();
     expect(unused(result)).toStrictEqual([]);
     expect(unfollowed(result).map((d) => d.namespace)).toStrictEqual(['a', 'b']);
+  });
+
+  it('reports a namespace loaded the documented ways', async () => {
+    config({ include: ['src/**'], exclude: ['src/skipped/**'] });
+    put(
+      'src/App.tsx',
+      `${IMPORTS}const { t } = useParla([a]);\nuseMemo(() => t.a.title(), [t]);\n`,
+    );
+    put('src/route.ts', `${IMPORTS}await parla.load([a]);\n`);
+    put(
+      'src/Page.tsx',
+      `${IMPORTS}<ParlaLoad namespaces={[a]} />;\nconst m = { namespaces: [a] };\n`,
+    );
+    const { result } = await rebuild();
+    expect(unfollowed(result)).toStrictEqual([]);
+    expect(unused(result)).toStrictEqual([
+      'a:gone',
+      'a:errors.x',
+      'a:errors.y',
+      'a:extra.p',
+      'b:hello',
+      'b:bye',
+    ]);
   });
 
   it('skips a binary file, which names nothing', async () => {

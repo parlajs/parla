@@ -231,6 +231,7 @@ export function scanUsages(
   }).visit(program);
 
   const { namespaces: escaped, reaches } = escapedNamespaces(root, {
+    text: file.text,
     imports,
     bindings,
     read,

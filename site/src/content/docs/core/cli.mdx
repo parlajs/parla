@@ -97,9 +97,10 @@ warns for each message none reads; without `usage` it fails. A build cuts none o
 no symbolic link: list a linked file by its real path in `include`.
 
 A key chosen at run time counts its whole group as read, and a namespace read where the scan cannot
-follow counts every key, warns for none, and names a file, as `unfollowed-read`: a list not written
-in a call whose result a name holds, a `t`, a hook's result or a promise of `t` passed on,
-`import *`, a re-export, or a mention in a file, or part of one, it cannot parse, such as `.mdx`. A
+follow counts every key, warns for none, and names a file, as `unfollowed-read`: a list written
+elsewhere than in a `namespaces` prop or option, or a call whose result a name holds, a statement
+drops or a route's `loader` or `preload` returns; a `t`, a hook's result or a promise of `t` passed
+on, but to a hook's dependency array; `import *`, a re-export, or a mention in a file, or part of one, it cannot parse, such as `.mdx`. A
 namespace imported through an alias, or a module path built at run time, a glob or a context whose
 folder may hold `namespaces/`, counts every namespace as read. A package others import warns for
 keys only they read, unless `include` lists their sources.
