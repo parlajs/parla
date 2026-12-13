@@ -56,6 +56,15 @@ const wrap =
 const times = (count: number, part: (n: number) => string): string =>
   Array.from({ length: count }, (_, n) => part(n)).join('');
 
+/** `depth` levels, the first outermost, each holding the next. */
+function nest(depth: number, level: (n: number, inner: string) => string): string {
+  let source = 'x';
+  for (let n = depth - 1; n >= 0; n -= 1) {
+    source = level(n, source);
+  }
+  return source;
+}
+
 describe('ICU, against intl-messageformat', () => {
   it.each([
     '{d, date, medium}',
@@ -162,6 +171,8 @@ describe('ICU, against intl-messageformat', () => {
     '{n, plural, =1 {A} other {{n, selectordinal, one {#st} two {#nd} other {#th}}}}',
     '{n, plural, =0 {A} other {{n, plural, offset:1 one {# item} other {# items}}}}',
     '{n, plural, one {{n, plural, =1 {A} other {B}}} other {C}}',
+    '{n, plural, one {a} other {b}}{n, plural, =1 {c} other {d}}{n, plural, =2 {e} other {f}}',
+    '{n, plural, one {a} other {{n, plural, =2 {b} other {{n, plural, one {c} other {{n, plural, =21 {d} other {e}}}}}}}}',
   ])('keeps the text of each selector on one argument: %s', (source) => {
     for (const [n, g] of [
       [0, 'a'],
@@ -180,6 +191,51 @@ describe('ICU, against intl-messageformat', () => {
     expect(compileMessage(model, { scope: new ModuleScope() }).body.length).toBeLessThan(500);
     for (const n of [0, 1, 13, 14]) {
       expect(run(icu, { source, params: { n } })).toBe(formatJs(source, { n }));
+    }
+  });
+
+  it('reads a plural within one of its argument as the key that one took', () => {
+    const source = nest(
+      10,
+      (n, inner) => `{${n % 2 ? 'n' : 'm'}, plural, =${n} {a${n}} other {${inner}#}}`,
+    );
+    const start = performance.now();
+    expect(icu.parse(source)).toMatchObject({ variants: { length: 36 } });
+    // Each key copied the plurals within: this took 10 s and 2.5 GB.
+    expect(performance.now() - start).toBeLessThan(1000);
+    for (const [n, m] of [
+      [1, 0],
+      [3, 2],
+      [5, 8],
+      [7, 7],
+    ]) {
+      expect(run(icu, { source, params: { n, m } })).toBe(formatJs(source, { n, m }));
+    }
+  });
+
+  it.each([
+    [
+      2601,
+      nest(100, (n, inner) =>
+        n % 2
+          ? `{n, plural, =${n} {a} other {${inner}}}`
+          : `{g, select, k${n} {a} other {${inner}}}`,
+      ),
+    ],
+  ])('converts %i variants of selectors in each other fast', (variants, source) => {
+    const start = performance.now();
+    expect(icu.parse(source)).toMatchObject({ variants: { length: variants } });
+    // Copied for each key, then each copy read in every variant, these took seconds.
+    expect(performance.now() - start).toBeLessThan(400);
+    for (const [n, g] of [
+      [1, 'k0'],
+      [3, 'k2'],
+      [8, 'k12'],
+      [9, 'z'],
+    ]) {
+      expect(run(icu, { source, params: { n, g, h: g, k: g } })).toBe(
+        formatJs(source, { n, g, h: g, k: g }),
+      );
     }
   });
 
@@ -393,6 +449,10 @@ describe('ICU, against intl-messageformat', () => {
       `${times(14, (n) => `{n${n}, plural, one {a} other {`)}b${times(14, () => '}}')}`,
     ],
     ['of selects', times(5, (n) => `{n${n}, select, ${times(7, (k) => `k${k} {a} `)}other {b}}`)],
+    [
+      'that share keys',
+      `${times(100, (k) => `{n, plural, =${k} {a} other {b}}`)}${times(100, (k) => `{m, plural, =${k} {a} other {b}}`)}`,
+    ],
   ])('rejects over 10,000 variants of selectors %s', (_, source) => {
     expect(() => icu.parse(source)).toThrow('over 10000 variants: split the message');
   });
@@ -419,6 +479,18 @@ describe('ICU, against intl-messageformat', () => {
     [4, '{n, plural, one {a} other {b}}{n, plural, =1 {X} other {Y}}'],
     [6, '{n, plural, =0 {a} other {{g, select, x {{n, plural, one {b} other {c}}} other {d}}}}'],
     [6, '{g, select, x {{n, plural, =0 {a} other {{n, plural, one {b} other {c}}}}} other {d}}'],
+    [
+      36,
+      nest(
+        6,
+        (n, inner) => `{${n % 2 ? 'n' : 'm'}, plural, ${ARABIC.replace('{f}', `{${inner}}`)}}`,
+      ),
+    ],
+    [28, times(14, (n) => `{n, plural, ${n ? `=${n}` : 'one'} {a${n}} other {b${n}}}`)],
+    [
+      26,
+      nest(24, (n, inner) => `{n, plural, ${n % 2 ? `=${n}` : 'one'} {a${n}} other {${inner}}}`),
+    ],
   ])('takes %i variants', (variants, source) => {
     expect(icu.parse(source)).toMatchObject({ variants: { length: variants } });
   });

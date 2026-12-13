@@ -2,9 +2,12 @@ import type { Select, SelectCase, Token } from '@messageformat/parser';
 
 import { limitVariants } from './variants.ts';
 
+/** Selectors the converter could read as one, but for their keys. */
+export const groupOf = ({ type, arg, pluralOffset }: Select): string =>
+  JSON.stringify([type, arg, pluralOffset]);
+
 /** Selectors the converter joins into one. */
-const alike = (a: Select, b: Select): boolean =>
-  a.type === b.type && a.arg === b.arg && a.pluralOffset === b.pluralOffset;
+const alike = (a: Select, b: Select): boolean => groupOf(a) === groupOf(b);
 
 /** Selectors like `plural` that `token` holds can join it: past another plural, `#` would read that one. */
 const opens = (plural: Select, token: Token): token is Select =>
@@ -83,7 +86,7 @@ export function joinNested(
     }
     const cases = joined(token) ?? token.cases;
     // Each case copies the selectors within: count variants down the path before they multiply.
-    const group = JSON.stringify([token.type, token.arg, token.pluralOffset]);
+    const group = groupOf(token);
     const inner = new Map(path).set(group, Math.max(path.get(group) ?? 0, cases.length));
     limitVariants([...inner.values()].reduce((a, b) => a * b, 1));
     return { ...token, cases: cases.map((c) => ({ ...c, tokens: joinNested(c.tokens, inner) })) };

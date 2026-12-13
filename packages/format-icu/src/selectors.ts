@@ -1,39 +1,44 @@
 import type { Select, SelectCase, Token } from '@messageformat/parser';
 import type { Model } from 'messageformat';
 
-import { caseFor } from './nested.ts';
+import { caseFor, groupOf } from './nested.ts';
 import { limitVariants } from './variants.ts';
 
-/** Selectors the converter could read as one, but for their keys. */
-const groupOf = ({ type, arg, pluralOffset }: Select): string =>
-  JSON.stringify([type, arg, pluralOffset]);
-
-/** Every selector within `tokens`, by `groupOf`. */
-function groups(
-  tokens: ReadonlyArray<Token>,
-  out = new Map<string, Array<Select>>(),
-): Map<string, Array<Select>> {
+/** Every selector within `tokens`. */
+function selectorsIn(tokens: ReadonlyArray<Token>, out: Array<Select> = []): Array<Select> {
   for (const token of tokens) {
     if ('cases' in token) {
-      const group = out.get(groupOf(token)) ?? [];
-      out.set(groupOf(token), group);
-      group.push(token);
+      out.push(token);
       for (const c of token.cases) {
-        groups(c.tokens, out);
+        selectorsIn(c.tokens, out);
       }
     }
   }
   return out;
 }
 
-/** The keys of each group whose selectors all read every one of them as they would alone. */
-function sharedKeys(tokens: ReadonlyArray<Token>): Map<string, Array<string>> {
-  const out = new Map<string, Array<string>>();
-  for (const [group, selectors] of groups(tokens)) {
-    const keys = [...new Set(selectors.flatMap((s) => s.cases.map((c) => c.key)))];
-    if (selectors.every((s) => keys.every((key) => caseFor(s, key)))) {
-      out.set(group, keys);
+/** Each selector's keys: its party's, selectors of its group that each read every key as alone. */
+function sharedKeys(tokens: ReadonlyArray<Token>): Map<Select, ReadonlySet<string>> {
+  const parties = new Map<string, Array<{ keys: Set<string>; members: Array<Select> }>>();
+  const out = new Map<Select, ReadonlySet<string>>();
+  for (const s of selectorsIn(tokens)) {
+    const own = s.cases.map((c) => c.key);
+    const list = parties.get(groupOf(s)) ?? [];
+    parties.set(groupOf(s), list);
+    // Not one party per group: `=2` is the locale's in a plural with `one`, so that one alone would split all.
+    const party = list.find(
+      ({ keys, members }) =>
+        [...keys].every((key) => caseFor(s, key)) &&
+        members.every((m) => own.every((key) => keys.has(key) || caseFor(m, key))),
+    ) ?? { keys: new Set<string>(), members: [] };
+    if (party.members.length === 0) {
+      list.push(party);
     }
+    party.members.push(s);
+    for (const key of own) {
+      party.keys.add(key);
+    }
+    out.set(s, party.keys);
   }
   return out;
 }
@@ -54,37 +59,47 @@ export function splitSelectors(tokens: ReadonlyArray<Token>): Split {
   const names = new Map<string, string>();
   const aliases = new Map<string, string>();
   let variants = 1;
-  const walk = (list: ReadonlyArray<Token>): Array<Token> =>
+  const nameOf = (token: Select, keys: ReadonlyArray<string>): string => {
+    const id = JSON.stringify([groupOf(token), [...keys].sort()]);
+    let name = names.get(id);
+    if (name === undefined) {
+      // A space: no argument's name has one.
+      name = [...names.values()].includes(token.arg) ? `${token.arg} ${names.size}` : token.arg;
+      names.set(id, name);
+      if (name !== token.arg) {
+        aliases.set(name, token.arg);
+      }
+      // Before the converter writes a message's text once per variant.
+      variants *= keys.length;
+      limitVariants(variants);
+    }
+    return name;
+  };
+  // `fixed` holds the key each name on the path read: one within reads it too, so takes only that case.
+  const walk = (list: ReadonlyArray<Token>, fixed: ReadonlyMap<string, string>): Array<Token> =>
     list.map((token): Token => {
       if (!('cases' in token)) {
         return token;
       }
       const own = new Set(token.cases.map((c) => c.key));
-      const added = (shared.get(groupOf(token)) ?? [])
-        .filter((key) => !own.has(key))
-        .map((key) => ({ ...(caseFor(token, key) as SelectCase), key }));
-      const cases = [...token.cases, ...added];
-      const id = JSON.stringify([
-        token.type,
-        token.arg,
-        token.pluralOffset,
-        cases.map((c) => c.key).sort(),
-      ]);
-      let name = names.get(id);
-      if (name === undefined) {
-        // A space: no argument's name has one.
-        name = [...names.values()].includes(token.arg) ? `${token.arg} ${names.size}` : token.arg;
-        names.set(id, name);
-        if (name !== token.arg) {
-          aliases.set(name, token.arg);
-        }
-        // Before the converter writes a message's text once per variant.
-        variants *= cases.length;
-        limitVariants(variants);
-      }
-      return { ...token, arg: name, cases: cases.map((c) => ({ ...c, tokens: walk(c.tokens) })) };
+      const party = shared.get(token) as ReadonlySet<string>;
+      const keys = [...own, ...[...party].filter((key) => !own.has(key))];
+      const name = nameOf(token, keys);
+      const key = fixed.get(name);
+      const cases = (key === undefined ? keys : [key]).map((k) => ({
+        ...(caseFor(token, k) as SelectCase),
+        key: k,
+      }));
+      return {
+        ...token,
+        arg: name,
+        cases: cases.map((c) => ({
+          ...c,
+          tokens: walk(c.tokens, new Map(fixed).set(name, c.key)),
+        })),
+      };
     });
-  return { tokens: walk(tokens), aliases };
+  return { tokens: walk(tokens, new Map()), aliases };
 }
 
 /** An alias reads its argument, declared first so that it takes none of the argument's options. */
