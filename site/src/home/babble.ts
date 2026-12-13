@@ -26,6 +26,12 @@ const turns = (...degs: Array<number>): Array<Keyframe> =>
 const syllable = { upper: turns(0, 14, 0), lower: turns(0, -18, 0) };
 const yell = { upper: turns(20, 24, 20), lower: turns(-26, -32, -26) };
 
+/** A voice says a word in about 250 ms plus 150 per syllable, as macOS's do. */
+const syllableMs = (syllables: number): number => (250 + 150 * syllables) / syllables;
+
+/** Speech swells the bubble with each syllable. */
+const swell: Array<Keyframe> = ['1 1', '1.04 1.06', '1 1'].map((scale) => ({ scale }));
+
 /** A scream jumps with each syllable. */
 const jump: Array<Keyframe> = [0, -4, 0].map((px) => ({ translate: `0 ${px}px` }));
 
@@ -35,17 +41,25 @@ function shown(): number {
   return typeof time === 'number' ? Math.floor(time / (SAY * 1000)) % speaks.length : 0;
 }
 
-/** Speaks the word, then calls `done`. */
-function say({ lang, text, pitch = 1 }: Word, done: () => void): void {
+/** Speaks the word, calling `start` as the voice starts, or at once without one, and `end` after. */
+function say(
+  { lang, text, pitch = 1 }: Word,
+  { start, end }: { start: () => void; end: () => void },
+): void {
   if (!('speechSynthesis' in globalThis)) {
+    start();
     return;
   }
   speechSynthesis.cancel();
   const utterance = new SpeechSynthesisUtterance(text);
   utterance.lang = lang;
   utterance.pitch = pitch;
-  utterance.addEventListener('end', done);
-  utterance.addEventListener('error', done);
+  utterance.addEventListener('start', start);
+  utterance.addEventListener('end', end);
+  utterance.addEventListener('error', () => {
+    start();
+    end();
+  });
   speechSynthesis.speak(utterance);
 }
 
@@ -63,15 +77,23 @@ function write(word: SVGTextElement, { lang, text }: Word): void {
 
 /** The logo's easter egg: "parla" is Italian for "speaks", so a click says it in the bubble's language. */
 export function babbleOnClick({ logo, word }: { logo: HTMLElement; word: SVGTextElement }): void {
+  const bubble = logo.querySelector('.home-bubble');
   const lips = {
     upper: logo.querySelector('.home-upper-lip'),
     lower: logo.querySelector('.home-lower-lip'),
   };
   let recent: Array<number> = [];
   let back: ReturnType<typeof setTimeout> | undefined;
+  let last = -1;
+  let lastAt = -Infinity;
   logo.addEventListener('click', (event) => {
     recent = [...recent.filter((at) => event.timeStamp - at < RAGE), event.timeStamp];
-    const [lang, text] = speaks[shown()];
+    // Quick clicks run ahead of the bubble, which holds a word for 2 s, rather than repeat it
+    const now = shown();
+    const ahead = (last - now + speaks.length) % speaks.length < speaks.length / 2;
+    last = event.timeStamp - lastAt < SHOW && ahead ? (last + 1) % speaks.length : now;
+    lastAt = event.timeStamp;
+    const [lang, text, syllables] = speaks[last];
     const screaming = recent.length >= SCREAM_AT;
     const spoken = screaming ? scream : { lang, text };
     write(word, spoken);
@@ -82,7 +104,9 @@ export function babbleOnClick({ logo, word }: { logo: HTMLElement; word: SVGText
     for (const animation of logo.getAnimations({ subtree: true })) {
       animation.cancel();
     }
-    const timing = { duration: screaming ? 120 : 450, iterations: Infinity };
+    const timing = screaming
+      ? { duration: 120, iterations: Infinity }
+      : { duration: syllableMs(syllables), iterations: syllables, easing: 'ease-in-out' };
     const talking = still
       ? []
       : [
@@ -93,15 +117,30 @@ export function babbleOnClick({ logo, word }: { logo: HTMLElement; word: SVGText
                 logo.animate(shake, { duration: 500, easing: 'ease-out' }),
                 logo.animate(jump, timing),
               ]
-            : []),
+            : [bubble?.animate(swell, timing)]),
         ];
+    for (const animation of talking) {
+      animation?.pause();
+    }
 
     const hush = (): void => {
       for (const animation of talking) {
         animation?.cancel();
       }
     };
-    say(spoken, hush);
+    say(spoken, {
+      start: () => {
+        for (const animation of talking) {
+          animation?.play();
+        }
+      },
+      // A word's mouth runs its syllables out; a scream's has none to count
+      end: () => {
+        if (screaming) {
+          hush();
+        }
+      },
+    });
     clearTimeout(back);
     back = setTimeout(() => {
       hush();

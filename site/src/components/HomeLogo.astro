@@ -25,7 +25,7 @@ const cutout = icon.slice(outline.length);
           <path d={cutout} clip-path="url(#home-lower-lip)" class="home-lower-lip" />
         </mask>
       </defs>
-      <path d={outline} mask="url(#home-mouth)" />
+      <g class="home-bubble"><path d={outline} mask="url(#home-mouth)" /></g>
       <path d={wordmark} class="home-wordmark" />
       <text x="130" y="79" class="home-word" aria-hidden="true"></text>
     </svg>
@@ -79,9 +79,15 @@ const cutout = icon.slice(outline.length);
   }
 
   /* The brace's point is the mouth: its tip lifts, and its lower half drops as a jaw */
+  .home-bubble,
   .home-upper-lip,
   .home-lower-lip {
     transform-box: view-box;
+  }
+
+  /* It swells from its tail, which stays put */
+  .home-bubble {
+    transform-origin: 9px 116px;
   }
 
   /* Hinged at the cut's corner, so it turns into the brace rather than off it */
