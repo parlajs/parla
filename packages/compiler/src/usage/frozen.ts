@@ -2,7 +2,8 @@ import { parseSync } from 'oxc-parser';
 
 import { isNode, stringValue } from './ast.ts';
 import type { Node } from './ast.ts';
-import { blocksOf, scriptView, viewName } from './templates.ts';
+import { blocksOf } from './blocks.ts';
+import { scriptView, viewName } from './templates.ts';
 
 // React renders a component anew, so only these adapters hand out a `t` that a component reads once.
 const FOLLOWING = new Set(['@parlajs/solid', '@parlajs/svelte', '@parlajs/vue']);

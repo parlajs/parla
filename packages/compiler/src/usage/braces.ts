@@ -112,6 +112,16 @@ function partsOf(text: string, [start, end]: Range): Array<Range> {
   }
 }
 
+/** Where the bracket that opens at `i` closes: unclosed, at the end, which fails to parse. */
+export function closingBrace(text: string, i: number): number {
+  for (const k of outside(text, [i, text.length])) {
+    if (k > i) {
+      return k;
+    }
+  }
+  return text.length;
+}
+
 /** `{expr}` in Svelte and Astro markup, past a block's keyword: `{#if expr}`, `{@html expr}`. */
 export function* braceExpressions(
   text: string,
@@ -127,14 +137,7 @@ export function* braceExpressions(
       i = block[1] - 1;
       continue;
     }
-    // Unclosed, it runs to the end, which fails to parse.
-    let j = text.length;
-    for (const k of outside(text, [i, text.length])) {
-      if (k > i) {
-        j = k;
-        break;
-      }
-    }
+    const j = closingBrace(text, i);
     yield* partsOf(text, [i + 1, j]);
     i = j;
   }

@@ -1,7 +1,8 @@
 import { parseSync } from 'oxc-parser';
 
+import { blocksOf } from './blocks.ts';
 import { braceExpressions, RUNS } from './braces.ts';
-import type { Expression, Range } from './braces.ts';
+import type { Expression } from './braces.ts';
 
 const MUSTACHE = /\{\{(?<expr>[\s\S]*?)\}\}/g;
 // A value may go unquoted, `:title=t.a.title()`, and `.title` binds a DOM property. An attribute
@@ -53,38 +54,11 @@ function* vueExpressions(text: string): Generator<Expression> {
   }
 }
 
-// An attribute may hold `>`: `generic="T extends Record<string, number>"`.
-const BLOCK =
-  /<(?<tag>script|style)(?=[\s/>])(?:[^>"']|"[^"]*"|'[^']*')*>(?<body>[\s\S]*?)<\/\k<tag>>|<!--[\s\S]*?-->/g;
 const JSX = /<script\b[^>]*\blang=["'][jt]sx["']/;
-const FRONTMATTER = /^\uFEFF?\s*---\r?\n(?<body>[\s\S]*?)\r?\n---/;
 
 /** The parser's file name: Astro's markup is JSX, as is a script in `lang="tsx"`; else TypeScript. */
 export const viewName = (path: string, text: string): string =>
   `${path}.${path.endsWith('.astro') || JSX.test(text) ? 'tsx' : 'ts'}`;
-
-/** Every script, style and comment block of a file, and the scripts' bodies among them. */
-export function blocksOf(
-  path: string,
-  text: string,
-): { blocks: Array<Range>; scripts: Array<Range> } {
-  const blocks: Array<Range> = [];
-  const scripts: Array<Range> = [];
-  const frontmatter = path.endsWith('.astro') ? FRONTMATTER.exec(text) : null;
-  for (const match of [...(frontmatter ? [frontmatter] : []), ...text.matchAll(BLOCK)]) {
-    const { body = '', tag } = match.groups ?? {};
-    const start = match.index + match[0].indexOf(body);
-    // Astro's opening tag may hold expressions: `<script define:vars={{ … }}>`.
-    const opening = tag !== undefined && path.endsWith('.astro');
-    blocks.push(
-      opening ? [start, start + body.length] : [match.index, match.index + match[0].length],
-    );
-    if (match.groups?.['body'] !== undefined && tag !== 'style') {
-      scripts.push([start, start + body.length]);
-    }
-  }
-  return { blocks, scripts };
-}
 
 /** Whether a Vue file holds what the scan cannot read: a template in Pug, or a kebab-case shorthand. */
 const isForeign = (text: string): boolean =>

@@ -1,0 +1,60 @@
+import { describe, expect, it } from 'vitest';
+
+import { scanUsages } from '../src/usage/scan.ts';
+
+const IMPORTS = "import { a } from './parla/namespaces/a.js';\n";
+const VUE = `<script setup lang="ts">\n${IMPORTS}const { t } = useParla([a]);\n</script>\n`;
+const SVELTE = `<script lang="ts">\n${IMPORTS}const { t } = useParla([a]);\n</script>\n`;
+const ASTRO = `---\n${IMPORTS}const t = await parla.load([a]);\n---\n`;
+
+/** Each file's keys and escaped namespaces, by its text, so a failure names it. */
+const scanEach = (
+  path: string,
+  texts: ReadonlyArray<string>,
+): Record<string, { keys: Array<string>; escaped: Array<string> }> =>
+  Object.fromEntries(
+    texts.map((text) => {
+      const scan = scanUsages({ path, text });
+      const keys = [...new Set(scan.usages.map(({ key }) => key))];
+      return [text, { keys, escaped: [...scan.escaped] }];
+    }),
+  );
+
+/** `scanEach`'s result when every text reads `x` alone. */
+const readsX = (texts: ReadonlyArray<string>): Record<string, unknown> =>
+  Object.fromEntries(texts.map((text) => [text, { keys: ['x'], escaped: [] }]));
+
+describe('template blocks', () => {
+  it('opens no block at a tag in a quote or an expression', () => {
+    const vue = [
+      `<template><input placeholder="<style>" /><p>{{ t.a.x() }}</p></template>\n${VUE}<style scoped>p {}</style>`,
+      `<template><p>{{ '<style>' }}</p><p>{{ t.a.x() }}</p></template>\n${VUE}<style scoped>p {}</style>`,
+      `<template><p>{{ '<!--' }}</p><p>{{ t.a.x() }}</p><!-- note --></template>\n${VUE}`,
+    ];
+    expect(scanEach('A.vue', vue)).toStrictEqual(readsX(vue));
+    const svelte = [
+      `${SVELTE}<code>{'<style>'}</code><p>{t.a.x()}</p><style>p {}</style>`,
+      `${SVELTE}<code>{'<!--'}</code><p>{t.a.x()}</p><!-- note -->`,
+      `${SVELTE}<p title="<style>">{t.a.x()}</p><style>p {}</style>`,
+    ];
+    expect(scanEach('A.svelte', svelte)).toStrictEqual(readsX(svelte));
+    const astro = [
+      `${ASTRO}<style set:html={css} /><p>{t.a.x()}</p><style>p {}</style>`,
+      `${ASTRO}<p title="<style>">{t.a.x()}</p><style>p {}</style>`,
+      `${ASTRO}<p>{'<script>'}</p><p>{t.a.x()}</p><script>const y = 1;</script>`,
+    ];
+    expect(scanEach('A.astro', astro)).toStrictEqual(readsX(astro));
+  });
+
+  it('reads only top-level blocks in Vue, and a script whose text its opening tag holds', () => {
+    const vue = [
+      `${VUE}<template><div><script>{</script><p>{{ t.a.x() }}</p></div></template>`,
+      `${VUE}<template><template v-if="ok"><i /></template><p>{{ t.a.x() }}</p></template><style>p {}</style>`,
+    ];
+    expect(scanEach('A.vue', vue)).toStrictEqual(readsX(vue));
+    const astro = [
+      `${ASTRO}<p>{t.a.x()}</p><script data-x={"if (ok) { go(); }"}>if (ok) { go(); }</script>`,
+    ];
+    expect(scanEach('A.astro', astro)).toStrictEqual(readsX(astro));
+  });
+});
