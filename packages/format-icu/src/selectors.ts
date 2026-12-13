@@ -53,7 +53,6 @@ export function splitSelectors(tokens: ReadonlyArray<Token>): Split {
   const shared = sharedKeys(tokens);
   const names = new Map<string, string>();
   const aliases = new Map<string, string>();
-  const named = new Set<string>();
   let variants = 1;
   const walk = (list: ReadonlyArray<Token>): Array<Token> =>
     list.map((token): Token => {
@@ -74,14 +73,13 @@ export function splitSelectors(tokens: ReadonlyArray<Token>): Split {
       let name = names.get(id);
       if (name === undefined) {
         // A space: no argument's name has one.
-        name = named.has(token.arg) ? `${token.arg} ${names.size}` : token.arg;
-        named.add(token.arg);
+        name = [...names.values()].includes(token.arg) ? `${token.arg} ${names.size}` : token.arg;
         names.set(id, name);
         if (name !== token.arg) {
           aliases.set(name, token.arg);
         }
         // Before the converter writes a message's text once per variant.
-        variants *= new Set(cases.map((c) => c.key)).size;
+        variants *= cases.length;
         limitVariants(variants);
       }
       return { ...token, arg: name, cases: cases.map((c) => ({ ...c, tokens: walk(c.tokens) })) };
