@@ -6,15 +6,10 @@ interface Subtags {
 
 /** Without `Intl.Locale` (Hermes), the tag's own subtags: `en-US` still matches `en`. */
 function subtags(tag: string): Subtags | undefined {
-  const [language = '', ...rest] = tag.toLowerCase().split('-');
-  if (!/^[a-z]{2,8}$/.test(language)) {
-    return undefined;
-  }
-  return {
-    language,
-    script: rest.find((s) => /^[a-z]{4}$/.test(s)),
-    region: rest.find((s) => /^(?:[a-z]{2}|\d{3})$/.test(s)),
-  };
+  // Script and region only where they stand, so an extension's `-u-nu-arab` is neither.
+  return /^(?<language>[a-z]{2,8})(?:-(?<script>[a-z]{4}))?(?:-(?<region>[a-z]{2}|\d{3}))?(?=-|$)/.exec(
+    tag.toLowerCase(),
+  )?.groups as Subtags | undefined;
 }
 
 /** `zh-TW` → `zh-Hant-TW`: the likely script and region, to compare tags that omit them. */

@@ -1025,6 +1025,9 @@ describe(matchLocale, () => {
     expect(matchLocale(['pt-BR-x-foo'], ['pt-PT', 'pt-BR'], 'en')).toBe('pt-BR');
     expect(matchLocale(['pt-PT'], ['en', 'pt-BR'], 'en')).toBe('pt-BR');
     expect(matchLocale(['1234', 'fr'], ['en', 'it'], 'en')).toBe('en');
+    // an extension's subtags are neither script nor region
+    expect(matchLocale(['sr-u-nu-latn'], ['sr-Cyrl', 'sr-Latn'], 'sr-Cyrl')).toBe('sr-Cyrl');
+    expect(matchLocale(['de-u-ca-buddhist'], ['de-CA', 'de'], 'en')).toBe('de');
   });
 });
 
@@ -1053,9 +1056,9 @@ describe(direction, () => {
     onTestFinished(() => {
       vi.unstubAllGlobals();
     });
-    const tags = ['ar', 'he-IL', 'pa-Arab', 'ur_PK'];
+    const tags = ['ar', 'he-IL', 'pa-Arab', 'ur_PK', 'ar-EG-u-nu-latn'];
     expect(tags.filter((tag) => direction(tag) !== 'rtl')).toStrictEqual([]);
-    const others = ['en', 'ar-Latn', 'zh-Hant', '1234'];
+    const others = ['en', 'ar-Latn', 'zh-Hant', '1234', 'en-US-u-nu-arab', 'en-x-arab'];
     expect(others.filter((tag) => direction(tag) !== 'ltr')).toStrictEqual([]);
   });
 });
