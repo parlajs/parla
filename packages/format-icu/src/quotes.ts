@@ -56,8 +56,10 @@ class Scan {
         out[j] = marks[MASKED[char as keyof typeof MASKED]];
       }
     }
+    // A whole code point, and no line break in a one-line error.
+    const [next = ''] = source.slice(this.i + 1);
+    const opener = /^[^\p{Cc}\p{Z}]?$/u.test(next) ? `'${next}` : "'";
     // FormatJS quotes to the end, which would drop an argument after `l'` silently.
-    const opener = source.slice(this.i, this.i + 2);
     throw new Error(
       `ICU ${opener} quotes the rest of the message: close it, or write '' for an apostrophe${near(source, this.i)}`,
     );

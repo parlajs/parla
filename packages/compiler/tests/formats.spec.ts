@@ -226,6 +226,12 @@ describe('ICU, against intl-messageformat', () => {
     ["{n, number, 'per'cent}", `number style "'per'cent" is not supported`],
     ["{n, number, '0.000'}", `number style "'0.000'" is not supported`],
     ["{d, date, 'x}", "ICU 'x quotes the rest of the message"],
+    ["{d, date, '😀x}", "ICU '😀 quotes the rest of the message"],
+    ["{d, date, '", "ICU ' quotes the rest of the message"],
+    [
+      "{d, date, '\nx}",
+      String.raw`ICU ' quotes the rest of the message: close it, or write '' for an apostrophe: "{d, date, '\nx}"`,
+    ],
     ["l'{n}", "ICU '{ quotes the rest of the message"],
     ["{n, plural, other {{g, select, other {'#'{x}}}}}", "ICU '{ quotes the rest of the message"],
     ["{n, plural, other {{g, select, other {'#'}}}}", "ICU '} quotes the rest of the message"],
