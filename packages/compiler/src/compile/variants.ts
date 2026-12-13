@@ -44,12 +44,17 @@ export function branchNeeds(
     }
     return out;
   };
-  const ids = new Set(msg.variants.map((v) => JSON.stringify(valuesOf(v))));
+  let ids: Set<string> | undefined;
   const open = msg.variants.filter((v) => keyOf(v) === null);
   // A key reads no `*` variant with a twin that has the key in place of `*`, and the same keys or
   // all `*` after it: the twin matches whenever that one does, and ranks first.
   const covers = (key: string): boolean =>
     open.every((v) => {
+      // Alone, the key's own variant is the twin.
+      if (v.keys.length === 1) {
+        return true;
+      }
+      ids ??= new Set(msg.variants.map((variant) => JSON.stringify(valuesOf(variant))));
       const same = valuesOf(v).with(at, key);
       const first = same.map((k, j) => (j > at ? null : k));
       return ids.has(JSON.stringify(same)) || ids.has(JSON.stringify(first));

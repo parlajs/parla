@@ -5,7 +5,7 @@ import type { Model } from 'messageformat';
 import type { FormatAdapter, ResolvedNamespace } from '../config/config.ts';
 import type { ErrorDiagnostic, Unplaced } from '../diagnostics.ts';
 
-import { jsonKeys } from './positions.ts';
+import { duplicateKeys } from './positions.ts';
 
 /** Groups in groups past this would overflow the stack, here or in what reads the output. */
 const MAX_DEPTH = 100;
@@ -124,7 +124,7 @@ export function readCatalog(
     return invalid(error);
   }
   if (!adapter.parseFile) {
-    for (const key of jsonKeys(text).duplicates) {
+    for (const key of duplicateKeys(text)) {
       diag({
         level: 'error',
         code: 'key-conflict',
