@@ -1,7 +1,10 @@
 import type { Loadable } from './ids.ts';
 
 /** What React's `use()` reads: `value` once fulfilled. */
-export type Settled = Promise<object> & { readonly value?: object };
+export type Settled = Promise<object> & {
+  status?: string;
+  value?: object;
+};
 
 /** The lists read so far, as a tree: one step per namespace. */
 export interface Reads {
