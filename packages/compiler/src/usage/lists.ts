@@ -1,4 +1,4 @@
-import { isNode, segmentOf, WRAPPERS } from './ast.ts';
+import { calleeName, isNode, WRAPPERS } from './ast.ts';
 import type { Node } from './ast.ts';
 import { FUNCTIONS } from './bindings.ts';
 import type { Range } from './braces.ts';
@@ -98,9 +98,6 @@ export function discards(call: Node, tree: Tree): boolean {
 
 // Calls whose later arguments are an element's props: `h(ParlaLoad, { namespaces })`.
 const ELEMENT = /^_*(?:h|createElement|createVNode|createComponent|jsxs?|jsxDEV)$/;
-
-const calleeName = (callee: Node): unknown =>
-  callee.type === 'Identifier' ? callee['name'] : segmentOf(callee)?.name;
 
 // Past this many names holding one another, a list counts as passed on.
 const DEPTH = 8;

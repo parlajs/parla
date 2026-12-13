@@ -3,7 +3,7 @@ import type { Range } from './braces.ts';
 
 const FRONTMATTER = /^\uFEFF?\s*---[ \t]*\r?\n(?<body>[\s\S]*?)\r?\n[ \t]*---[ \t]*/d;
 // A fence with code on its line, `---import …`, which FRONTMATTER does not take.
-const FENCE = /^﻿?\s*---/;
+const FENCE = /^\uFEFF?\s*---/;
 // `<style-switcher>` is not `<style>`.
 const TAG = /<\/?(?<name>[A-Za-z][\w:.-]*)/y;
 
