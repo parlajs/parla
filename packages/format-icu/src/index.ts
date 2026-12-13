@@ -1,8 +1,8 @@
-import { mf1ToMessageData } from '@messageformat/icu-messageformat-1';
 import { parse } from '@messageformat/parser';
 import type { Token } from '@messageformat/parser';
 import type { Model } from 'messageformat';
 
+import { convert } from './convert.ts';
 import { marksFor } from './marks.ts';
 import type { Marks } from './marks.ts';
 import { near } from './near.ts';
@@ -40,6 +40,6 @@ export const icu = {
     const ast = tokensOf(source, marks);
     check(ast);
     const { tokens, aliases } = splitSelectors(joinNested(keepNumbers(ast)));
-    return normalize(unalias(mf1ToMessageData(tokens), aliases), marks);
+    return normalize(unalias(convert(tokens), aliases), marks);
   },
 };

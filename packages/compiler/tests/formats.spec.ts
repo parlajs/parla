@@ -222,6 +222,14 @@ describe('ICU, against intl-messageformat', () => {
           : `{g, select, k${n} {a} other {${inner}}}`,
       ),
     ],
+    [
+      10_000,
+      nest(36, (n, inner) =>
+        n % 4
+          ? `{${'ghk'[(n % 4) - 1]}, select, k${n} {a} other {${inner}}}`
+          : `{n, plural, =${n} {a} other {${inner}}}`,
+      ),
+    ],
   ])('converts %i variants of selectors in each other fast', (variants, source) => {
     const start = performance.now();
     expect(icu.parse(source)).toMatchObject({ variants: { length: variants } });
