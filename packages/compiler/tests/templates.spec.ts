@@ -73,4 +73,20 @@ describe('template blocks', () => {
     );
     expect(scanEach('A.astro', astro)).toStrictEqual(readsX(astro));
   });
+
+  it('reads typed Svelte heads, Astro comments and Vue classes without keeping a namespace whole', () => {
+    const svelte = [
+      `${SVELTE}{#snippet row(item: Item)}<p>{t.a.x()}</p>{/snippet}`,
+      `${SVELTE}{#snippet row({ id }: Item, n: number = t.a.x())}{id}{/snippet}`,
+      `${SVELTE}{#each xs as x}{@const y: string = t.a.x()}{y}{/each}`,
+    ];
+    expect(scanEach('A.svelte', svelte)).toStrictEqual(readsX(svelte));
+    const astro = [`${ASTRO}<p>{/* note */}{t.a.x()}{// note\n}</p>`];
+    expect(scanEach('A.astro', astro)).toStrictEqual(readsX(astro));
+    const vue = [
+      `${VUE}<template><div class="@[400px]:grid">{{ t.a.x() }}</div></template>`,
+      `${VUE}<template><p title="a :t b" :class="t.a.x()" /></template>`,
+    ];
+    expect(scanEach('A.vue', vue)).toStrictEqual(readsX(vue));
+  });
 });

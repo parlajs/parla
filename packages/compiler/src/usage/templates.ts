@@ -17,13 +17,21 @@ const SHORTHAND = /(?<=[\s"'])(?::|v-bind:)(?<arg>[\w$-]+)(?=[\s/>])(?!\s*=)/g;
 // A template in Pug or another language, whose expressions the scan cannot find.
 const FOREIGN = /<template\b[^>]*\slang=["'](?!html["'])/;
 
+const within = (ranges: ReadonlyArray<Range>, at: number): boolean =>
+  ranges.some(([from, to]) => from <= at && at < to);
+
 /** `{{ expr }}`, directive values and dynamic arguments in a Vue template. */
-function* vueExpressions(text: string): Generator<Expression> {
+function* vueExpressions(
+  text: string,
+  { tags, values }: { tags: ReadonlyArray<Range>; values: ReadonlyArray<Range> },
+): Generator<Expression> {
   for (const match of text.matchAll(MUSTACHE)) {
     const expr = match.groups?.['expr'] ?? '';
     yield [match.index + 2, match.index + 2 + expr.length];
   }
-  for (const match of text.matchAll(DIRECTIVE)) {
+  // A directive is an attribute's name: `class="@[400px]:grid"` holds none.
+  const named = (at: number): boolean => within(tags, at) && !within(values, at);
+  for (const match of [...text.matchAll(DIRECTIVE)].filter(({ index }) => named(index))) {
     const { name, quote, expr = '', bare = '' } = match.groups ?? {};
     const value = quote ? expr : bare;
     const end = match.index + match[0].length - (quote ? 1 : 0);
@@ -42,18 +50,20 @@ function* vueExpressions(text: string): Generator<Expression> {
     }
     yield [start + (loop?.[0].length ?? 0), end, name === '@' || name === 'v-on'];
   }
-  for (const match of text.matchAll(DYNAMIC)) {
+  for (const match of [...text.matchAll(DYNAMIC)].filter(({ index }) => named(index))) {
     const expr = match.groups?.['expr'] ?? '';
     const end = match.index + match[0].length - 1;
     yield [end - expr.length, end];
   }
-  for (const match of text.matchAll(SHORTHAND)) {
+  for (const match of [...text.matchAll(SHORTHAND)].filter(({ index }) => named(index))) {
     const arg = match.groups?.['arg'] ?? '';
     const start = match.index + match[0].length - arg.length;
     yield [start, start + arg.length];
   }
 }
 
+// Blanks and comments, as Astro's `{/* note */}` holds.
+const BLANK = /^(?:\s|\/\*(?:[^*]|\*(?!\/))*\*\/|\/\/[^\n]*(?![^\n]))*$/;
 const CSS_BINDING = /\bv-bind\s*\(/g;
 
 /** Each `v-bind(expr)` of a Vue style, past the quotes Vue strips: `v-bind('t.a.x()')`. */
@@ -107,22 +117,23 @@ export function scriptView(path: string, text: string): { text: string; partial:
       view[i] = text[i] ?? ' ';
     }
   };
-  const { blocks, scripts, styles } = blocksOf(path, text);
+  const found = blocksOf(path, text);
+  const { blocks, scripts, styles } = found;
   for (const [start, end] of scripts) {
     copy(start, end);
   }
   const name = viewName(path, text);
   const isVue = path.endsWith('.vue');
-  const markup = isVue ? vueExpressions(text) : braceExpressions(text, blocks);
+  const markup = isVue ? vueExpressions(text, found) : braceExpressions(text, blocks);
   const expressions = [
-    ...[...markup].filter(([start]) => !blocks.some(([from, to]) => from <= start && start < to)),
+    ...[...markup].filter(([start]) => !within(blocks, start)),
     ...(isVue ? cssBindings(text, styles) : []),
   ];
   // Written in order, so a `)` the next expression's `;` would overwrite makes `(a)(b)`, which parses.
   const written = new Set<number>();
   let partial = isVue && isForeign(text);
   for (const [start, end, handler] of expressions.toSorted(([a], [b]) => a - b)) {
-    if (/^\s*$/.test(text.slice(start, end))) {
+    if (BLANK.test(text.slice(start, end))) {
       continue;
     }
     // Parenthesised: `{ on: x }` alone would be a block.

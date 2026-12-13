@@ -8,28 +8,35 @@ const TAG = /<\/?(?<name>[A-Za-z][\w:.-]*)/y;
 type Kind = 'vue' | 'svelte' | 'astro';
 const BLOCKS = /^(?:script|style)$/;
 
+interface TagEnd {
+  readonly end: number;
+  readonly selfClosing: boolean;
+  /** Its quoted values, quotes left out. */
+  readonly values: Array<Range>;
+}
+
 /** Where a tag whose name ends at `from` ends, past its `>`, and whether it closes itself. */
-function tagEnd(
-  text: string,
-  { from, kind }: { from: number; kind: Kind },
-): { end: number; selfClosing: boolean } {
+function tagEnd(text: string, { from, kind }: { from: number; kind: Kind }): TagEnd {
+  const values: Array<Range> = [];
   let last = '';
   for (let j = from; j < text.length; j += 1) {
     const c = text[j] ?? '';
     if (c === '>') {
-      return { end: j + 1, selfClosing: last === '/' };
+      return { end: j + 1, selfClosing: last === '/', values };
     }
     if ((c === '"' || c === "'") && last === '=') {
       // Svelte reads `{…}` in a quoted value, `title="{a ? 'x' : 'y'}"`.
+      const value = j + 1;
       for (j += 1; j < text.length && text[j] !== c; j += 1) {
         j = kind === 'svelte' && text[j] === '{' ? closingBrace(text, j) : j;
       }
+      values.push([value, j]);
     } else if (c === '{' && kind !== 'vue') {
       j = closingBrace(text, j);
     }
     last = /\s/.test(c) ? last : c;
   }
-  return { end: text.length, selfClosing: false };
+  return { end: text.length, selfClosing: false, values };
 }
 
 /** Where the element named `name` whose body starts at `from` closes, and where its closing tag ends. */
@@ -44,11 +51,9 @@ function closerOf(text: string, { name, from }: { name: string; from: number }):
   return [at, end === -1 ? text.length : end + 1];
 }
 
-interface Tag {
+interface Tag extends TagEnd {
   readonly name: string;
-  readonly end: number;
   readonly closing: boolean;
-  readonly selfClosing: boolean;
 }
 
 /** The tag that opens at `i`, if one does. */
@@ -73,8 +78,9 @@ function pastExpression(
   if (depth === 0 || !text.startsWith('{{', i)) {
     return i;
   }
+  // Unclosed, Vue reads it as text.
   const end = text.indexOf('}}', i + 2);
-  return end === -1 ? text.length : end + 2;
+  return end === -1 ? i + 2 : end + 2;
 }
 
 function kindOf(path: string): Kind {
@@ -84,17 +90,27 @@ function kindOf(path: string): Kind {
   return path.endsWith('.astro') ? 'astro' : 'svelte';
 }
 
+/** A template's blocks, and its tags with their quoted values. */
+interface Blocks {
+  readonly blocks: Array<Range>;
+  readonly scripts: Array<Range>;
+  readonly styles: Array<Range>;
+  readonly tags: Array<Range>;
+  readonly values: Array<Range>;
+}
+
 /**
  * Every script, style and comment block of a file, and the scripts' and styles' bodies. A block
  * opens only at a tag: text in a quote, `{…}` or `{{…}}` opens none. Vue's are its top-level ones.
  */
-export function blocksOf(
-  path: string,
-  text: string,
-): { blocks: Array<Range>; scripts: Array<Range>; styles: Array<Range> } {
-  const blocks: Array<Range> = [];
-  const scripts: Array<Range> = [];
-  const styles: Array<Range> = [];
+export function blocksOf(path: string, text: string): Blocks {
+  const { blocks, scripts, styles, tags, values }: Blocks = {
+    blocks: [],
+    scripts: [],
+    styles: [],
+    tags: [],
+    values: [],
+  };
   const kind = kindOf(path);
   const frontmatter = kind === 'astro' ? FRONTMATTER.exec(text) : null;
   if (frontmatter) {
@@ -113,6 +129,8 @@ export function blocksOf(
       blocks.push([i, end]);
       i = end;
     } else if (tag) {
+      tags.push([i, tag.end]);
+      values.push(...tag.values);
       if (kind === 'vue' && tag.name === 'template' && !tag.selfClosing) {
         depth = Math.max(0, depth + (tag.closing ? -1 : 1));
       }
@@ -133,5 +151,5 @@ export function blocksOf(
       i = Math.max(past, i + 1);
     }
   }
-  return { blocks, scripts, styles };
+  return { blocks, scripts, styles, tags, values };
 }

@@ -1,3 +1,5 @@
+import { headParts } from './heads.ts';
+
 /** A template expression's offsets; `handler` when it may hold statements, as Vue's `@click` does. */
 export type Expression = readonly [start: number, end: number, handler?: boolean];
 
@@ -102,6 +104,10 @@ function partsOf(text: string, [start, end]: Range): Array<Range> {
       return eachParts(text, [from, end]);
     case '#await':
       return awaitParts(text, [from, end]);
+    case '#snippet':
+      return headParts(text, { range: [from, end], snippet: true });
+    case '@const':
+      return headParts(text, { range: [from, end], snippet: false });
     case '': {
       // A spread attribute, `{...props}`.
       const spread = /^\s*\.\.\./.exec(text.slice(from, end))?.[0].length ?? 0;
