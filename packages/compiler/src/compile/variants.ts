@@ -1,5 +1,7 @@
 import type { Model } from 'messageformat';
 
+import type { MessageInfo } from './info.ts';
+
 /** The keys the variants give selector `at`, and whether one is the catch-all `*`. */
 export function keysAt(msg: Model.SelectMessage, at: number): { keys: Set<string>; open: boolean } {
   const keys = new Set<string>();
@@ -31,7 +33,7 @@ function addTo<K, V>(map: Map<K, Set<V>>, key: K, values: Iterable<V>): void {
  * The params each key of the `:string` selector `at` needs, `null` for any other string; `undefined`
  * when every key needs the same. `shared` are read outside any variant, `reads` by each variant.
  */
-export function branchNeeds(
+function branchNeeds(
   msg: Model.SelectMessage,
   {
     at,
@@ -88,4 +90,35 @@ export function branchNeeds(
     (set) => set.size !== sets[0]?.size || [...set].some((p) => !sets[0]?.has(p)),
   );
   return differ ? needs : undefined;
+}
+
+/** `info.branches`, when exactly one selector is a `:string` param's. */
+export function branchesOf(
+  msg: Model.SelectMessage,
+  {
+    bindings,
+    info,
+    shared,
+    reads,
+  }: {
+    bindings: ReadonlyArray<{ fn?: Model.FunctionRef; param?: string }>;
+    info: MessageInfo;
+    shared: ReadonlySet<string>;
+    reads: ReadonlyArray<Set<string>>;
+  },
+): MessageInfo['branches'] {
+  const strings = bindings.flatMap((b, i) =>
+    b.fn?.name === 'string' && b.param ? [{ i, param: b.param }] : [],
+  );
+  const [only] = strings;
+  const kinds = only && info.params.get(only.param);
+  if (
+    strings.length !== 1 ||
+    !only ||
+    kinds?.some((k) => k.kind !== 'select' && k.kind !== 'string' && k.kind !== 'any')
+  ) {
+    return undefined;
+  }
+  const needs = branchNeeds(msg, { at: only.i, shared, reads });
+  return needs && { param: only.param, needs };
 }

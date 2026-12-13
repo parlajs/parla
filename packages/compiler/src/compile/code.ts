@@ -24,6 +24,14 @@ export function checkName(name: string): void {
   }
 }
 
+export function checkMarkup(part: Model.Markup): void {
+  checkName(part.name);
+  const [option] = Object.keys(part.options ?? {});
+  if (option !== undefined) {
+    throw new CompileError(`markup {#${part.name}} takes no options: pass ${option} as a param`);
+  }
+}
+
 /** A parser that assigns a `__proto__` option sets the prototype instead, dropping the option. */
 export function checkOptions(options: object | undefined): void {
   if (options && Object.getPrototypeOf(options) !== Object.prototype) {

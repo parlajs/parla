@@ -115,6 +115,43 @@ describe('ICU', () => {
     expect(pick(['one', '3'], 7)).toBe('31');
   });
 
+  it('joins the texts of independent selectors, not a case per combination', () => {
+    const thirteen = Array.from({ length: 13 }, (_, i) => i);
+    const selects = thirteen.map((i) => `{a${i}, select, k {x${i}} other {o${i}}} `).join('');
+    const code = body(selects);
+    // 8,192 variants made 1.5 MB.
+    expect(code.length).toBeLessThan(1000);
+    expect(code).not.toMatch(/pick|switch/u);
+    const params = Object.fromEntries(thirteen.map((i) => [`a${i}`, i % 3 === 0 ? 'k' : 'z']));
+    expect(run('icu', selects, params)).toBe(
+      thirteen.map((i) => `${i % 3 === 0 ? 'x' : 'o'}${i} `).join(''),
+    );
+    const plurals =
+      '{n, plural, =0 {no file} one {# file} other {# files}} in {m, plural, one {# folder} other {# folders}}';
+    expect(body(plurals)).not.toContain('pick');
+    expect(
+      [
+        [0, 1],
+        [1, 2],
+        [5, 1],
+      ].map(([n, m]) => run('icu', plurals, { n, m })),
+    ).toStrictEqual(['no file in 1 folder', '1 file in 2 folders', '5 files in 1 folder']);
+  });
+
+  it('picks a case per combination where a text reads both keys', () => {
+    const src =
+      '{a, select, x {{b, select, y {1} other {2}}} other {{b, select, y {3} other {4}}}}';
+    expect(body(src)).toContain('pick');
+    expect(
+      [
+        ['x', 'y'],
+        ['x', 'z'],
+        ['z', 'y'],
+        ['z', 'z'],
+      ].map(([a, b]) => run('icu', src, { a, b })),
+    ).toStrictEqual(['1', '2', '3', '4']);
+  });
+
   it('supports offset plurals', () => {
     const src =
       '{n, plural, offset:1 =0 {nobody} =1 {only you} one {you and # other} other {you and # others}}';
@@ -322,6 +359,92 @@ describe('MF2', () => {
     expect(run('mf2', src, { n: 1, g: 'x' })).toBe('One');
     expect(run('mf2', src, { n: 4, g: 'female' })).toBe('She has 4');
     expect(run('mf2', src, { n: 4, g: 'x' })).toBe('4');
+  });
+
+  it('joins the texts of independent selectors, cutting text anywhere', () => {
+    const src = `.input {$n :number}
+.input {$m :number}
+.match $n $m
+one one {{{$n} day and {$m} hour}}
+one * {{{$n} day and {$m} hours}}
+* one {{{$n} days and {$m} hour}}
+* * {{{$n} days and {$m} hours}}`;
+    expect(compileMessage(mf2.parse(src)).body).not.toContain('pick');
+    expect(run('mf2', src, { n: 1, m: 2 })).toBe('1 day and 2 hours');
+    expect(run('mf2', src, { n: 3, m: 1 })).toBe('3 days and 1 hour');
+  });
+
+  it('keeps the variant listed first where exact keys tie', () => {
+    // `1.0` and `1` both match 1: which comes first depends on $g's key.
+    const src = `.input {$n :number}
+.input {$g :string}
+.match $n $g
+1.0 * {{X-}}
+1 * {{Y-}}
+1 a {{Ya}}
+1.0 a {{Xa}}
+* a {{Oa}}
+* * {{O-}}`;
+    expect(['a', 'b'].map((g) => run('mf2', src, { n: 1, g }))).toStrictEqual(['Ya', 'X-']);
+    // One number written two ways, each combination once.
+    const twice =
+      '.input {$n :number}\n.input {$g :string}\n.match $n $g\n1.0 a {{Xa}}\n1 * {{Y-}}\n* a {{Oa}}\n* * {{O-}}';
+    expect(['a', 'b'].map((g) => run('mf2', twice, { n: 1, g }))).toStrictEqual(['Xa', 'Y-']);
+  });
+
+  it("joins rich text into the variant's parts, unless markup would cross runs", () => {
+    const rt = createRuntime('en');
+    const parts = `.input {$n :number}
+.input {$m :number}
+.match $n $m
+one one {{{#b}{$n} {#i}file{/i}{/b} in {$m} folder}}
+one * {{{#b}{$n} {#i}file{/i}{/b} in {$m} folders}}
+* one {{{#b}{$n} files{/b} in {$m} folder}}
+* * {{{#b}{$n} files{/b} in {$m} folders}}`;
+    const joined = compile('mf2', parts);
+    expect(compileMessage(mf2.parse(parts)).body).not.toContain('pick');
+    expect(joined.fn({ n: 2, m: 1, b: link }, rt)).toStrictEqual([
+      { link: '2 files' },
+      ' in ',
+      '1',
+      ' folder',
+    ]);
+    expect(joined.fn({ n: 1, m: 2, b: link, i: link }, rt)).toStrictEqual([
+      { link: ['1', ' ', { link: 'file' }] },
+      ' in ',
+      '2',
+      ' folders',
+    ]);
+    // `{#i}` opens before $n's text where n is 1 and after it otherwise.
+    const crossing = `.input {$n :number}
+.input {$g :string}
+.match $n $g
+one a {{{#i}x{$m}k1{/i}}}
+one * {{{#i}x{$m}k2{/i}}}
+* a {{y{#i}{$m}k1{/i}}}
+* * {{y{#i}{$m}k2{/i}}}`;
+    expect(compileMessage(mf2.parse(crossing)).body).toContain('pick');
+    expect(compile('mf2', crossing).fn({ n: 2, g: 'a', m: 3, i: link }, rt)).toStrictEqual([
+      'y',
+      { link: '3k1' },
+    ]);
+    // Where n is not one, $n's run closes the `{#i}` before it.
+    const closing = crossing.replaceAll('{{y{#i}', '{{{#i}y{/i}{#i}z');
+    expect(compileMessage(mf2.parse(closing)).body).toContain('pick');
+    expect(compile('mf2', closing).fn({ n: 2, g: 'b', m: 3, i: link }, rt)).toStrictEqual([
+      { link: 'y' },
+      { link: 'z3k2' },
+    ]);
+  });
+
+  it('drops a selector its text never depends on', () => {
+    const same =
+      '.input {$n :number}\n.input {$g :string}\n.match $n $g\none a {{x}}\none * {{x}}\n* a {{x}}\n* * {{x}}';
+    expect(compileMessage(mf2.parse(same)).body).toBe('"x"');
+    expect(compileMessage(mf2.parse(same.replaceAll('{{x}}', '{{}}'))).body).toBe('""');
+    const one =
+      '.input {$n :number}\n.input {$g :string}\n.match $n $g\none a {{1}}\none * {{1}}\n* a {{2}}\n* * {{2}}';
+    expect(compileMessage(mf2.parse(one)).body).toBe('($.c(p["n"]) === "one" ? "1" : "2")');
   });
 
   it('formats with functions and local declarations', () => {
