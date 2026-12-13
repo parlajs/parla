@@ -30,13 +30,12 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
   const reads = new Map<string, Reads>();
   // What `loaded` may return: what this instance loaded or retained.
   const asked = new Set<number>();
-  // What switches load: what is retained, and what `load` loaded that no retain since released.
+  // What switches load: what is retained, by count, and what `load` loaded since its last retain.
   const held = new Map<number, number>();
-  // When each was last loaded, in calls to `load` and `retain`.
-  const loose = new Map<number, number>();
-  let calls = 0;
-  // Ends the running switch.
-  let replace: (() => void) | undefined;
+  const loose = new Set<number>();
+  let switches = 0;
+  // Ends the running switch's wait.
+  let replace: ((value: false) => void) | undefined;
 
   const known = (locale: Locale): Locale => {
     if (!locales.includes(locale)) {
@@ -113,7 +112,7 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
 
   // What a switch to `locale` must load first.
   const missingIn = (locale: Locale): Array<number> =>
-    [...loose.keys(), ...held.keys()].filter((id) => !isLoaded(id, locale));
+    [...loose, ...held.keys()].filter((id) => !isLoaded(id, locale));
 
   const notify = (): void => {
     for (const listener of listeners) {
@@ -128,11 +127,26 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
     }
   };
 
-  const readOrLoad = (list: ReadonlyArray<Namespace>, locale: Locale): Settled => {
+  // Settles when the next switch starts: the running one need not wait for its downloads.
+  // oxlint-disable-next-line typescript/promise-function-async -- a plain promise, to race
+  const replaced = (): Promise<false> =>
+    new Promise((resolve) => {
+      replace = resolve;
+    });
+
+  const readOrLoad = (list: ReadonlyArray<Namespace>, locale: Locale, keep?: boolean): Settled => {
     let promise = again(reads.get(locale), list);
-    if (!promise) {
-      promise = load(resolveList(list), known(locale));
-      remember(reads, { list, locale, promise });
+    if (!promise || keep) {
+      const resolved = resolveList(list);
+      if (keep) {
+        for (const [, id] of resolved) {
+          loose.add(id);
+        }
+      }
+      if (!promise) {
+        promise = load(resolved, known(locale));
+        remember(reads, { list, locale, promise });
+      }
     }
     return promise;
   };
@@ -144,13 +158,8 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
     pending: false,
     error: undefined,
     load(list, locale = parla.locale) {
-      const promise = readOrLoad(list, locale);
       // Kept for switches until a later `retain` of them is released: a route's loader loads for a component.
-      calls += 1;
-      for (const [, id] of resolveList(list)) {
-        loose.set(id, calls);
-      }
-      return promise as never;
+      return readOrLoad(list, locale, true) as never;
     },
     loaded(list, locale = parla.locale) {
       const promise =
@@ -160,10 +169,10 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
     },
     retain(list) {
       const retained = resolveList(list).map(([, id]) => id);
-      calls += 1;
-      const at = calls;
       for (const id of retained) {
         asked.add(id);
+        // Its release ends what an earlier `load` kept.
+        loose.delete(id);
         held.set(id, (held.get(id) ?? 0) + 1);
       }
       let released = false;
@@ -171,9 +180,6 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
         if (!released) {
           released = true;
           for (const id of retained) {
-            if ((loose.get(id) ?? at) < at) {
-              loose.delete(id);
-            }
             const count = (held.get(id) ?? 1) - 1;
             if (count > 0) {
               held.set(id, count);
@@ -186,14 +192,10 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
     },
     async switchLocale(locale) {
       known(locale);
-      replace?.();
-      const replaced = new Promise<false>((resolve) => {
-        replace = (): void => {
-          resolve(false);
-        };
-      });
-      const self = replace;
-      const current = (): boolean => replace === self;
+      replace?.(false);
+      switches += 1;
+      const self = switches;
+      const current = (): boolean => switches === self;
       // Only the last switch reports, and only a change, as listeners re-render.
       const report = ({ locale: next = parla.locale, pending = false, error }: Status): void => {
         if (
@@ -226,7 +228,7 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
                 }
               }),
             ),
-            replaced,
+            replaced(),
           ]);
           // In the same microtask as the switch: a load between the two would be missing after it.
           missing = missingIn(locale);
