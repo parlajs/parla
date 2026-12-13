@@ -4,6 +4,7 @@ interface Word {
   readonly lang: string;
   readonly text: string;
   readonly pitch?: number;
+  readonly syllables?: number;
 }
 
 const scream: Word = { lang: 'it', text: 'aaaaaaaaaaaaa', pitch: 2 };
@@ -25,6 +26,9 @@ const turns = (...degs: Array<number>): Array<Keyframe> =>
 /** Each lip's angles: a syllable opens the mouth and shuts it; a scream holds it wide and trembles. */
 const syllable = { upper: turns(0, 14, 0), lower: turns(0, -18, 0) };
 const yell = { upper: turns(20, 24, 20), lower: turns(-26, -32, -26) };
+
+/** Speech swells the bubble with each syllable. */
+const swell: Array<Keyframe> = ['1 1', '1.04 1.06', '1 1'].map((scale) => ({ scale }));
 
 /** A scream jumps with each syllable. */
 const jump: Array<Keyframe> = [0, -4, 0].map((px) => ({ translate: `0 ${px}px` }));
@@ -63,17 +67,25 @@ function write(word: SVGTextElement, { lang, text }: Word): void {
 
 /** The logo's easter egg: "parla" is Italian for "speaks", so a click says it in the bubble's language. */
 export function babbleOnClick({ logo, word }: { logo: HTMLElement; word: SVGTextElement }): void {
+  const bubble = logo.querySelector('.home-bubble');
   const lips = {
     upper: logo.querySelector('.home-upper-lip'),
     lower: logo.querySelector('.home-lower-lip'),
   };
   let recent: Array<number> = [];
   let back: ReturnType<typeof setTimeout> | undefined;
+  let last = -1;
+  let lastAt = -Infinity;
   logo.addEventListener('click', (event) => {
     recent = [...recent.filter((at) => event.timeStamp - at < RAGE), event.timeStamp];
-    const [lang, text] = speaks[shown()];
+    // Quick clicks run ahead of the bubble, which holds a word for 2 s, rather than repeat it
+    const now = shown();
+    const ahead = (last - now + speaks.length) % speaks.length < speaks.length / 2;
+    last = event.timeStamp - lastAt < SHOW && ahead ? (last + 1) % speaks.length : now;
+    lastAt = event.timeStamp;
+    const [lang, text, syllables] = speaks[last];
     const screaming = recent.length >= SCREAM_AT;
-    const spoken = screaming ? scream : { lang, text };
+    const spoken = screaming ? scream : { lang, text, syllables };
     write(word, spoken);
     logo.dataset.speaking = '';
 
@@ -82,7 +94,8 @@ export function babbleOnClick({ logo, word }: { logo: HTMLElement; word: SVGText
     for (const animation of logo.getAnimations({ subtree: true })) {
       animation.cancel();
     }
-    const timing = { duration: screaming ? 120 : 450, iterations: Infinity };
+    const timing = { duration: screaming ? 120 : 450, iterations: spoken.syllables ?? Infinity };
+    const eased = { ...timing, easing: 'ease-in-out' };
     const talking = still
       ? []
       : [
@@ -93,7 +106,7 @@ export function babbleOnClick({ logo, word }: { logo: HTMLElement; word: SVGText
                 logo.animate(shake, { duration: 500, easing: 'ease-out' }),
                 logo.animate(jump, timing),
               ]
-            : []),
+            : [bubble?.animate(swell, eased)]),
         ];
 
     const hush = (): void => {
@@ -101,7 +114,12 @@ export function babbleOnClick({ logo, word }: { logo: HTMLElement; word: SVGText
         animation?.cancel();
       }
     };
-    say(spoken, hush);
+    // A word's mouth runs its syllables out, as a voice may end before it
+    say(spoken, () => {
+      if (screaming) {
+        hush();
+      }
+    });
     clearTimeout(back);
     back = setTimeout(() => {
       hush();
