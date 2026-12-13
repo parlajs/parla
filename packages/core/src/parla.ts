@@ -32,7 +32,7 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
   const asked = new Set<number>();
   // What switches load: each retain's list, and what `load` loaded since its last retain.
   const held = new Set<ReadonlyArray<number>>();
-  const loose = new Set<number>();
+  const loose = new Map<number, Locale>();
   let switches = 0;
   // Ends the running switch's wait, so it stops or recomputes what is missing.
   let wake: (() => void) | undefined;
@@ -144,7 +144,7 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
       const target = known(locale ?? parla.locale);
       // Kept for switches until a later `retain` of them is released: a route's loader loads for a component.
       for (const [, id] of resolveList(list)) {
-        loose.add(id);
+        loose.set(id, target);
       }
       const promise = readOrLoad(list, target);
       // A route's page may mount in the locale an adapter still shows, holding a switch back.
@@ -166,8 +166,11 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
       const ids = resolveList(list).map(([, id]) => id);
       for (const id of ids) {
         asked.add(id);
-        // Its release ends what an earlier `load` kept.
-        loose.delete(id);
+        const locale = loose.get(id) as Locale;
+        // Its release ends what an earlier `load` kept, once downloaded: a route's may not be yet.
+        if (isLoaded(id, locale) || !started(id, locale)) {
+          loose.delete(id);
+        }
       }
       held.add(ids);
       return () => {
@@ -197,7 +200,7 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
       await Promise.resolve();
       // What is kept and on screen, started in the current locale, and in `kept` from `from` on, retained.
       const missingIn = (from: number): Array<number> => {
-        const kept = [...loose];
+        const kept = [...loose.keys()];
         // Not `[...held].flat()`: a switch with nothing to load spent most of its time there.
         for (const ids of held) {
           kept.push(...ids);

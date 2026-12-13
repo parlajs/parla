@@ -442,6 +442,20 @@ describe(createParla, () => {
     expect(parla.loaded([common])).toBeDefined();
   });
 
+  it('keeps what a load still downloads when a retain made meanwhile is released', async () => {
+    const { common, calls } = makeNamespaces();
+    const [slow, download] = heldIn(common, 'en');
+    const parla = createParla({ catalog });
+    const route = parla.load([slow]);
+    parla.retain([slow])();
+    const switching = parla.switchLocale('it');
+    download.resolve(undefined);
+    await route;
+    await expect(switching).resolves.toBe(true);
+    expect(calls).toStrictEqual(['it/common', 'en/common']);
+    expect(parla.loaded([slow])).toBeDefined();
+  });
+
   it('keeps a namespace while one retain of it holds, however often another is released', async () => {
     const { common, calls } = makeNamespaces();
     const parla = createParla({ catalog });

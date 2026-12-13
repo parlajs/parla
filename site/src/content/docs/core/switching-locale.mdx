@@ -30,9 +30,9 @@ Live, in React:
 ## What a switch loads
 
 `useParla` and `<ParlaLoad>` retain their namespaces while shown, so a switch loads only those. A
-`load` keeps its namespaces until a retain of them is released: a route's loader loads for the
-component that retains them. Code outside a framework that shows what a component shows too
-retains it, as the component's release ends what a `load` kept:
+`load` keeps its namespaces until a retain of them made once they loaded is released: a route's
+loader loads for the component that retains them. Code outside a framework that shows what a
+component shows too retains it, as the component's release ends what a `load` kept:
 
 ```ts
 const release = parla.retain([checkout]);

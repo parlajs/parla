@@ -44,9 +44,9 @@ Comparisons with other libraries live in `parla-benchmark`, keeping their depend
 - **`switchLocale`, not `setLocale`**: it loads first and may fail, where a `set…` from `useState` or
   `createSignal` is synchronous. It resolves `false` once a later switch took its place.
 - **A switch loads what is on screen**: `useParla` and `<ParlaLoad>` retain their namespaces while
-  shown, and a `load` keeps its own until a retain of them made after it is released, as a route's
-  loader loads for a component. Adapters load through `loadShown`, which keeps nothing: a tree that
-  suspends and is removed never retains. On screen is what is kept and loaded or loading in the
+  shown, and a `load` keeps its own until a retain of them made once it loaded is released, as a
+  route's loader loads for a component. Adapters load through `loadShown`, which keeps nothing: a tree
+  that suspends and is removed never retains. On screen is what is kept and loaded or loading in the
   current locale: its failure rejects a switch; one that failed there fails none, as its tree shows it.
 - **A failed load is forgotten at once**, so the next `load` tries again; React keeps it for its retry.
 - **`t` is the proof of loading**: it has only the namespaces sure to be loaded, so `Loaded<L>` reads
