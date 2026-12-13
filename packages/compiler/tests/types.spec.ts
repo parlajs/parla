@@ -14,6 +14,7 @@ describe(namespaceTypes, () => {
         ['tag', { info, source: 'x @deprecated' }],
         ['zwsp', { info, source: 'x\u200B@deprecated' }],
         ['nel', { info, source: 'x\u0085@deprecated' }],
+        ['cr', { info, source: 'x\r*@deprecated' }],
       ]),
       { name: 'AppMessages', defaults: new Set() },
     );
@@ -22,5 +23,6 @@ describe(namespaceTypes, () => {
     expect(code).toContain(String.raw`/** x \@deprecated */`);
     expect(code).toContain(`/** x\u200B${String.raw`\@`}deprecated */`);
     expect(code).toContain(`/** x\u0085${String.raw`\@`}deprecated */`);
+    expect(code).toContain('/** x *@deprecated */');
   });
 });
