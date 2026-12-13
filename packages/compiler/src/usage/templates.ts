@@ -12,8 +12,10 @@ const DIRECTIVE =
 // A dynamic argument, `:[name]="…"`, is an expression of its own.
 const DYNAMIC = /(?<=[\s"'])(?:v-[\w-]+:|[:@#.])\[(?<expr>[^\]\s]*)\]/g;
 const LOOP = /^(?<alias>[\s\S]*?)\s+(?:in|of)\s/;
-// Vue 3.4's same-name shorthand, `:t` or `v-bind:t`, reads the variable its argument names.
-const SHORTHAND = /(?<=[\s"'])(?::|v-bind:)(?<arg>[\w$-]+)(?=[\s/>])(?!\s*=)/g;
+// Vue 3.4's same-name shorthand, `:t`, `v-bind:t` or `:t.prop`, reads the variable its argument names.
+const SHORTHAND = /(?<=[\s"'])(?<prefix>:|v-bind:)(?<arg>[\w$-]+)(?:\.[\w-]+)*(?=[\s/>])(?!\s*=)/g;
+// Svelte's `bind:t` binds the variable it names.
+const BIND = /(?<=\s)bind:(?<arg>[\w$]+)(?=[\s/>])(?!\s*=)/g;
 // A template in Pug or another language, or in another file, whose expressions the scan cannot find.
 const FOREIGN = /<template\b[^>]*\s(?:lang\s*=\s*(?!["']?html\b)|src\s*=)/;
 
@@ -42,6 +44,15 @@ function* attributes(
     } else {
       yield match;
     }
+  }
+}
+
+/** Each attribute that reads the variable it names, as `arg`. */
+function* shorthands(text: string, found: Tags & { pattern: RegExp }): Generator<Expression> {
+  for (const match of attributes(text, found)) {
+    const { prefix = 'bind:', arg = '' } = match.groups ?? {};
+    const start = match.index + prefix.length;
+    yield [start, start + arg.length];
   }
 }
 
@@ -75,11 +86,7 @@ function* vueExpressions(text: string, { tags, values }: Tags): Generator<Expres
     const end = match.index + match[0].length - 1;
     yield [end - expr.length, end];
   }
-  for (const match of attributes(text, { pattern: SHORTHAND, tags, values })) {
-    const arg = match.groups?.['arg'] ?? '';
-    const start = match.index + match[0].length - arg.length;
-    yield [start, start + arg.length];
-  }
+  yield* shorthands(text, { pattern: SHORTHAND, tags, values });
 }
 
 // Blanks and comments, as Astro's `{/* note */}` holds.
@@ -142,8 +149,9 @@ function expressionsOf(
   // Astro reads a quoted value as text, where Svelte reads `{…}` in it.
   const skipped = path.endsWith('.astro') ? [...blocks, ...found.values] : blocks;
   const markup = isVue ? vueExpressions(text, found) : braceExpressions(text, skipped);
+  const binds = path.endsWith('.svelte') ? shorthands(text, { ...found, pattern: BIND }) : [];
   return [
-    ...[...markup].filter(([start]) => !within(blocks, start)),
+    ...[...markup, ...binds].filter(([start]) => !within(blocks, start)),
     ...(isVue ? cssBindings(text, found.styles) : []),
   ];
 }

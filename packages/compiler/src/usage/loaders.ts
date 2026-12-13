@@ -66,7 +66,12 @@ const metaName = (callee: Node): string | undefined => {
 function namespacePath(arg: unknown): Array<Reach> | undefined {
   const text = textOf(arg);
   if (text !== undefined) {
-    return namespaceOfPath(text) === undefined ? undefined : [{ module: text }];
+    const name = namespaceOfPath(text);
+    // A glob, `glob('./namespaces/*.js')`, reaches its folder.
+    if (name !== undefined && /[*?[{]/.test(name)) {
+      return globReach(arg);
+    }
+    return name === undefined ? undefined : [{ module: text }];
   }
   // A relative or root-relative folder: a URL's is no module's.
   const folder = folderOf(prefixOf(arg));

@@ -9,7 +9,7 @@ import type { BuildResult } from '../src/build.ts';
 import { runCommand } from '../src/command.ts';
 import type { Diagnostic } from '../src/diagnostics.ts';
 import { mentionedNamespaces } from '../src/usage/namespaces.ts';
-import { scanUsages } from '../src/usage/scan.ts';
+import { frozenReads, scanUsages } from '../src/usage/scan.ts';
 import { readsOf } from '../src/usage/used.ts';
 
 import { FORMATS } from './fixture-config.ts';
@@ -221,6 +221,7 @@ show(t.a);`,
       ["import(path.join(root, 'parla/namespaces', name));", ['']],
       ["import('#ns/checkout');", ['']],
       ["import('./pages/Home.tsx');", []],
+      ["glob('./parla/namespaces/*.js');", ['./parla/namespaces/']],
     ];
     expect(reachesEach(pairs)).toStrictEqual(Object.fromEntries(pairs));
   });
@@ -501,12 +502,43 @@ const ready = parla.load([a]);`;
   });
 
   it('reads Vue’s same-name shorthand, and Astro’s frontmatter past a BOM', () => {
-    for (const shorthand of [':t', 'v-bind:t']) {
+    for (const shorthand of [':t', 'v-bind:t', ':t.prop', ':t.prop.camel']) {
       const template = `<template><Child ${shorthand} /></template>`;
       expect(scanned('A.vue', `${VUE_SCRIPT}${template}`).escaped).toStrictEqual(['a']);
     }
+    const svelte = `<script>\n${IMPORTS}const { t } = useParla([a]);\n</script>\n<Child bind:t />`;
+    expect(scanned('A.svelte', svelte).escaped).toStrictEqual(['a']);
     const astro = `\uFEFF\n---\n${IMPORTS}const t = await parla.load([a]);\n---\n<p>{t.a.title()}</p>`;
     expect(scanned('A.astro', astro)).toStrictEqual({ keys: ['title'], escaped: [] });
+  });
+});
+
+describe('a file nested too deeply', () => {
+  const hook = `${IMPORTS}const { t } = useParla([a]);\n`;
+
+  it('is unscanned before the parser runs out of stack', () => {
+    for (const deep of [
+      `${'function f(){'.repeat(3000)}${'}'.repeat(3000)}`,
+      `${'f('.repeat(6000)}${')'.repeat(6000)}`,
+      `x = \`\${${'['.repeat(3000)}${']'.repeat(3000)}}\`;`,
+    ]) {
+      const scan = scanUsages({ path: 'a.ts', text: `${hook}${deep}` });
+      expect([scan.unscanned, [...scan.escaped]]).toStrictEqual([true, ['a', 'b']]);
+    }
+    // Brackets in strings and comments nest nothing.
+    const flat = `${hook}t.a.title();\nconst s = '${'('.repeat(3000)}';\n// ${'['.repeat(3000)}`;
+    expect(scanUsages({ path: 'a.ts', text: flat }).unscanned).toBeUndefined();
+  });
+
+  it('reads no namespace as read once', () => {
+    const vue = "import { useParla } from '@parlajs/vue';\n";
+    for (const deep of [
+      `${'('.repeat(5000)}1${')'.repeat(5000)}`,
+      `() => { ${'function f(){'.repeat(3000)}${'}'.repeat(3000)} }`,
+      Array.from({ length: 5000 }, () => "'x'").join(' + '),
+    ]) {
+      expect(frozenReads('a.ts', `${vue}const x = ${deep};`)).toStrictEqual([]);
+    }
   });
 });
 
@@ -656,8 +688,27 @@ describe('usage', () => {
     }
   });
 
+  it('reads dot entries past a brace, past a second dot folder, and past many wildcards', async () => {
+    const bye = `${IMPORTS}const { t } = useParla([b]);\nt.b.bye();\n`;
+    const gone = bye.replace('[b]', '[a]').replace('t.b.bye()', 't.a.gone()');
+    put('src/.Bye.tsx', bye);
+    put('src/.a/.b/two.tsx', gone);
+    put('src/1/2/3/4/5/6/.Deep.tsx', gone.replace('t.a.gone()', 't.a.extra.p()'));
+    const cases: Array<[Array<string>, Array<string>, Array<string>]> = [
+      [['src/**/{*.ts,*.tsx}'], [], []],
+      [['{src/**,other/**}/*.tsx'], [], []],
+      [['src/**'], ['src/**/two.tsx'], ['a:gone']],
+      [['src/*.tsx', 'src/.a/.b/*.tsx', 'src/*/*/*/*/*/*/*.tsx'], [], []],
+    ];
+    for (const [include, exclude, left] of cases) {
+      config({ include, exclude: ['src/skipped/**', ...exclude] });
+      // oxlint-disable-next-line no-await-in-loop -- one build per config, over one fixture
+      const { result } = await rebuild();
+      expect({ include, unused: unused(result) }).toStrictEqual({ include, unused: left });
+    }
+  });
+
   it('warns of an include that matches no file', async () => {
-    // Seven wildcards make past 64 variants that reach dot entries, which it leaves out.
     const deep = 'src/*/*/*/*/*/*/*.tsx';
     const cases: Array<[Array<string>, Array<string>]> = [
       [

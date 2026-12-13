@@ -96,14 +96,18 @@ const LISTY = new Set([
   ...WRAPPERS,
 ]);
 
-/** The namespaces a call's arguments list, or `[ANY]` for its one argument the scan cannot read. */
+/**
+ * The namespaces a call's first argument lists, or `[ANY]` where the scan cannot read it: a hook's
+ * only argument, as one of another signature may take more, or `load(list, locale)`'s first.
+ */
 export function listOf(
   args: ReadonlyArray<Node>,
-  imports: ReadonlyMap<string, string>,
+  { imports, hook }: { imports: ReadonlyMap<string, string>; hook: boolean },
 ): Array<string> | undefined {
   const [list] = args;
   const namespaces = namespacesOf(list, imports);
-  return namespaces ?? (args.length === 1 && list && LISTY.has(list.type) ? [ANY] : undefined);
+  const readable = !hook || args.length === 1;
+  return namespaces ?? (readable && list && LISTY.has(list.type) ? [ANY] : undefined);
 }
 
 /** `Translations<typeof a | typeof b>` → the namespaces of `a` and `b`; undefined for anything else. */

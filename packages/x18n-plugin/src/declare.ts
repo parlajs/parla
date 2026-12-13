@@ -81,14 +81,17 @@ export async function declare(
     ),
   );
   for (const [index, { config, ns, adapter, own, locale }] of sources.entries()) {
+    const keys = declared.keys.get(ns.name) ?? new Set();
+    declared.keys.set(ns.name, keys);
     for (const [key, value] of leaves(catalogs[index] ?? {})) {
       if (own && adapter) {
         declared.syntaxes.set(value, adapter);
       }
-      if (
-        locale === config.sourceLocale &&
-        hasBranches(value, { adapter, functions: config.functions })
-      ) {
+      if (locale !== config.sourceLocale) {
+        continue;
+      }
+      keys.add(key);
+      if (hasBranches(value, { adapter, functions: config.functions })) {
         declared.branchy.add(`${ns.name}:${key}`);
       }
     }

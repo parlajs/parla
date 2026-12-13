@@ -5,6 +5,8 @@ import type { Node } from './ast.ts';
 import { FUNCTIONS, resolve } from './bindings.ts';
 import type { Binding } from './bindings.ts';
 import type { Range } from './braces.ts';
+import { loaderOf } from './calls.ts';
+import type { Calls } from './calls.ts';
 import { discards, drops, passesOnList, treeOf } from './lists.ts';
 import type { Tree } from './lists.ts';
 import { loaderReach } from './loaders.ts';
@@ -18,7 +20,7 @@ interface Scanned {
   readonly bindings: ReadonlyArray<Binding>;
   /** Names and members the scan read as `t.ns.key` chains. */
   readonly read: ReadonlySet<Node>;
-  readonly callees: ReadonlySet<string>;
+  readonly calls: Calls;
   /** Loads, promises and hooks' `.t` whose result a name holds. */
   readonly followed: ReadonlySet<Node>;
   /** A template's value expressions. */
@@ -37,16 +39,6 @@ interface Seen {
   readonly listed: Set<Node>;
   readonly memberOf: Map<Node, Node>;
   readonly escapes: Escapes;
-}
-
-/** Whether a call loads the list it is given: a hook `callees` names, `.load` or `.loaded`. */
-function loads(callee: Node, callees: ReadonlySet<string>): boolean {
-  if (callee.type === 'Identifier') {
-    return callees.has(callee['name'] as string);
-  }
-  // any other callee has no `property`
-  const name = segmentOf(callee)?.name;
-  return name === 'load' || name === 'loaded';
 }
 
 // A list a component loads: `namespaces={[a]}`, or Vue's `:namespaces="[a]"`.
@@ -80,7 +72,7 @@ function namedImports(program: Node): Set<string> {
   return names;
 }
 
-function walk(program: Node, { text, callees, imports, followed, values }: Scanned): Seen {
+function walk(program: Node, { text, calls, imports, followed, values }: Scanned): Seen {
   const escapes: Escapes = { namespaces: new Set(), reaches: [] };
   const seen: Seen = { listed: new Set(), memberOf: new Map(), escapes };
   const named = namedImports(program);
@@ -160,14 +152,19 @@ function walk(program: Node, { text, callees, imports, followed, values }: Scann
     },
     CallExpression(expression): void {
       const call = expression as unknown as Node;
-      const callee = call['callee'] as Node;
       const [first] = call['arguments'] as Array<Node>;
       loader(call);
-      if (!loads(callee, callees) || !first) {
+      const loads = loaderOf(call, calls);
+      if (loads === 'applied') {
+        escapes.reaches.push('');
+      }
+      if (loads === undefined || loads === 'applied' || !first) {
         return;
       }
       // A list the scan cannot read may hold any namespace, as a route's data or a prop does.
-      const any = listOf(call['arguments'] as Array<Node>, imports)?.includes(ANY) === true;
+      const hook = loads === 'hook';
+      const any =
+        listOf(call['arguments'] as Array<Node>, { imports, hook })?.includes(ANY) === true;
       if (any && !followed.has(call)) {
         tree ??= treeOf(program, values);
         if (!discards(call, tree)) {

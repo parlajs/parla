@@ -3,7 +3,6 @@ import { open, readFile } from 'node:fs/promises';
 import type { ResolvedConfig } from '../config/config.ts';
 import type { Diagnostic } from '../diagnostics.ts';
 
-import { mentionedNamespaces, mentionsLoader } from './namespaces.ts';
 import { reachesNamespaces } from './reach.ts';
 import type { Scan } from './scan.ts';
 import { sourceFiles } from './sources.ts';
@@ -16,7 +15,7 @@ export interface Used {
   readonly escapes: Array<string>;
 }
 
-const SCANNED = /\.(?:[cm]?[jt]sx?|vue|svelte|astro)$/;
+const PARSED = /\.(?:[cm]?[jt]sx?|vue|svelte|astro)$/;
 
 /** Whether a file's first bytes hold a NUL, as an image's or a font's do, and no text's. */
 async function isBinary(file: string): Promise<boolean> {
@@ -31,14 +30,7 @@ async function isBinary(file: string): Promise<boolean> {
 
 /** A file's usages, or for one the parser cannot read, the namespaces it mentions as escaped. */
 async function scanFile(file: string, callees: ReadonlyArray<string>): Promise<Scan> {
-  if (!SCANNED.test(file)) {
-    // A file the parser cannot read, `.mdx` say, may name a namespace's module, or load any.
-    const text = (await isBinary(file)) ? '' : await readFile(file, 'utf8');
-    const reaches = mentionsLoader(text) ? [''] : [];
-    const sites = { loads: [], reads: [] };
-    return { usages: [], escaped: new Set(mentionedNamespaces(text)), reaches, sites };
-  }
-  const text = await readFile(file, 'utf8');
+  const text = !PARSED.test(file) && (await isBinary(file)) ? '' : await readFile(file, 'utf8');
   // Loaded here: a config without `usage` never pays for the parser.
   const { scanUsages } = await import('./scan.ts');
   return scanUsages({ path: file, text }, new Set(callees));

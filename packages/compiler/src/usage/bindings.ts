@@ -1,11 +1,14 @@
 import { isNode, segmentOf, stringValue, WRAPPERS } from './ast.ts';
 import type { Node } from './ast.ts';
-import { holdsNamespace, listOf, translationsOf } from './namespaces.ts';
+import { loaderOf } from './calls.ts';
+import type { Calls } from './calls.ts';
+import { ANY, holdsNamespace, listOf, translationsOf } from './namespaces.ts';
 
 /** What a name holds: a `t`, one namespace's messages, a hook's result with a `t`, or a promise of `t`. */
 type Holds =
   | { readonly namespaces: ReadonlyArray<string> }
-  | { readonly namespace: string }
+  // `any` where a `t` of any namespace was taken apart: the name may hold no namespace's.
+  | { readonly namespace: string; readonly any?: true }
   | { readonly hook: ReadonlyArray<string> }
   | { readonly promise: ReadonlyArray<string> };
 
@@ -82,7 +85,8 @@ function boundNames(id: unknown, namespaces: ReadonlyArray<string>): Array<Named
       return undefined;
     }
     if (holdsNamespace(namespaces, namespace)) {
-      named.push({ name: value['name'] as string, namespace });
+      const any = !namespaces.includes(namespace) && namespaces.includes(ANY);
+      named.push({ name: value['name'] as string, namespace, ...(any && { any }) });
     }
   }
   return entries && named;
@@ -122,7 +126,7 @@ interface Collect {
   readonly declares?: Node | undefined;
   /** Whether the declaration around a declarator is exported, so other files read its names. */
   readonly exported?: boolean;
-  readonly callees: ReadonlySet<string>;
+  readonly calls: Calls;
   readonly imports: ReadonlyMap<string, string>;
   /** The last pass's bindings, so a name resolves to one declared below it. */
   readonly known: ReadonlyArray<Binding>;
@@ -161,21 +165,21 @@ function unwrap(node: unknown): { node: unknown; awaited: boolean } {
 /** A hook's result, `x.load([…])` awaited or not, or `x.loaded([…])`. */
 function called(
   node: Node,
-  { awaited, callees, imports }: Context & { awaited: boolean },
+  { awaited, calls, imports }: Context & { awaited: boolean },
 ): Holds | undefined {
-  const { callee } = node;
-  const namespaces = listOf(node['arguments'] as Array<Node>, imports);
-  if (!namespaces || !isNode(callee)) {
+  const loader = loaderOf(node, calls);
+  const hook = loader === 'hook';
+  const namespaces =
+    loader && loader !== 'applied'
+      ? listOf(node['arguments'] as Array<Node>, { imports, hook })
+      : undefined;
+  if (!namespaces) {
     return undefined;
   }
-  if (callee.type === 'Identifier' && callees.has(callee['name'] as string)) {
+  if (hook) {
     return { hook: namespaces };
   }
-  const method = callee.type === 'MemberExpression' ? segmentOf(callee)?.name : undefined;
-  if (method === 'loaded' || (method === 'load' && awaited)) {
-    return { namespaces };
-  }
-  return method === 'load' ? { promise: namespaces } : undefined;
+  return loader === 'loaded' || awaited ? { namespaces } : { promise: namespaces };
 }
 
 /** What a declaration's `init` holds, if anything Parla's, and the node whose result it is. */
