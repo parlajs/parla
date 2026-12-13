@@ -71,7 +71,6 @@ export interface RuntimeOptions {
   readonly plainDigits?: boolean | string | undefined;
 }
 
-const NUMBER_FNS = new Set(['number', 'integer', 'currency', 'percent', 'unit']);
 /** A call without options; the compiler writes every other one as `Intl` takes it. */
 const DATE_DEFAULTS = new Map<string, Intl.DateTimeFormatOptions>([
   ['date', { dateStyle: 'medium' }],
@@ -79,12 +78,14 @@ const DATE_DEFAULTS = new Map<string, Intl.DateTimeFormatOptions>([
   ['datetime', { dateStyle: 'medium', timeStyle: 'short' }],
 ]);
 
-const NUMBER_STYLE: Record<string, Intl.NumberFormatOptions> = {
-  integer: { maximumFractionDigits: 0 },
-  currency: { style: 'currency' },
-  percent: { style: 'percent' },
-  unit: { style: 'unit' },
-};
+/** The number functions, and what each adds to its options. */
+const NUMBER_STYLE = new Map<string, Intl.NumberFormatOptions>([
+  ['number', {}],
+  ['integer', { maximumFractionDigits: 0 }],
+  ['currency', { style: 'currency' }],
+  ['percent', { style: 'percent' }],
+  ['unit', { style: 'unit' }],
+]);
 
 const NO_OPTIONS: Readonly<Record<string, unknown>> = Object.freeze({});
 
@@ -156,6 +157,10 @@ export function createRuntime(
   const rt: MessageRuntime = {
     locale,
     str(value) {
+      // Text first, as most params are.
+      if (typeof value === 'string') {
+        return value;
+      }
       const integer = plainInteger(value);
       if (integer) {
         return integer;
@@ -179,12 +184,13 @@ export function createRuntime(
       return text(value);
     },
     f(name, value, options = NO_OPTIONS) {
-      if (NUMBER_FNS.has(name)) {
+      const style = NUMBER_STYLE.get(name);
+      if (style) {
         const format = formatter(
           'NumberFormat',
           name,
           options,
-          (NF) => new NF(tags, { ...options, ...NUMBER_STYLE[name] }),
+          (NF) => new NF(tags, { ...options, ...style }),
         );
         const { offset = 0, scale = 1 } = options;
         if (typeof value === 'bigint') {

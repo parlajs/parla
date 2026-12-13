@@ -25,14 +25,15 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
     );
   }
   const { resolve: resolveList, loaderOf } = namespaceIds(locales);
-  const listeners = new Set<() => void>();
+  // On first use, as `held`: a server's instance per request needs neither.
+  let listeners: Set<() => void> | undefined;
   const perLocale = sharedBy(options);
   const translations = new Map<string, Settled>();
   const reads = new Map<string, Reads>();
   // What `loaded` may return: what this instance loaded or retained.
   const asked = new Set<number>();
   // What switches load: each retain's list, and what `load` loaded since its last retain.
-  const held = new Set<ReadonlyArray<number>>();
+  let held: Set<ReadonlyArray<number>> | undefined;
   const loose = new Map<number, Locale>();
   let switches = 0;
   // Ends the running switch's wait, so it stops or recomputes what is missing.
@@ -46,10 +47,14 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
   };
 
   // What `t` holds: each namespace's accessor, by name.
-  const valuesOf = (list: Resolved, locale: string): object =>
-    Object.fromEntries(
-      list.map(([name, id]) => [name, perLocale.get(locale)?.values.get(loaderOf(id, locale))]),
-    );
+  const valuesOf = (list: Resolved, locale: string): object => {
+    const t: Record<string, unknown> = {};
+    const values = perLocale.get(locale)?.values;
+    for (const [name, id] of list) {
+      t[name] = values?.get(loaderOf(id, locale));
+    }
+    return t;
+  };
 
   const isLoaded = (id: number, locale: string): boolean =>
     perLocale.get(locale)?.values.has(loaderOf(id, locale)) === true;
@@ -98,7 +103,9 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
         void accessor(id, locale);
       }
       const value = valuesOf(list, locale);
-      promise = Object.assign(promise ?? Promise.resolve(value), { status: 'fulfilled', value });
+      promise ??= Promise.resolve(value);
+      promise.status = 'fulfilled';
+      promise.value = value;
     }
     promise ??= fetchTranslations(list, { locale, key });
     translations.set(key, promise);
@@ -110,7 +117,7 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
     list.every(([, id]) => asked.has(id) && isLoaded(id, locale));
 
   const notify = (): void => {
-    for (const listener of listeners) {
+    for (const listener of listeners ?? []) {
       try {
         listener();
       } catch (error) {
@@ -122,11 +129,18 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
     }
   };
 
+  // The list a read just resolved: resolving it again in `parla.load` cost a fifth of a first load.
+  let fresh: Resolved | undefined;
+
   const readOrLoad = (list: ReadonlyArray<Namespace>, locale: Locale): Settled => {
     let promise = again(reads.get(locale), list);
+    fresh = undefined;
     if (!promise) {
-      promise = load(resolveList(list), known(locale));
+      const resolved = resolveList(list);
+      promise = load(resolved, known(locale));
       remember(reads, { list, locale, promise });
+      // Set last: a loader runs in `load`, and may read another list.
+      fresh = resolved;
     }
     return promise;
   };
@@ -143,11 +157,13 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
     error: undefined,
     load(list, locale) {
       const target = known(locale ?? parla.locale);
+      const read = readOrLoad(list, target);
       // Kept for switches until a later `retain` of them is released: a route's loader loads for a component.
-      for (const [, id] of resolveList(list)) {
+      for (const [, id] of fresh ?? resolveList(list)) {
         loose.set(id, target);
       }
-      let promise: Promise<object> = readOrLoad(list, target);
+      fresh = undefined;
+      let promise: Promise<object> = read;
       // A route's page may mount in a locale an adapter still shows, holding a switch back.
       for (const [onScreen] of locale ? [] : (parla[screen] ?? [])) {
         if (onScreen !== target) {
@@ -173,9 +189,10 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
           loose.delete(id);
         }
       }
+      held ??= new Set();
       held.add(ids);
       return () => {
-        held.delete(ids);
+        held?.delete(ids);
         wake?.();
       };
     },
@@ -203,7 +220,7 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
       const missingIn = (from: number): Array<number> => {
         const kept = [...loose.keys()];
         // Not `[...held].flat()`: a switch with nothing to load spent most of its time there.
-        for (const ids of held) {
+        for (const ids of held ?? []) {
           kept.push(...ids);
         }
         return kept.filter(
@@ -248,9 +265,10 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
       return current();
     },
     subscribe(listener) {
+      listeners ??= new Set();
       listeners.add(listener);
       return () => {
-        listeners.delete(listener);
+        listeners?.delete(listener);
       };
     },
   };

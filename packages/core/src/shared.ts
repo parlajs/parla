@@ -2,7 +2,7 @@ import type { Catalog } from './catalog.ts';
 import { escaping } from './escape.ts';
 import type { Loader } from './namespace.ts';
 import { createRuntime } from './runtime.ts';
-import type { MessageFunction, MessageRuntime, WrapRich } from './runtime.ts';
+import type { MessageRuntime, RuntimeOptions } from './runtime.ts';
 
 /** One locale's runtime, and the accessors built on it. */
 export interface Shared {
@@ -25,16 +25,14 @@ interface Store {
   readonly perLocale: Map<string, Shared>;
 }
 const stores = new WeakMap<Catalog, ReadonlyArray<Store>>();
-/** Options kept per catalog, last used first: enough for a server's time zones. */
-const MAX_STORES = 8;
-
 /** What instances with the same options share, as a server makes one per request. */
 export function sharedBy(options: SharedOptions): Map<string, Shared> {
   const kept = stores.get(options.catalog) ?? [];
   const hit = kept.find(({ of }) => RUNTIME_OPTIONS.every((key) => of[key] === options[key]));
   const store = hit ?? { of: { ...options }, perLocale: new Map<string, Shared>() };
+  // Last used first, and eight kept: enough for a server's time zones.
   if (store !== kept[0]) {
-    stores.set(options.catalog, [store, ...kept.filter((s) => s !== store)].slice(0, MAX_STORES));
+    stores.set(options.catalog, [store, ...kept.filter((s) => s !== store)].slice(0, 8));
   }
   return store.perLocale;
 }
@@ -43,12 +41,10 @@ export function sharedBy(options: SharedOptions): Map<string, Shared> {
 export function sharedIn(locale: string, options: SharedOptions): Shared {
   const { fallbacks = {}, plainDigits = {} } = options.catalog;
   const escape = options.escape as ((text: string) => string) | undefined;
+  // Whole, as the runtime reads only its own options.
   const rt = createRuntime(locale, {
-    wrapRich: options.wrapRich as WrapRich<unknown> | undefined,
-    functions: options.functions as Readonly<Record<string, MessageFunction>> | undefined,
-    markup: options.markup as Readonly<Record<string, (children: unknown) => unknown>> | undefined,
+    ...(options as RuntimeOptions),
     fallbacks: fallbacks[locale],
-    timeZone: options.timeZone as string | undefined,
     plainDigits: plainDigits[locale],
   });
   return {

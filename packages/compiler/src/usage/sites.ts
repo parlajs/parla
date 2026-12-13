@@ -69,9 +69,11 @@ export function sitesOf(
       }
     }
     sites.loads.push(...listed(loadedList(node), imports).map(({ namespace }) => namespace));
-    for (const child of Object.values(node).flat()) {
-      if (isNode(child)) {
-        visit(child);
+    for (const value of Object.values(node)) {
+      for (const child of Array.isArray(value) ? value : [value]) {
+        if (isNode(child)) {
+          visit(child);
+        }
       }
     }
   };

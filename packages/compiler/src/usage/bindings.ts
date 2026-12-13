@@ -244,17 +244,17 @@ function thenBindings(node: Node, context: Context): Array<Binding> {
 
 export function collectBindings(node: Node, collect: Collect): void {
   const { scope, out } = collect;
-  const inner = FUNCTIONS.has(node.type) ? node : scope;
-  const block = FUNCTIONS.has(node.type) || BLOCKS.has(node.type) ? node : (collect.block ?? scope);
-  for (const param of FUNCTIONS.has(node.type) ? (node['params'] as Array<Node>) : []) {
+  const isFunction = FUNCTIONS.has(node.type);
+  const inner = isFunction ? node : scope;
+  const block = isFunction || BLOCKS.has(node.type) ? node : (collect.block ?? scope);
+  for (const param of isFunction ? (node['params'] as Array<Node>) : []) {
     const binding = paramBinding(param, collect.imports);
     if (binding) {
       out.push({ name: binding[0], namespaces: binding[1], scope: node });
     }
   }
-  const context = { ...collect, position: node.start };
   if (node.type === 'VariableDeclarator') {
-    const held = holdsOf(node['init'], context);
+    const held = holdsOf(node['init'], { ...collect, position: node.start });
     const bound = held && bind(node['id'], held.holds);
     if (held && bound && !collect.exported) {
       collect.followed.add(held.from);
@@ -262,8 +262,9 @@ export function collectBindings(node: Node, collect: Collect): void {
     for (const named of bound ?? []) {
       out.push({ ...named, scope: collect.declares ?? inner });
     }
+  } else if (node.type === 'CallExpression') {
+    out.push(...thenBindings(node, { ...collect, position: node.start }));
   }
-  out.push(...thenBindings(node, context));
   let declares: Node | undefined;
   if (node.type === 'VariableDeclaration') {
     declares = node['kind'] === 'var' ? inner : block;
@@ -271,12 +272,22 @@ export function collectBindings(node: Node, collect: Collect): void {
   const exported =
     node.type === 'ExportNamedDeclaration' ||
     (collect.exported === true && node.type === 'VariableDeclaration');
-  const within = { ...collect, scope: inner, block, declares, exported };
+  // The same object where nothing changes: one per node took a twelfth of a scan.
+  const same =
+    inner === scope &&
+    block === collect.block &&
+    declares === collect.declares &&
+    exported === collect.exported;
+  const within = same ? collect : { ...collect, scope: inner, block, declares, exported };
   for (const value of Object.values(node)) {
-    for (const child of Array.isArray(value) ? value : [value]) {
-      if (isNode(child)) {
-        collectBindings(child, within);
+    if (Array.isArray(value)) {
+      for (const child of value) {
+        if (isNode(child)) {
+          collectBindings(child, within);
+        }
       }
+    } else if (isNode(value)) {
+      collectBindings(value, within);
     }
   }
 }
