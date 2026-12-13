@@ -2,38 +2,43 @@ import { Visitor } from 'oxc-parser';
 
 import { calleeName, isNode, keyName, stringValue, WRAPPERS } from './ast.ts';
 import type { Node } from './ast.ts';
+import { isForeign } from './foreign.ts';
 
 /** How a file's calls load: hooks by their local names, and receivers that hold no Parla instance. */
 export interface Calls {
   /** `callees`, and the names a file imports one as. */
   readonly hooks: ReadonlySet<string>;
-  /** Names imported from a package other than Parla's: `yaml.load(text)` loads no namespace. */
-  readonly foreign: ReadonlySet<string>;
+  /** Whether a name is imported from a package that holds no Parla instance: `yaml.load(text)`. */
+  readonly foreign: (name: string) => boolean;
   /** Names a method is taken out as, `const { load } = parla`, to the method. */
   readonly methods: ReadonlyMap<string, 'load' | 'loaded'>;
 }
 
-// A package's name, where an app's own module is relative or behind an alias: `#`, `~`, `@/`, `$lib`.
-const PACKAGE = /^(?:@[\da-z][\w.-]*\/)?[\da-z][\w.-]*(?:\/|$)/;
-
-/** The hooks and foreign names of a file. */
-export function callsOf(program: Node, callees: ReadonlySet<string>): Calls {
+/** The hooks and foreign names of a file, at `file`'s path. */
+export function callsOf(
+  program: Node,
+  { callees, file }: { callees: ReadonlySet<string>; file: string },
+): Calls {
   const hooks = new Set(callees);
-  const foreign = new Set<string>();
+  // Local names to the module they come from, resolved only for a `.load` on one.
+  const sources = new Map<string, string>();
   for (const statement of program['body'] as Array<Node>) {
     const source = statement.type === 'ImportDeclaration' ? stringValue(statement['source']) : '';
-    const isForeign = PACKAGE.test(source ?? '') && !source?.startsWith('@parlajs/');
     for (const specifier of source ? (statement['specifiers'] as Array<Node>) : []) {
       const local = (specifier['local'] as Node)['name'] as string;
       const { imported } = specifier;
       const name = isNode(imported) ? (stringValue(imported) ?? imported['name']) : undefined;
       if (callees.has(name as string)) {
         hooks.add(local);
-      } else if (isForeign) {
-        foreign.add(local);
+      } else {
+        sources.set(local, source as string);
       }
     }
   }
+  const foreign = (name: string): boolean => {
+    const source = sources.get(name);
+    return source !== undefined && isForeign(source, file);
+  };
   const methods = new Map<string, 'load' | 'loaded'>();
   new Visitor({
     ObjectPattern(pattern): void {
@@ -95,7 +100,7 @@ function loaderOfCallee(callee: Node, calls: Calls): Loader | undefined {
     return undefined;
   }
   const root = rootOf(callee['object'] as Node);
-  const foreign = root.type === 'Identifier' && calls.foreign.has(root['name'] as string);
+  const foreign = root.type === 'Identifier' && calls.foreign(root['name'] as string);
   return foreign || root.type === 'NewExpression' ? undefined : name;
 }
 

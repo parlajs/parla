@@ -96,7 +96,9 @@ export function accessorScanner(callees: ReadonlySet<string>, declared: Declared
     id: 'parla:accessor',
     extensions: ['*'],
     scan(file): { usages: Array<Usage> } {
-      const scan = scanUsages(file, callees);
+      // Absolute, so the scan finds the packages a file imports.
+      const at = path.resolve(declared.root, file.path);
+      const scan = scanUsages({ path: at, text: file.text }, callees);
       declared.sites.set(file.path, scan.sites);
       const usages = scan.usages
         // A `t` of any namespace may be no `t` at all, `data.user.name()`, unless no config is read.

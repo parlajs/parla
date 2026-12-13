@@ -114,7 +114,7 @@ function scanProgram(
   const { program, partial, values } = parse(file);
   const root = program as unknown as Node;
   const imports = namespaceImports(root);
-  const calls = callsOf(root, callees);
+  const calls = callsOf(root, { callees, file: file.path });
   const { bindings, followed } = bindingsOf(root, { calls, imports });
   const usages: Array<KeyUsage> = [];
   // A chain is read whole, from its outermost member.

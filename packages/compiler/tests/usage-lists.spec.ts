@@ -1,3 +1,7 @@
+import { mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 import { describe, expect, it } from 'vitest';
 
 import { scanUsages } from '../src/usage/scan.ts';
@@ -6,9 +10,14 @@ const IMPORTS = `import { a } from './parla/namespaces/a.js';
 import { b } from './parla/namespaces/b.js';
 `;
 
+const foreign = fileURLToPath(new URL('../../../.tmp/usage-foreign-test', import.meta.url));
+
 /** What a file reads, as `ns:key`, what it escapes, and whether it may read any namespace. */
-function scanned(text: string): { keys: Array<string>; escaped: Array<string>; any: boolean } {
-  const scan = scanUsages({ path: 'a.tsx', text: `${IMPORTS}${text}` });
+function scanned(
+  text: string,
+  file = 'a.tsx',
+): { keys: Array<string>; escaped: Array<string>; any: boolean } {
+  const scan = scanUsages({ path: file, text: `${IMPORTS}${text}` });
   return {
     keys: scan.usages.map(({ namespace, key }) => `${namespace}:${key}`),
     escaped: [...scan.escaped],
@@ -19,8 +28,8 @@ function scanned(text: string): { keys: Array<string>; escaped: Array<string>; a
 const loads = (text: string): ReadonlyArray<string> =>
   scanUsages({ path: 'a.ts', text: `${IMPORTS}${text}` }).sites.loads;
 
-const each = (texts: ReadonlyArray<string>): Record<string, unknown> =>
-  Object.fromEntries(texts.map((text) => [text, scanned(text)]));
+const each = (texts: ReadonlyArray<string>, file?: string): Record<string, unknown> =>
+  Object.fromEntries(texts.map((text) => [text, scanned(text, file)]));
 
 const all = (texts: ReadonlyArray<string>, result: object): Record<string, unknown> =>
   Object.fromEntries(texts.map((text) => [text, result]));
@@ -113,20 +122,40 @@ describe('a load the scan follows', () => {
     expect(each(passed)).toStrictEqual(all(passed, { keys: [], escaped: [], any: true }));
   });
 
-  it('skips a load on what the file imports from a package other than Parla’s, or makes with `new`', () => {
+  it('skips a load on an installed package that depends on no Parla package, or made with `new`', () => {
+    rmSync(foreign, { recursive: true, force: true });
+    const manifests: Record<string, object> = {
+      'node_modules/js-yaml': { dependencies: { argparse: '2' } },
+      'node_modules/argparse': {},
+      'node_modules/cheerio': { peerDependencies: { missing: '1' } },
+      'node_modules/@acme/published': { dependencies: { '@parlajs/react': '0' } },
+      'node_modules/wrapper': { dependencies: { '@acme/published': '1' } },
+      'packages/i18n': {},
+    };
+    for (const [folder, manifest] of Object.entries(manifests)) {
+      mkdirSync(path.join(foreign, folder), { recursive: true });
+      writeFileSync(path.join(foreign, folder, 'package.json'), JSON.stringify(manifest));
+    }
+    // A workspace package, as pnpm links one.
+    symlinkSync('../../packages/i18n', path.join(foreign, 'node_modules/@acme/i18n'));
+    const file = path.join(foreign, 'src/a.ts');
     const skipped = [
       "import yaml from 'js-yaml';\nconst data = yaml.load(readFileSync('x.yml', 'utf8'));\ndata.user.name();",
       "import { load } from 'cheerio';\nshow(load(html));",
       'show(new Loader().load(url));',
     ];
-    expect(each(skipped)).toStrictEqual(all(skipped, { keys: [], escaped: [], any: false }));
+    expect(each(skipped, file)).toStrictEqual(all(skipped, { keys: [], escaped: [], any: false }));
     // A receiver it cannot tell from a Parla instance still loads.
     const kept = [
       "import { parla } from './parla.ts';\nshow(parla.load(list));",
       "import { parla } from '@parlajs/x';\nshow(parla.load(list));",
+      "import { parla } from '@acme/i18n';\nshow(parla.load(list));",
+      "import { parla } from '@acme/published';\nshow(parla.load(list));",
+      "import { parla } from 'wrapper';\nshow(parla.load(list));",
+      "import { parla } from '@acme/alias';\nshow(parla.load(list));",
       'show(store.load(id));',
     ];
-    expect(each(kept)).toStrictEqual(all(kept, { keys: [], escaped: [], any: true }));
+    expect(each(kept, file)).toStrictEqual(all(kept, { keys: [], escaped: [], any: true }));
   });
 
   it('marks what a `t` of any namespace reads, in both readings of `t.value`', () => {

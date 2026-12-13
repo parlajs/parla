@@ -111,8 +111,9 @@ such as `.mdx`. A namespace imported through an alias, or a module path built at
 or a context whose folder may hold `namespaces/`, counts every namespace as read, as does a `t`
 loaded from a list built elsewhere, `useParla(page.namespaces)`, passed on, or whose load's result
 no name holds and nothing drops: the keys such a `t` reads count. A `.load` on what the file imports
-from a package other than Parla's, `yaml.load(text)`, loads none. A package others import warns for
-keys only they read, unless `include` lists their sources.
+from a package in `node_modules` that depends on none of Parla's, `yaml.load(text)`, loads none, but
+one linked from a workspace or behind an alias may. A package others import warns for keys only
+they read, unless `include` lists their sources.
 
 ## `@parlajs/compiler/vite`
 

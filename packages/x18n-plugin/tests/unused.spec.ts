@@ -158,10 +158,18 @@ describe('x18n through the plugin', () => {
       [
         {
           'src/yaml.ts':
-            "import yaml from 'js-yaml';\nconst data = yaml.load(text);\ndata.user.name();\n",
+            "import yaml from 'js-yaml';\nconst data = yaml.load(text);\ndata.user.name();\nshow(data);\n",
           'src/store.ts': 'const data = await store.load(id);\ndata.user.name();\n',
+          'node_modules/js-yaml/package.json': '{}',
         },
         ALL,
+      ],
+      // An app's own instance, behind an alias or from a workspace package.
+      [
+        {
+          'src/i18n.ts': `import { parla } from '@acme/i18n';\nconst t = await parla.load(page.namespaces);\nt.a.title();\n`,
+        },
+        but('a:title'),
       ],
     ];
     const results = await Promise.all(cases.map(async ([sources]) => unused(sources)));
