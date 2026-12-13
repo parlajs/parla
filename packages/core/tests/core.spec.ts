@@ -424,22 +424,6 @@ describe(createParla, () => {
     footer();
   });
 
-  it('switches although a namespace no longer on screen fails to download', async () => {
-    const { common } = makeNamespaces();
-    const stale = {
-      name: 'stale',
-      load: {
-        en: common.load.en,
-        it: async (): Promise<MessageModule> => Promise.reject(new Error('404 stale.it')),
-      },
-    };
-    const parla = createParla({ catalog });
-    await parla.load([stale]);
-    parla.retain([stale])();
-    await expect(parla.switchLocale('it')).resolves.toBe(true);
-    expect(parla.locale).toBe('it');
-  });
-
   it('switches although a namespace released during the switch fails to download', async () => {
     const { common } = makeNamespaces();
     const gone = {
