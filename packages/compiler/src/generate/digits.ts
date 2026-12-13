@@ -12,14 +12,22 @@ const DIGITLESS_SCRIPTS = new Set([
   'Latn',
 ]);
 
+// `Intl` answers the same all along, and asking took a tenth of a rebuild.
+const plain = new Map<string, boolean>();
+const separators = new Map<string, string | undefined>();
+
 /** Whether `Intl` writes 0 to 999 as JavaScript does: asking it in a browser costs what this saves. */
 export function hasPlainDigits(locale: string): boolean {
-  const { script = '' } = new Intl.Locale(locale).maximize();
-  const numbers = new Intl.NumberFormat(locale);
-  return (
-    DIGITLESS_SCRIPTS.has(script) &&
-    Array.from({ length: 1000 }, (_, n) => n).every((n) => numbers.format(n) === String(n))
-  );
+  let known = plain.get(locale);
+  if (known === undefined) {
+    const { script = '' } = new Intl.Locale(locale).maximize();
+    const numbers = new Intl.NumberFormat(locale);
+    known =
+      DIGITLESS_SCRIPTS.has(script) &&
+      Array.from({ length: 1000 }, (_, n) => n).every((n) => numbers.format(n) === String(n));
+    plain.set(locale, known);
+  }
+  return known;
 }
 
 // Languages every engine has data for: another may be written as one of its fallbacks.
@@ -37,8 +45,7 @@ const PROBES = Array.from({ length: 13 }, (_, i) => 10 ** (i + 3)).flatMap((powe
   power * 9 - 1,
 ]);
 
-/** What `Intl` puts between the groups of three of every integer from 1000 up, if that is all it does. */
-function separatorOf(locale: string): string | undefined {
+function askSeparator(locale: string): string | undefined {
   if (Intl.NumberFormat.supportedLocalesOf(locale).length === 0) {
     // It would answer for the machine's own locale.
     return undefined;
@@ -50,6 +57,14 @@ function separatorOf(locale: string): string | undefined {
     PROBES.every((n) => numbers.format(n) === String(n).replaceAll(/\B(?=(?:\d{3})+$)/g, separator))
     ? separator
     : undefined;
+}
+
+/** What `Intl` puts between the groups of three of every integer from 1000 up, if that is all it does. */
+function separatorOf(locale: string): string | undefined {
+  if (!separators.has(locale)) {
+    separators.set(locale, askSeparator(locale));
+  }
+  return separators.get(locale);
 }
 
 /** The locale, then what an engine without its region or script reads instead. */
