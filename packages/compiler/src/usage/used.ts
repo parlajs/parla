@@ -3,6 +3,7 @@ import { glob, open, readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import type { ResolvedConfig } from '../config/config.ts';
+import type { Diagnostic } from '../diagnostics.ts';
 
 import { mentionedNamespaces, mentionsLoader } from './namespaces.ts';
 import type { Scan } from './scan.ts';
@@ -108,12 +109,13 @@ function excluder(root: string, exclude: ReadonlyArray<string>): (entry: Dirent)
   return ({ parentPath, name }) => excluded(path.resolve(root, parentPath, name));
 }
 
-/** Each namespace's usages in the files `usage` lists. */
+/** Each namespace's usages in the files `usage` lists, and what kept the scan from reading them. */
 export async function usedKeys(
   usage: NonNullable<ResolvedConfig['usage']>,
   { root, outDir, namespaces }: Pick<ResolvedConfig, 'root' | 'outDir' | 'namespaces'>,
-): Promise<Map<string, Used>> {
+): Promise<{ used: Map<string, Used>; diagnostics: Array<Diagnostic> }> {
   const used = new Map<string, Used>();
+  const diagnostics: Array<Diagnostic> = [];
   const of = (namespace: string): Used => {
     let ns = used.get(namespace);
     if (!ns) {
@@ -137,7 +139,11 @@ export async function usedKeys(
   // Once, though two includes match it; by path, as a glob's order is the file system's and a diagnostic names the first.
   for (const file of [...new Set(files)].toSorted()) {
     // oxlint-disable-next-line no-await-in-loop -- one at a time: a large app's files at once would run out of handles
-    const { usages, escaped, reaches } = await scanFile(file, usage.callees);
+    const { usages, escaped, reaches, unscanned } = await scanFile(file, usage.callees);
+    if (unscanned) {
+      const message = 'nested too deeply to scan, so what it names counts as read';
+      diagnostics.push({ level: 'info', code: 'unscanned-file', file, message });
+    }
     if (reaches.some((folder) => reachesNamespaces(folder, { file, root, outDir }))) {
       anywhere ??= file;
     }
@@ -159,7 +165,7 @@ export async function usedKeys(
       }
     }
   }
-  return used;
+  return { used, diagnostics };
 }
 
 /** Whether a key is read: itself, a member of it, or a group read by a key chosen at run time. */

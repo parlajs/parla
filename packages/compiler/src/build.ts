@@ -33,9 +33,10 @@ export async function build(options: BuildOptions = {}): Promise<BuildResult> {
     throw new ConfigError('reporting unused messages needs usage in the config');
   }
   const out: Output = { diagnostics: [], files: new Map() };
-  const used =
+  const scan =
     options.unused === true && config.usage ? await usedKeys(config.usage, config) : undefined;
-  buildNamespaces(config, { out, used, gaps: options.gaps === true });
+  out.diagnostics.push(...(scan?.diagnostics ?? []));
+  buildNamespaces(config, { out, used: scan?.used, gaps: options.gaps === true });
   const { written, removed } =
     (options.write ?? true) ? writeOutput(config, out.files) : { written: [], removed: [] };
   return { config, diagnostics: out.diagnostics, written, removed };

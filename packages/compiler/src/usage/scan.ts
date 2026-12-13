@@ -8,12 +8,7 @@ import type { Binding } from './bindings.ts';
 import type { Range as TemplateRange } from './braces.ts';
 import { hookDeps } from './deps.ts';
 import { escapedNamespaces } from './escapes.ts';
-import {
-  holdsNamespace,
-  mentionedNamespaces,
-  mentionsLoader,
-  namespaceImports,
-} from './namespaces.ts';
+import { holdsNamespace, namespaceImports, unreadEscapes } from './namespaces.ts';
 import { sitesOf } from './sites.ts';
 import type { Sites } from './sites.ts';
 import { scriptView, viewName } from './templates.ts';
@@ -147,6 +142,8 @@ export interface Scan {
   readonly reaches: ReadonlyArray<string>;
   /** What the file loads, and what its Vue or Svelte `useParla` reads. */
   readonly sites: Sites;
+  /** Nested too deeply to scan: read as a file the parser cannot read. */
+  readonly unscanned?: true;
 }
 
 // A name declared below where it is read takes another pass; nesting deeper than this is unfollowed.
@@ -169,10 +166,10 @@ function bindingsOf(
   }
 }
 
-/** Every `t.ns.key` a file reads, through the hooks `callees` names or `parla.load`. */
-export function scanUsages(
+/** `scanUsages`, which a file nested past the stack's depth throws from. */
+function scanProgram(
   file: { readonly path: string; readonly text: string },
-  callees: ReadonlySet<string> = CALLEES,
+  callees: ReadonlySet<string>,
 ): Scan {
   const { program, partial, values } = parse(file);
   const root = program as unknown as Node;
@@ -258,16 +255,32 @@ export function scanUsages(
     values,
   });
   // What the parser skipped may read any namespace the file names, or load any.
-  for (const name of partial ? mentionedNamespaces(file.text) : []) {
+  const unread = partial ? unreadEscapes(file.text, callees) : undefined;
+  for (const name of unread?.escaped ?? []) {
     escaped.add(name);
   }
-  if (partial && mentionsLoader(file.text)) {
-    reaches.push('');
-  }
+  reaches.push(...(unread?.reaches ?? []));
   return {
     usages: [...usages, ...passedOn(root, { bindings, read })],
     escaped,
     reaches,
     sites: sitesOf(root, { text: file.text, imports }),
   };
+}
+
+/** Every `t.ns.key` a file reads, through the hooks `callees` names or `parla.load`. */
+export function scanUsages(
+  file: { readonly path: string; readonly text: string },
+  callees: ReadonlySet<string> = CALLEES,
+): Scan {
+  try {
+    return scanProgram(file, callees);
+  } catch (error) {
+    // The stack's end, past a few thousand nested terms.
+    if (!(error instanceof RangeError)) {
+      throw error;
+    }
+    const { escaped, reaches } = unreadEscapes(file.text, callees);
+    return { usages: [], escaped, reaches, sites: { loads: [], reads: [] }, unscanned: true };
+  }
 }

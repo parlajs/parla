@@ -30,6 +30,20 @@ const LOADER =
 /** Whether a text the parser could not read loads a module by a path it builds. */
 export const mentionsLoader = (text: string): boolean => LOADER.test(text);
 
+/** What a text the scan could not read may read: the namespaces it names, or any it may load. */
+export function unreadEscapes(
+  text: string,
+  callees: ReadonlySet<string>,
+): { escaped: Set<string>; reaches: Array<string> } {
+  const hooks = [...callees].map((name) => name.replaceAll('$', String.raw`\$`)).join('|');
+  // A load of a list other than `[a, b]` may read any namespace.
+  const load = new RegExp(
+    String.raw`(?:\.load(?:ed)?|\b(?:${hooks}))\s*\(\s*(?![)"'\x60]|\[[\w$\s,]*\])`,
+  );
+  const any = mentionsLoader(text) || load.test(text);
+  return { escaped: new Set(mentionedNamespaces(text)), reaches: any ? [''] : [] };
+}
+
 /** Local names of the namespace objects a file imports, to their namespace. */
 export function namespaceImports(program: Node): Map<string, string> {
   const out = new Map<string, string>();

@@ -41,7 +41,7 @@ export interface WarningDiagnostic extends Located {
 /** Says why a check did less than asked; fails nothing. */
 export interface InfoDiagnostic extends Located {
   level: 'info';
-  code: 'unfollowed-read';
+  code: 'unfollowed-read' | 'unscanned-file';
 }
 
 export type Diagnostic = ErrorDiagnostic | WarningDiagnostic | InfoDiagnostic;
@@ -64,7 +64,7 @@ export function formatDiagnostic(d: Diagnostic, root?: string): string {
   const at = d.line === undefined ? '' : `:${d.line}:${d.column}`;
   const file =
     d.file && root ? ` (${path.relative(root, d.file).replaceAll(path.sep, '/')}${at})` : '';
-  return printable(`${d.level.padEnd(7)} [${d.code}] ${where}: ${d.message}${file}`);
+  return printable(`${d.level.padEnd(7)} [${d.code}] ${where && `${where}: `}${d.message}${file}`);
 }
 
 export interface Report {

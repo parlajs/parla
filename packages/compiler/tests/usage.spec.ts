@@ -620,6 +620,27 @@ describe('usage', () => {
     ]);
   });
 
+  it('reads a file nested too deeply to scan as one it cannot parse, and names it', async () => {
+    config({ include: ['src/**'], exclude: ['src/skipped/**'] });
+    const terms = Array.from({ length: 5000 }, () => "'x'").join(' + ');
+    const imports = "import { a } from '../parla/namespaces/a.js';\n";
+    put('src/Deep.ts', `${imports}const s = ${terms};\nconst { t } = useParla([a]);\n`);
+    const { result } = await rebuild();
+    expect(unused(result)).toStrictEqual(['b:bye']);
+    const lines: Array<string> = [];
+    const push = (line: string): void => {
+      lines.push(line);
+    };
+    await runCommand(['check', '--unused'], { cwd: dir, log: push, error: push });
+    expect(lines).toContain(
+      'info    [unscanned-file] nested too deeply to scan, so what it names counts as read (src/Deep.ts)',
+    );
+    // A load of a list it cannot read may read any namespace.
+    put('src/Deeper.ts', `const s = ${terms};\nconst { t } = useParla(page.namespaces);\n`);
+    const deeper = await rebuild();
+    expect(unused(deeper.result)).toStrictEqual([]);
+  });
+
   it('skips a binary file, which names nothing', async () => {
     config({ include: ['src/**'], exclude: ['src/skipped/**'] });
     put('src/logo.png', "\0PNG './parla/namespaces/b.js'");

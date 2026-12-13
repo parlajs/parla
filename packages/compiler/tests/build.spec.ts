@@ -1265,7 +1265,7 @@ describe('diagnostics', () => {
     );
     expect(diagnostics.map((d) => d.message)).toContain('expected a string or an object, got null');
     expect(formatDiagnostic({ level: 'warning', code: 'unknown-key', message: 'm' })).toBe(
-      'warning [unknown-key] : m',
+      'warning [unknown-key] m',
     );
   });
 
