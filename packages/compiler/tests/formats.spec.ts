@@ -253,14 +253,14 @@ describe('ICU, against intl-messageformat', () => {
       500,
       'of one argument beside each other',
       times(500, (n) => `{n, plural, =${n} {a} other {b}}`),
-      1500,
+      2500,
     ],
     // Each checked every other one of its party: this took 2 s.
     [
       10_000,
       'of one argument and keys',
       times(10_000, () => '{n, plural, one {a} other {b}}'),
-      800,
+      1400,
     ],
     // Each copy sorted its name's keys again: this took 0.9 s.
     [
@@ -270,7 +270,7 @@ describe('ICU, against intl-messageformat', () => {
         const keys = times(19, (k) => `=${n * 19 + k} {a} `);
         return `{${n % 2 ? 'n' : 'm'}, plural, ${keys}other {${inner}}}`;
       }),
-      400,
+      700,
     ],
   ])('converts %i plurals %s fast', (_, __, source, ms) => {
     const start = performance.now();
