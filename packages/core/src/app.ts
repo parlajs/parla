@@ -13,7 +13,7 @@ export type {
   MarkupName,
   MarkupRegistry,
 } from './catalog.ts';
-export { direction } from './direction.ts';
+export { textDirection } from './direction.ts';
 export { matchLocale } from './match.ts';
 export type { Namespace, NamespaceKind, Text } from './namespace.ts';
 export type { MessageFunction, MessageFunctionInput } from './runtime.ts';

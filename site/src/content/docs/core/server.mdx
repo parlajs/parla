@@ -64,7 +64,7 @@ The example is React's; for the others see [Solid](/adapters/solid/overview#serv
 ```tsx
 // server: createParla from @parlajs/react, so rich text is React nodes
 renderToPipeableStream(
-  <html lang={parla.locale} dir={direction(parla.locale)}>
+  <html lang={parla.locale} dir={textDirection(parla.locale)}>
     <body>
       <ParlaProvider parla={parla}>
         <App />

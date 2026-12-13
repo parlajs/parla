@@ -69,7 +69,7 @@ export function Providers({ locale, children }: { locale: Locale; children: Reac
 
 ```tsx
 // app/layout.tsx
-import { direction } from '@parlajs/react';
+import { textDirection } from '@parlajs/react';
 import type { ReactNode } from 'react';
 
 import { requestLocale } from './locale';
@@ -78,7 +78,7 @@ import { Providers } from './providers';
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const locale = await requestLocale();
   return (
-    <html lang={locale} dir={direction(locale)}>
+    <html lang={locale} dir={textDirection(locale)}>
       <body>
         <Providers locale={locale}>{children}</Providers>
       </body>
