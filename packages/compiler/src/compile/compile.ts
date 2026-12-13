@@ -2,7 +2,15 @@ import type { Model } from 'messageformat';
 
 import { inheritedOptions, intlOptions } from '../options/options.ts';
 
-import { checkName, checkOptions, literalValue, offsetBy, params, selected } from './code.ts';
+import {
+  checkMarkup,
+  checkName,
+  checkOptions,
+  literalValue,
+  offsetBy,
+  params,
+  selected,
+} from './code.ts';
 import { CompileError } from './error.ts';
 import { BUILTIN_FUNCTIONS, kindOf, SELECTS } from './info.ts';
 import type {
@@ -13,8 +21,9 @@ import type {
   ParamKind,
 } from './info.ts';
 import { ModuleScope } from './scope.ts';
-import { single } from './single.ts';
-import { branchNeeds, keysAt } from './variants.ts';
+import { selectCode } from './select.ts';
+import type { Piece } from './select.ts';
+import { branchesOf, keysAt } from './variants.ts';
 
 interface Binding {
   raw: string;
@@ -37,6 +46,7 @@ class MessageCompiler {
   /** The params read outside any variant, and those the variant being compiled reads. */
   private readonly shared = new Set<string>();
   private reads: Set<string> | undefined;
+  private quiet = false;
   private readonly pluralsOf: string | undefined;
 
   constructor({ scope = new ModuleScope(), custom = {}, pluralsOf }: CompileOptions) {
@@ -47,6 +57,9 @@ class MessageCompiler {
 
   private record(param: string, kind: ParamKind): void {
     checkName(param);
+    if (this.quiet) {
+      return;
+    }
     const list = this.info.params.get(param) ?? [];
     list.push(kind);
     this.info.params.set(param, list);
@@ -147,7 +160,7 @@ class MessageCompiler {
     return `$.f(${JSON.stringify(b.fn.name)}, ${b.raw}${options})`;
   }
 
-  pattern(pattern: Model.Pattern): { code: string; rich: boolean } {
+  pattern(pattern: ReadonlyArray<Piece>): { code: string; items: Array<string> } {
     const root: Array<string> = [];
     const stack: Array<{ name: string; items: Array<string> }> = [];
     let rich = false;
@@ -159,15 +172,11 @@ class MessageCompiler {
         }
       } else if (part.type === 'expression') {
         top().push(this.expression(part));
+      } else if (part.type === 'code') {
+        top().push(part.code);
       } else {
         rich = true;
-        checkName(part.name);
-        const [option] = Object.keys(part.options ?? {});
-        if (option !== undefined) {
-          throw new CompileError(
-            `markup {#${part.name}} takes no options: pass ${option} as a param`,
-          );
-        }
+        checkMarkup(part);
         this.info.markup.add(part.name);
         if (part.kind === 'open') {
           stack.push({ name: part.name, items: [] });
@@ -190,9 +199,9 @@ class MessageCompiler {
     }
     if (rich) {
       this.info.rich = true;
-      return { code: `$.rich([${root.join(', ')}])`, rich };
+      return { code: `$.rich([${root.join(', ')}])`, items: root };
     }
-    return { code: root.length > 0 ? root.join(' + ') : '""', rich };
+    return { code: root.length > 0 ? root.join(' + ') : '""', items: root };
   }
 
   select(msg: Model.SelectMessage): string {
@@ -226,24 +235,27 @@ class MessageCompiler {
       return this.pattern(v.value).code;
     });
     this.reads = undefined;
-    this.branch(msg, reads);
-    const keys = msg.variants.map((v) => v.keys.map((k) => (k.type === '*' ? null : k.value)));
-    const [only] = selectors;
-    if (only && selectors.length === 1) {
-      return single(
-        only,
-        keys.map(([key = null], i) => ({ key, code: codes[i] ?? '""' })),
-      );
+    const bindings = msg.selectors.map((sel) => this.resolve(sel.name));
+    const branches = branchesOf(msg, { bindings, info: this.info, shared: this.shared, reads });
+    if (branches) {
+      this.info.branches = branches;
     }
-    const values = selectors.map((s) => `$.${s.numeric ? 'sn' : 'ss'}(${s.raw}${s.options})`);
-    const pick = `$.pick([${values.join(', ')}], ${this.scope.hoist(JSON.stringify(keys))})`;
-    // `one`/`other` is the commonest select, and a ternary a fraction of a switch's size.
-    if (codes.length === 2) {
-      const [first, second] = codes as [string, string];
-      return `${pick} ? ${second} : ${first}`;
+    return selectCode(msg, {
+      selectors,
+      codes,
+      scope: this.scope,
+      compile: (p) => this.quietly(p),
+    });
+  }
+
+  /** A pattern's items, its params already recorded from the variants it is cut from. */
+  private quietly(pattern: ReadonlyArray<Piece>): Array<string> {
+    this.quiet = true;
+    try {
+      return this.pattern(pattern).items;
+    } finally {
+      this.quiet = false;
     }
-    const cases = codes.map((code, i) => `case ${i}: return ${code};`);
-    return `{ switch (${pick}) { ${cases.join(' ')} } }`;
   }
 
   /** A numeric selector's options, noting the categories it picks by. */
@@ -261,27 +273,6 @@ class MessageCompiler {
     this.info.plurals.push({ type, keys });
     const { pluralsOf } = this;
     return this.options(fn, pluralsOf ? { locale: { type: 'literal', value: pluralsOf } } : {});
-  }
-
-  /** Fills `info.branches` when exactly one selector is a `:string` param's. */
-  private branch(msg: Model.SelectMessage, reads: ReadonlyArray<Set<string>>): void {
-    const strings = msg.selectors.flatMap((sel, i) => {
-      const b = this.resolve(sel.name);
-      return b.fn?.name === 'string' && b.param ? [{ i, param: b.param }] : [];
-    });
-    const [only] = strings;
-    const kinds = only && this.info.params.get(only.param);
-    if (
-      strings.length !== 1 ||
-      !only ||
-      kinds?.some((k) => k.kind !== 'select' && k.kind !== 'string' && k.kind !== 'any')
-    ) {
-      return;
-    }
-    const needs = branchNeeds(msg, { at: only.i, shared: this.shared, reads });
-    if (needs) {
-      this.info.branches = { param: only.param, needs };
-    }
   }
 }
 

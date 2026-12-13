@@ -88,6 +88,9 @@ Comparisons with other libraries live in `parla-benchmark`, keeping their depend
   locales that allow it, `catalog.plainDigits`, as asking at run time costs as much: each with its
   separator of thousands, or `true` where only 0 to 999 are sure, as engines differ (Italian's 1000).
 - **`$.pick` is for several selectors**: one compiles to a ternary or a `switch` on `$.c` or `$.s`.
+- **Selectors with texts apart join them** (`factor.ts`), each run picked by its own selectors: a
+  case per combination of 13 selects took 1.5 MB. Only where the variants are every combination
+  once; a run over every selector, or markup crossing runs, keeps the cases.
 - **Instances of one catalog and options share runtimes and accessors**, for a server's instance per
   request. Only a catalog's last eight options are kept, so options made per request free themselves.
 - **A list read once is found again by walking its namespaces**, as components pass it on every render:

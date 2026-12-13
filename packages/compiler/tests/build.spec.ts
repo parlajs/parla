@@ -826,6 +826,9 @@ describe('select params', () => {
       after: '{n, plural, one {1} other {#}} {g, select, a {{x}} other {{y}}}',
       within:
         '{n, plural, one {{g, select, a {{x}} other {{y}}}} other {{g, select, a {{x}} other {#}}}}',
+      // Compiled as three texts one after another.
+      apart:
+        '<b>{n, plural, one {# item} other {# items}}</b> for {g, select, a {{x}} other {{y}}}, {m, plural, one {# day} other {# days}}',
     };
     put(dir, 'locales/en/app.json', {
       ref,
@@ -847,8 +850,9 @@ describe('select params', () => {
       dir,
       'src/usage.ts',
       `import type { AppMessages } from './parla/namespaces/app.js';
-declare const t: AppMessages;
+declare const t: AppMessages<string>;
 declare const kind: string;
+const b = (c: string): string => c;
 export const ok: string[] = [
   t.ref({ kind: 'part', part: 1 }),
   t.ref({ kind: 'chapter', chapter: 2 }),
@@ -859,7 +863,13 @@ export const ok: string[] = [
   t.heading({ context: kind, part: 2, title: 'Dune' }),
   t.after({ n: 2, g: 'a', x: 1 }),
   t.within({ n: 2, g: 'a', x: 1 }),
+  t.apart({ n: 2, m: 1, g: 'a', x: 1, b }),
+  t.apart({ n: 2, m: 1, g: 'other', y: 1, b }),
 ];
+// @ts-expect-error \`x\` is needed when g is "a", after a plural and before one
+t.apart({ n: 2, m: 1, g: 'a', y: 1, b });
+// @ts-expect-error \`m\` is needed in every branch
+t.apart({ n: 2, g: 'other', y: 1, b });
 // @ts-expect-error \`x\` is needed when g is "a"
 t.after({ n: 2, g: 'a', y: 1 });
 // @ts-expect-error \`y\` is needed when g is any other
