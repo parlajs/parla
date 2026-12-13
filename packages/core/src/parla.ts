@@ -53,13 +53,9 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
   const isLoaded = (id: number, locale: string): boolean =>
     perLocale.get(locale)?.values.has(loaderOf(id, locale)) === true;
 
-  const loadedOnce = (id: number): boolean => locales.some((l) => isLoaded(id, l));
-
-  // Each locale's download of `id`, running or done: a failed one is forgotten.
-  const downloads = (id: number): Array<Promise<void>> =>
-    locales.flatMap(
-      (l): Promise<void> | [] => perLocale.get(l)?.accessors.get(loaderOf(id, l)) ?? [],
-    );
+  // Loaded or still loading, by any instance sharing the download: a failed one is forgotten.
+  const started = (id: number, locale: string): boolean =>
+    perLocale.get(locale)?.accessors.has(loaderOf(id, locale)) === true;
 
   // oxlint-disable-next-line typescript/promise-function-async -- `async` would add microtasks
   const accessor = (id: number, locale: string): Promise<void> => {
@@ -76,20 +72,7 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
     { locale, key }: { locale: string; key: string },
   ): Promise<object> => {
     try {
-      await Promise.all(
-        list.map(async ([, id]) => {
-          try {
-            await accessor(id, locale);
-          } catch (error) {
-            // A switch loads what did load or still may: one that never did would fail every switch after it.
-            if (!held.has(id) && downloads(id).length === 0) {
-              asked.delete(id);
-              loose.delete(id);
-            }
-            throw error;
-          }
-        }),
-      );
+      await Promise.all(list.map(async ([, id]) => accessor(id, locale)));
       const value = valuesOf(list, locale);
       void Object.assign(translations.get(key) as object, { status: 'fulfilled', value });
       return value;
@@ -123,10 +106,6 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
   // Before the namespaces settle, `load` would download them; after, it builds `t` from what settled.
   const settled = (list: Resolved, locale: Locale): boolean =>
     list.every(([, id]) => asked.has(id) && isLoaded(id, locale));
-
-  // What a switch to `locale` must load first, but what failed it without ever loading.
-  const missingIn = (locale: Locale, failed: Set<number>): Array<number> =>
-    [...loose, ...held.keys()].filter((id) => !isLoaded(id, locale) && !failed.has(id));
 
   const notify = (): void => {
     for (const listener of listeners) {
@@ -222,9 +201,13 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
       };
       // Listeners never run inside the caller's own render.
       await Promise.resolve();
-      // Shown nowhere, as a `<ParlaLoad>` that failed: it would fail every switch.
-      const failed = new Set<number>();
-      let missing = missingIn(locale, failed);
+      // What is kept and on screen, started in the current locale, and `also`.
+      const missingIn = (also: ReadonlyArray<number>): Array<number> =>
+        [...loose, ...held.keys()].filter(
+          (id) => !isLoaded(id, locale) && (started(id, parla.locale) || also.includes(id)),
+        );
+      // Once, also what is retained off screen: it may show next, and its failure fails nothing.
+      let missing = missingIn([...held.keys()]);
       try {
         while (current() && missing.length > 0) {
           report({ pending: true });
@@ -235,12 +218,10 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
                 try {
                   await accessor(id, locale);
                 } catch (error) {
-                  // One that never loaded anywhere fails no switch; a release meanwhile ended this wait already.
-                  await Promise.allSettled(downloads(id));
-                  if (loadedOnce(id)) {
+                  // Off screen, as a `<ParlaLoad>` showing its failure: its tree loads it after the switch.
+                  if (started(id, parla.locale)) {
                     throw error;
                   }
-                  failed.add(id);
                 }
               }),
             ),
@@ -251,7 +232,7 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
             }),
           ]);
           // In the same microtask as the switch: a load between the two would be missing after it.
-          missing = missingIn(locale, failed);
+          missing = missingIn([]);
         }
       } catch (error) {
         report({ error });

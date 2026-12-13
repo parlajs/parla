@@ -39,8 +39,9 @@ export interface Parla<Node = string> {
   /** Why the last switch failed, until the next one starts. */
   readonly error: unknown;
   /**
-   * Loads the retained namespaces for `locale`, then switches, so nothing suspends. `false` once a
-   * later switch took its place, as the locale may never have been this one.
+   * Loads what is on screen for `locale`, then switches, so nothing suspends: kept namespaces loaded or
+   * loading in the current locale, whose failure rejects. `false` once a later switch took its place,
+   * as the locale may never have been this one.
    */
   readonly switchLocale: (locale: Locale) => Promise<boolean>;
   /**

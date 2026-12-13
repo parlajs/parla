@@ -467,8 +467,11 @@ describe('@parlajs/vue', () => {
     apps.push(app);
     app.mount(document.body);
     await expect(parla.switchLocale('it')).rejects.toThrow('offline');
-    await nextTick();
-    expect([parla.locale, document.body.textContent]).toStrictEqual(['en', 'ShopShop']);
+    expect(parla.locale).toBe('en');
+    // Rejected before `failing` loaded in `en`.
+    await vi.waitFor(() => {
+      expect(document.body.textContent).toBe('ShopShop');
+    });
   });
 
   it('unsubscribes when unmounted', async () => {

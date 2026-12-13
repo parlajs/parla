@@ -21,7 +21,7 @@ reason in `parla.error`. Each adapter wraps it: [React](/adapters/react/overview
 | `switchLocale`                                                      |
 | ------------------------------------------------------------------- |
 | Rejects for a locale not in the catalog                             |
-| A failed download rejects and keeps the current locale              |
+| A failed download of what is on screen rejects, keeping the locale  |
 | Resolves `true` once switched                                       |
 | Two calls in a row: the last one wins; the first resolves `false`   |
 | Namespaces first loaded during the switch are loaded for `next` too |
@@ -37,6 +37,10 @@ retains it, as the component's release ends what a `load` kept:
 const release = parla.retain([checkout]);
 release(); // once it stops showing it
 ```
+
+On screen is what is kept and loaded, or still loading, in the current locale: its failure rejects
+the switch. One that failed there is not on screen: its tree shows the failure, and loads it once
+switched.
 
 ## `<html lang dir>`
 

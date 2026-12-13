@@ -41,6 +41,14 @@ const amountChunk: Loader = async () =>
 
 const unreachable: Loader = async () => Promise.reject(new Error('offline'));
 
+const hung: Loader = async () => new Promise(() => {});
+
+// Resolves after a while, to race what should have settled at once.
+const stillPending = async (): Promise<string> =>
+  new Promise((resolve) => {
+    setTimeout(resolve, 50, 'pending');
+  });
+
 type Built = Namespace<string, NamespaceKind, 'en' | 'it'>;
 
 function makeNamespaces(): {
@@ -500,15 +508,71 @@ describe(createParla, () => {
     const [slow, held] = heldIn({ ...common, load: { ...common.load, it: unreachable } }, 'en');
     const parla = createParla({ catalog });
     const loading = parla.load([slow]);
+    // At once, while `slow` still downloads.
+    await expect(parla.switchLocale('it')).rejects.toThrow('offline');
+    expect(parla.locale).toBe('en');
+    held.resolve(undefined);
+    await loading;
+    expect(parla.loaded([slow])).toBeDefined();
+  });
+
+  it('rejects a switch at once where a namespace on screen fails, though an earlier one still downloads', async () => {
+    const { common } = makeNamespaces();
+    const a = { name: 'a', load: { en: common.load.en, fr: hung, it: unreachable } };
+    const parla = createParla({ catalog: { ...catalog, locales: ['en', 'fr', 'it'] } });
+    await parla.load([a]);
+    const release = parla.retain([a]);
+    const first = parla.switchLocale('fr');
+    await vi.waitFor(() => {
+      expect(parla.pending).toBe(true);
+    });
+    await expect(Promise.race([parla.switchLocale('it'), stillPending()])).rejects.toThrow(
+      'offline',
+    );
+    await expect(first).resolves.toBe(false);
+    expect(parla.locale).toBe('en');
+    release();
+  });
+
+  it('rejects a switch at once where a namespace still downloading for the current locale fails', async () => {
+    const a = { name: 'a', load: { en: hung, it: unreachable } };
+    const parla = createParla({ catalog });
+    void parla.load([a]);
+    await expect(Promise.race([parla.switchLocale('it'), stillPending()])).rejects.toThrow(
+      'offline',
+    );
+  });
+
+  it('rejects a switch where a namespace that failed for it loads again for the current locale meanwhile', async () => {
+    const { common, checkout } = makeNamespaces();
+    const [b, held] = heldIn(common, 'it');
+    let attempts = 0;
+    const c = {
+      name: 'c',
+      load: {
+        en: async (): Promise<MessageModule> => {
+          attempts += 1;
+          return attempts === 1 ? Promise.reject(new Error('offline')) : checkout.load.en();
+        },
+        it: unreachable,
+      },
+    };
+    const parla = createParla({ catalog });
+    await parla.load([b]);
+    const releaseB = parla.retain([b]);
+    const releaseC = parla.retain([c]);
+    await expect(loadShown(parla, { namespaces: [c] })).rejects.toThrow('offline');
     const switching = parla.switchLocale('it');
     await new Promise((resolve) => {
       setTimeout(resolve, 0);
     });
+    // A retry, as a component's error boundary resets.
+    await loadShown(parla, { namespaces: [c] });
     held.resolve(undefined);
     await expect(switching).rejects.toThrow('offline');
     expect(parla.locale).toBe('en');
-    await loading;
-    expect(parla.loaded([slow])).toBeDefined();
+    releaseB();
+    releaseC();
   });
 
   it('switches without waiting for a namespace released during the switch', async () => {
