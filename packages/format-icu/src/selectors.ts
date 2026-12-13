@@ -1,6 +1,8 @@
 import type { Token } from '@messageformat/parser';
 import type { Model } from 'messageformat';
 
+import { limitVariants } from './variants.ts';
+
 /** A select's argument, as `selectKeys` keys it: a plural's finds none. */
 const selectOf = ({ type, arg }: { type: string; arg: string }): string =>
   JSON.stringify([type, arg]);
@@ -26,9 +28,6 @@ function selectKeys(
   }
   return out;
 }
-
-/** The converter multiplies selectors; five plurals of Arabic's six forms make 7,776 variants. */
-const MAX_VARIANTS = 10_000;
 
 export interface Split {
   readonly tokens: Array<Token>;
@@ -75,11 +74,7 @@ export function splitSelectors(tokens: ReadonlyArray<Token>): Split {
         }
         // Before the converter writes a message's text once per variant.
         variants *= new Set(cases.map((c) => c.key)).size;
-        if (variants > MAX_VARIANTS) {
-          throw new Error(
-            `ICU plurals and selects multiply to over ${MAX_VARIANTS} variants: split the message`,
-          );
-        }
+        limitVariants(variants);
       }
       return { ...token, arg: name, cases: cases.map((c) => ({ ...c, tokens: walk(c.tokens) })) };
     });

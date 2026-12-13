@@ -377,6 +377,16 @@ describe('ICU, against intl-messageformat', () => {
     expect(() => icu.parse(source)).toThrow('over 10000 variants: split the message');
   });
 
+  it('rejects over 10,000 variants before joining nested selectors copies them', () => {
+    const level = (n: number): string =>
+      `{n${n}, plural, other {{n${n}, plural, ${times(10, (k) => `=${k} {a} `)}other {k}} `;
+    const source = `${times(7, level)}end${times(7, () => '}}')}`;
+    const start = performance.now();
+    expect(() => icu.parse(source)).toThrow('over 10000 variants: split the message');
+    // Joined first, seven levels took seconds and gigabytes.
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
+
   it.each([
     [7776, times(5, (n) => `{n${n}, plural, ${ARABIC}}`)],
     [6, times(40, () => `{n, plural, ${ARABIC}}`)],

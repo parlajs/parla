@@ -1,5 +1,7 @@
 import type { Select, SelectCase, Token } from '@messageformat/parser';
 
+import { limitVariants } from './variants.ts';
+
 /** Selectors the converter joins into one. */
 const alike = (a: Select, b: Select): boolean =>
   a.type === b.type && a.arg === b.arg && a.pluralOffset === b.pluralOffset;
@@ -79,13 +81,20 @@ function joined(plural: Select): Array<SelectCase> | undefined {
  * A selector that holds selectors like it takes all their keys and reads each as the case they would:
  * aliased, they would multiply variants no value reaches. Kept where a locale decides.
  */
-export function joinNested(tokens: ReadonlyArray<Token>): Array<Token> {
+export function joinNested(
+  tokens: ReadonlyArray<Token>,
+  path: ReadonlyMap<string, number> = new Map(),
+): Array<Token> {
   return tokens.map((token) => {
     if (!('cases' in token)) {
       return token;
     }
     const joint = token.cases.some((c) => holds(token, c.tokens)) ? joined(token) : undefined;
     const cases = joint ?? token.cases;
-    return { ...token, cases: cases.map((c) => ({ ...c, tokens: joinNested(c.tokens) })) };
+    // Each case copies the selectors within: count variants down the path before they multiply.
+    const group = JSON.stringify([token.type, token.arg, token.pluralOffset]);
+    const inner = new Map(path).set(group, Math.max(path.get(group) ?? 0, cases.length));
+    limitVariants([...inner.values()].reduce((a, b) => a * b, 1));
+    return { ...token, cases: cases.map((c) => ({ ...c, tokens: joinNested(c.tokens, inner) })) };
   });
 }
