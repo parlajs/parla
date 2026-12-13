@@ -4,7 +4,6 @@ import type { ParlaConfig } from './config.ts';
 type Check = (value: unknown) => boolean;
 
 const isString: Check = (value) => typeof value === 'string';
-const isBoolean: Check = (value) => typeof value === 'boolean';
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 const arrayOf =
@@ -32,14 +31,13 @@ const CONFIG: Record<string, readonly [Check, string]> = {
   markup: [arrayOf(isString), 'an array of tag names'],
   formats: [recordOf((f) => isObject(f) && typeof f['parse'] === 'function'), 'imported formats'],
   runtime: [isString, 'a package name'],
-  usage: [isObject, 'an object of { include, exclude, callees, prune }'],
+  usage: [isObject, 'an object of { include, exclude, callees }'],
 };
 
 const USAGE: Record<string, readonly [Check, string]> = {
   include: [arrayOf(isString), 'an array of globs'],
   exclude: [arrayOf(isString), 'an array of globs'],
   callees: [arrayOf(isString), 'an array of hook names'],
-  prune: [isBoolean, 'a boolean'],
 };
 
 const NAMESPACE: Record<string, readonly [Check, string]> = {

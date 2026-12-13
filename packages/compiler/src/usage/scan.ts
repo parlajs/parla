@@ -2,48 +2,48 @@ import { parseSync, Visitor } from 'oxc-parser';
 import type { Program } from 'oxc-parser';
 
 import { isNode, keyOf, memberChain, staticKeys } from './ast.ts';
-import type { Chain, Node, Segment } from './ast.ts';
-import { collectBindings, resolve } from './bindings.ts';
+import type { Chain, Node } from './ast.ts';
+import { collectBindings } from './bindings.ts';
 import type { Binding } from './bindings.ts';
+import type { Range as TemplateRange } from './braces.ts';
+import { callsOf } from './calls.ts';
+import type { Calls } from './calls.ts';
+import { keyChainsOf, passedOn } from './chains.ts';
+import type { KeyChain, KeyUsage } from './chains.ts';
+import { hookDeps } from './deps.ts';
+import { tooDeep } from './depth.ts';
 import { escapedNamespaces } from './escapes.ts';
-import { mentionedNamespaces, mentionsLoader, namespaceImports } from './namespaces.ts';
+import {
+  mentionedNamespaces,
+  mentionsLoader,
+  namespaceImports,
+  unreadEscapes,
+} from './namespaces.ts';
 import { sitesOf } from './sites.ts';
 import type { Sites } from './sites.ts';
 import { scriptView, viewName } from './templates.ts';
-import { valuesIn } from './values.ts';
 
 export { frozenReads } from './frozen.ts';
+export { reachesNamespaces } from './reach.ts';
+export type { KeyUsage, Range } from './chains.ts';
 export type { Sites } from './sites.ts';
 
-export interface Range {
-  readonly start: number;
-  readonly end: number;
-}
-
-/** A key a file reads from `t`, or with `prefix`, any key under it. */
-export interface KeyUsage {
-  readonly namespace: string;
-  /** Dotted; with `prefix`, the group whose keys may all be read, `''` for the whole namespace. */
-  readonly key: string;
-  readonly prefix: boolean;
-  /** The key's own range, or with `prefix`, the expression's. */
-  readonly range: Range;
-  /** A call: its range, and the keys it passes, undefined when they are not static. */
-  readonly call?: { readonly range: Range; readonly params: ReadonlyArray<string> | undefined };
-}
-
-/** Files `scanUsages` reads. */
+/** Files `scanUsages` parses; any other's text is read for the namespaces it names. */
 export const USAGE_EXTENSIONS = [
   'js',
   'jsx',
   'mjs',
+  'cjs',
   'ts',
   'tsx',
   'mts',
+  'cts',
   'vue',
   'svelte',
   'astro',
 ] as const;
+
+const PARSED = new RegExp(String.raw`\.(?:${USAGE_EXTENSIONS.join('|')})$`);
 
 /** Hooks that take a list of namespaces and return `{ t }`. */
 export const CALLEES: ReadonlySet<string> = new Set(['useParla']);
@@ -55,79 +55,23 @@ const paramKeys = (params: Node | undefined): Array<string> | undefined =>
 // Offsets in the view are the file's, so usages point into the template itself.
 const TEMPLATE = /\.(?:vue|svelte|astro)$/;
 
-type KeyChain = Chain & { namespace: string; key: ReadonlyArray<Segment> };
-
-/** `t.ns.…` on a bound `t`, with the key split from its namespace. */
-function keyChainOf(node: Node, bindings: ReadonlyArray<Binding>): KeyChain | undefined {
-  const chain = memberChain(node);
-  const binding =
-    chain && resolve(bindings, { name: chain.root['name'] as string, position: node.start });
-  if (!binding) {
-    return undefined;
-  }
-  if ('namespace' in binding) {
-    return { ...chain, namespace: binding.namespace, key: chain.segments };
-  }
-  if ('promise' in binding) {
-    return undefined;
-  }
-  let { segments } = chain;
-  if ('hook' in binding) {
-    // A hook's result not destructured: `messages.t.checkout.title()`.
-    if (segments[0]?.name !== 't') {
-      return undefined;
-    }
-    segments = segments.slice(1);
-  }
-  const namespaces = 'hook' in binding ? binding.hook : binding.namespaces;
-  // Vue's ref: `t.value.checkout.title()`.
-  if (segments[0]?.name === 'value' && !namespaces.includes('value')) {
-    segments = segments.slice(1);
-  }
-  // `t` is keyed by namespace: `t.checkout.title()`.
-  const [namespace, ...key] = segments;
-  return namespace && namespaces.includes(namespace.name)
-    ? { ...chain, namespace: namespace.name, key }
-    : undefined;
-}
-
-/** A namespace taken out of a load, then passed on: any key may be used. */
-function passedOn(
-  root: Node,
-  { bindings, read }: { bindings: ReadonlyArray<Binding>; read: ReadonlySet<Node> },
-): Array<KeyUsage> {
-  const usages: Array<KeyUsage> = [];
-  const values: Array<Node> = [];
-  if (bindings.some((binding) => 'namespace' in binding)) {
-    valuesIn(root, values);
-  }
-  for (const node of values) {
-    const binding = read.has(node)
-      ? undefined
-      : resolve(bindings, { name: node['name'] as string, position: node.start });
-    if (binding && 'namespace' in binding) {
-      const range = { start: node.start, end: node.end };
-      usages.push({ namespace: binding.namespace, key: '', prefix: true, range });
-    }
-  }
-  return usages;
-}
-
 // JSX is common in `.js`, which oxc reads as plain JavaScript.
 const JS = /\.[cm]?js$/;
 
-/** A file's program, and whether parts of it could not be parsed. */
+/** A file's program, whether parts of it could not be parsed, and its template's value expressions. */
 function parse({ path, text }: { readonly path: string; readonly text: string }): {
   program: Program;
   partial: boolean;
+  values: ReadonlyArray<TemplateRange>;
 } {
   if (TEMPLATE.test(path)) {
     const view = scriptView(path, text);
     const parsed = parseSync(viewName(path, text), view.text);
-    return { program: parsed.program, partial: view.partial || parsed.errors.length > 0 };
+    const partial = view.partial || parsed.errors.length > 0;
+    return { program: parsed.program, partial, values: view.values };
   }
   const parsed = parseSync(path, text, JS.test(path) ? { lang: 'jsx' } : {});
-  return { program: parsed.program, partial: parsed.errors.length > 0 };
+  return { program: parsed.program, partial: parsed.errors.length > 0, values: [] };
 }
 
 /** What a file reads: its keys, and the namespaces it may read in ways the scan cannot follow. */
@@ -138,6 +82,8 @@ export interface Scan {
   readonly reaches: ReadonlyArray<string>;
   /** What the file loads, and what its Vue or Svelte `useParla` reads. */
   readonly sites: Sites;
+  /** Nested too deeply to scan: read as a file the parser cannot read. */
+  readonly unscanned?: true;
 }
 
 // A name declared below where it is read takes another pass; nesting deeper than this is unfollowed.
@@ -146,7 +92,7 @@ const PASSES = 8;
 /** Every binding, past names declared below their use, and the results they follow. */
 function bindingsOf(
   root: Node,
-  context: { callees: ReadonlySet<string>; imports: ReadonlyMap<string, string> },
+  context: { calls: Calls; imports: ReadonlyMap<string, string> },
 ): { bindings: Array<Binding>; followed: Set<Node> } {
   let known: Array<Binding> = [];
   for (let pass = 0; ; pass += 1) {
@@ -160,94 +106,131 @@ function bindingsOf(
   }
 }
 
-/** Every `t.ns.key` a file reads, through the hooks `callees` names or `parla.load`. */
-export function scanUsages(
+/** `scanUsages`, which a file nested past the stack's depth throws from. */
+function scanProgram(
   file: { readonly path: string; readonly text: string },
-  callees: ReadonlySet<string> = CALLEES,
+  callees: ReadonlySet<string>,
 ): Scan {
-  const { program, partial } = parse(file);
+  const { program, partial, values } = parse(file);
   const root = program as unknown as Node;
   const imports = namespaceImports(root);
-  const { bindings, followed } = bindingsOf(root, { callees, imports });
+  const calls = callsOf(root, { callees, file: file.path });
+  const { bindings, followed } = bindingsOf(root, { calls, imports });
   const usages: Array<KeyUsage> = [];
   // A chain is read whole, from its outermost member.
   const read = new Set<Node>();
 
-  const keyChain = (node: Node): KeyChain | undefined => keyChainOf(node, bindings);
+  const keyChains = (node: Node): Array<KeyChain> => keyChainsOf(node, bindings);
   const markRead = ({ root: name, members }: Chain): void => {
     read.add(name);
     for (const member of members) {
       read.add(member);
     }
   };
+  // A hook only compares its dependencies, so `[t.a, m]` reads no key and passes nothing on.
+  for (const dep of hookDeps(root)) {
+    const chain = memberChain(dep);
+    if (chain) {
+      markRead(chain);
+    } else if (dep.type === 'Identifier') {
+      read.add(dep);
+    }
+  }
 
   new Visitor({
     CallExpression(expression): void {
       const call = expression as unknown as Node;
       const { callee } = call;
-      const chain = isNode(callee) ? keyChain(callee) : undefined;
-      const [first] = chain?.key ?? [];
-      const last = chain?.key.at(-1);
-      if (!chain?.isStatic || !first || !last) {
-        return;
+      for (const chain of isNode(callee) ? keyChains(callee) : []) {
+        const [first] = chain.key;
+        const last = chain.key.at(-1);
+        if (chain.isStatic && first && last) {
+          markRead(chain);
+          const [params] = call['arguments'] as Array<Node>;
+          usages.push({
+            namespace: chain.namespace,
+            key: keyOf(chain.key),
+            prefix: false,
+            range: { start: first.start, end: last.end },
+            call: { range: { start: call.start, end: call.end }, params: paramKeys(params) },
+            ...(chain.any && { any: chain.any }),
+          });
+        }
       }
-      markRead(chain);
-      const [params] = call['arguments'] as Array<Node>;
-      usages.push({
-        namespace: chain.namespace,
-        key: keyOf(chain.key),
-        prefix: false,
-        range: { start: first.start, end: last.end },
-        call: { range: { start: call.start, end: call.end }, params: paramKeys(params) },
-      });
     },
     // Not called: a group, a message passed on, or a key chosen at run time.
     MemberExpression(expression): void {
       const node = expression as unknown as Node;
-      const chain = read.has(node) ? undefined : keyChain(node);
-      if (!chain) {
-        return;
+      for (const chain of read.has(node) ? [] : keyChains(node)) {
+        markRead(chain);
+        const { namespace, key, isStatic } = chain;
+        const raw = keyOf(key);
+        const [first] = key;
+        const last = key.at(-1);
+        const any = chain.any && { any: chain.any };
+        if (isStatic && first && last) {
+          const range = { start: first.start, end: last.end };
+          usages.push({ namespace, key: raw, prefix: false, range, ...any });
+        }
+        const range = { start: node.start, end: node.end };
+        usages.push({ namespace, key: raw, prefix: true, range, ...any });
       }
-      markRead(chain);
-      const { namespace, key, isStatic } = chain;
-      const raw = keyOf(key);
-      const [first] = key;
-      const last = key.at(-1);
-      if (isStatic && first && last) {
-        usages.push({
-          namespace,
-          key: raw,
-          prefix: false,
-          range: { start: first.start, end: last.end },
-        });
-      }
-      usages.push({
-        namespace,
-        key: raw,
-        prefix: true,
-        range: { start: node.start, end: node.end },
-      });
     },
   }).visit(program);
 
   const { namespaces: escaped, reaches } = escapedNamespaces(root, {
+    text: file.text,
     imports,
     bindings,
     read,
-    callees,
+    calls,
     followed,
+    values,
   });
   // What the parser skipped may read any namespace the file names, or load any.
-  for (const name of partial ? mentionedNamespaces(file.text) : []) {
+  const unread = partial ? unreadEscapes(file.text, callees) : undefined;
+  for (const name of unread?.escaped ?? []) {
     escaped.add(name);
   }
-  if (partial && mentionsLoader(file.text)) {
-    reaches.push('');
-  }
+  reaches.push(...(unread?.reaches ?? []));
   return {
     usages: [...usages, ...passedOn(root, { bindings, read })],
     escaped,
     reaches,
     sites: sitesOf(root, { text: file.text, imports }),
   };
+}
+
+/** What a file the scan does not parse, or cannot, may read: the namespaces it names. */
+function unparsed(text: string, callees: ReadonlySet<string> | undefined): Scan {
+  const sites = { loads: [], reads: [] };
+  if (callees) {
+    return { usages: [], ...unreadEscapes(text, callees), sites, unscanned: true };
+  }
+  // `.mdx` say, which may name a namespace's module, or load any.
+  const reaches = mentionsLoader(text) ? [''] : [];
+  return { usages: [], escaped: new Set(mentionedNamespaces(text)), reaches, sites };
+}
+
+/** Every `t.ns.key` a file reads, through the hooks `callees` names or `parla.load`. */
+export function scanUsages(
+  file: { readonly path: string; readonly text: string },
+  callees: ReadonlySet<string> = CALLEES,
+): Scan {
+  if (!PARSED.test(file.path)) {
+    return unparsed(file.text, undefined);
+  }
+  // Nested past the parser's stack, which crashes the process.
+  if (tooDeep(file.text)) {
+    return unparsed(file.text, callees);
+  }
+  try {
+    return scanProgram(file, callees);
+  } catch (error) {
+    // The stack's end, past a few thousand nested terms.
+    if (!(error instanceof RangeError)) {
+      throw error;
+    }
+    return unparsed(file.text, callees);
+  }
 }

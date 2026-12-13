@@ -35,10 +35,17 @@ export interface WarningDiagnostic extends Located {
     | 'unknown-key'
     | 'namespace-name'
     | 'then-key'
-    | 'unused-key';
+    | 'unused-key'
+    | 'empty-include';
 }
 
-export type Diagnostic = ErrorDiagnostic | WarningDiagnostic;
+/** Says why a check did less than asked; fails nothing. */
+export interface InfoDiagnostic extends Located {
+  level: 'info';
+  code: 'unfollowed-read' | 'unscanned-file';
+}
+
+export type Diagnostic = ErrorDiagnostic | WarningDiagnostic | InfoDiagnostic;
 
 /** A diagnostic before its namespace and locale are known. */
 export type Unplaced =
@@ -58,9 +65,7 @@ export function formatDiagnostic(d: Diagnostic, root?: string): string {
   const at = d.line === undefined ? '' : `:${d.line}:${d.column}`;
   const file =
     d.file && root ? ` (${path.relative(root, d.file).replaceAll(path.sep, '/')}${at})` : '';
-  return printable(
-    `${d.level === 'error' ? 'error  ' : 'warning'} [${d.code}] ${where}: ${d.message}${file}`,
-  );
+  return printable(`${d.level.padEnd(7)} [${d.code}] ${where && `${where}: `}${d.message}${file}`);
 }
 
 export interface Report {

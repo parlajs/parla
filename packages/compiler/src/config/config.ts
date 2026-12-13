@@ -50,18 +50,17 @@ export interface ParlaConfig<Formats extends string = string> {
    * Default: the first of `@parlajs/react`, `solid`, `svelte`, `vue` and `core` in `package.json`.
    */
   runtime?: string;
-  /** Sources whose `t.ns.key` reads `parla check` and `parla build` compare with the catalogs. */
+  /** Sources whose `t.ns.key` reads `parla check --unused` compares with the catalogs. */
   usage?: UsageConfig;
 }
 
 export interface UsageConfig {
   /** Globs relative to the config. */
   include: Array<string>;
+  /** Globs relative to the config; one led by `**`, and `node_modules`, wherever `include` reaches. */
   exclude?: Array<string>;
   /** Your own hooks that take a list of namespaces and return `{ t }`, beside Parla's. */
   callees?: Array<string>;
-  /** A build leaves out the messages no source reads; the dev server and `--watch` keep them. */
-  prune?: boolean;
 }
 
 export interface ResolvedNamespace {

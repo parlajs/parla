@@ -1,5 +1,6 @@
 import { isNode, segmentOf, stringValue } from './ast.ts';
 import type { Node } from './ast.ts';
+import { namespaceOfPath } from './namespaces.ts';
 
 /** What a loader may load: one module, or anything below a folder, `''` where the path is unknown. */
 export type Reach = { readonly module: string } | { readonly folder: string };
@@ -54,12 +55,21 @@ function globReach(arg: unknown): Array<Reach> {
   });
 }
 
-/** `import.meta.x` → `x`. */
-const metaName = (callee: Node): string | undefined => {
-  const { object } = callee;
-  const isMeta = isNode(object) && object.type === 'MetaProperty';
-  return isMeta ? segmentOf(callee)?.name : undefined;
-};
+/** A namespace's module path any other call is given, as `createRequire`'s function is. */
+function namespacePath(arg: unknown): Array<Reach> | undefined {
+  const text = textOf(arg);
+  if (text !== undefined) {
+    const name = namespaceOfPath(text);
+    // A glob, `glob('./namespaces/*.js')`, reaches its folder.
+    if (name !== undefined && /[*?[{]/.test(name)) {
+      return globReach(arg);
+    }
+    return name === undefined ? undefined : [{ module: text }];
+  }
+  // A relative or root-relative folder: a URL's is no module's.
+  const folder = folderOf(prefixOf(arg));
+  return folder.includes('namespaces/') ? [{ folder }] : undefined;
+}
 
 /** What a call may load as a module: `import()`, `require`, a glob or a context; undefined for any other. */
 export function loaderReach(node: Node): Array<Reach> | undefined {
@@ -71,12 +81,13 @@ export function loaderReach(node: Node): Array<Reach> | undefined {
   if (node.type !== 'CallExpression' || !isNode(callee)) {
     return undefined;
   }
-  if (callee.type === 'Identifier') {
-    return callee['name'] === 'require' ? [pathReach(arg)] : undefined;
+  if (callee.type === 'Identifier' && callee['name'] === 'require') {
+    return [pathReach(arg)];
   }
   const member = callee.type === 'MemberExpression' ? segmentOf(callee)?.name : undefined;
   const { object } = callee;
-  const meta = callee.type === 'MemberExpression' ? metaName(callee) : undefined;
+  // `import.meta.x` → `x`.
+  const meta = isNode(object) && object.type === 'MetaProperty' ? member : undefined;
   if (meta === 'glob') {
     return globReach(arg);
   }
@@ -84,7 +95,7 @@ export function loaderReach(node: Node): Array<Reach> | undefined {
     meta === 'webpackContext' ||
     (member === 'context' && isNode(object) && object['name'] === 'require');
   if (!isContext) {
-    return undefined;
+    return namespacePath(arg);
   }
   const folder = textOf(arg);
   return [{ folder: folder === undefined ? '' : folderOf(folder.replace(/\/?$/, '/')) }];

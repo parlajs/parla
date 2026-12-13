@@ -8,7 +8,6 @@ import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { runCommand } from '../src/command.ts';
 import type { CommandRun } from '../src/command.ts';
 import type { Diagnostic } from '../src/diagnostics.ts';
-import { HEADER, PRUNED } from '../src/generate/modules.ts';
 
 import { configModule, FORMATS } from './fixture-config.ts';
 
@@ -71,6 +70,26 @@ const MISSING =
 const UNKNOWN =
   'warning [unknown-key] app › it › old: not in "en", so dropped: add it there or remove it (locales/it/app.json:3:3)';
 
+/** `app` in en, whose `b` no source reads. */
+function unusedFixture(usage: object): void {
+  fixture();
+  put(
+    'parla.config.ts',
+    configModule({
+      locales: ['en'],
+      namespaces: { app: { format: 'icu', path: 'locales/{locale}/app.json' } },
+      usage,
+    }),
+  );
+  put('locales/en/app.json', { a: 'Read', b: 'Unread' });
+  put(
+    'src/App.ts',
+    "import { app } from './parla/namespaces/app.js';\nconst { t } = useParla([app]);\nt.app.a();\n",
+  );
+}
+
+const USAGE = { include: ['src/*.ts'] };
+
 /** Runs `parla <args>` in the fixture, keeping what it prints. */
 async function parla(
   ...args: Array<string>
@@ -88,6 +107,10 @@ async function parla(
   });
   return { run, out, err };
 }
+
+/** The `unused-key` lines. */
+const codes = (out: Array<string>): Array<string> =>
+  out.filter((line) => line.includes('[unused-key]'));
 
 /** A summary line, its timing left out. */
 const summary = (line: string | undefined): string => (line ?? '').replace(/ · \d+ms/, '');
@@ -190,6 +213,38 @@ describe('parla', () => {
       const { run, err } = await parla('build', '--gaps');
       expect(run.code).toBe(1);
       expect(err).toStrictEqual(['parla: --gaps works only with check']);
+    });
+  });
+
+  describe('--unused', () => {
+    it('reports the messages no source reads, in check alone', async () => {
+      unusedFixture(USAGE);
+      const plain = await parla('check');
+      expect(codes(plain.out)).toStrictEqual([]);
+      const asked = await parla('check', '--unused');
+      expect(codes(asked.out)).toStrictEqual([
+        'warning [unused-key] app › en › b: no source in usage reads it (locales/en/app.json:3:3)',
+      ]);
+    });
+
+    it('needs usage, and works only with check', async () => {
+      fixture();
+      const missing = await parla('check', '--unused');
+      expect(missing.run.code).toBe(1);
+      expect(missing.err).toStrictEqual([
+        'parla: reporting unused messages needs usage in the config',
+      ]);
+      unusedFixture(USAGE);
+      for (const args of [
+        ['build', '--unused'],
+        ['build', '--watch', '--unused'],
+        ['init', '--no-unused'],
+      ]) {
+        // oxlint-disable-next-line no-await-in-loop -- one run at a time
+        const { run, err } = await parla(...args);
+        expect(run.code).toBe(1);
+        expect(err).toStrictEqual([`parla: ${args.at(-1)} works only with check`]);
+      }
     });
   });
 
@@ -362,16 +417,6 @@ describe('parla build --watch', { timeout: 20_000 }, () => {
       'locales/it/app.json': { a: 'A', b: 'B', c: 'C' },
     });
     expect(edited.last).toMatch(/· 0 warnings/);
-  });
-
-  it('writes whole again a chunk a pruned build cut', async () => {
-    fixture();
-    const { run, out } = await parla('build', '--watch');
-    watching = run;
-    const chunk = 'src/parla/messages/en/app.js';
-    const pruned = `${HEADER}${PRUNED}export default (($) => ({}));\n`;
-    await edit(out, { [chunk]: pruned });
-    expect(readFileSync(path.join(tmp, chunk), 'utf8')).not.toContain(PRUNED);
   });
 
   it('follows catalogs the config adds, in a folder made later', async () => {

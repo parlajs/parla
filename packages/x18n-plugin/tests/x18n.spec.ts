@@ -112,6 +112,9 @@ function Badge() {
     ).resolves.toStrictEqual([
       { raw: 'title', namespace: 'common', params: [] },
       { raw: 'cart.items', namespace: 'checkout', params: ['count'] },
+      // `!t` reads `t` whole.
+      { raw: '', namespace: 'checkout', params: undefined },
+      { raw: '', namespace: 'common', params: undefined },
     ]);
   });
 
@@ -192,10 +195,11 @@ pick(texts);`;
       ['', 'common', 'prefix', 'texts', 7],
       ['', 'common', 'prefix', 'texts', 7],
       ['', 'common', 'prefix', 'texts', 9],
+      ['', 'checkout', 'prefix', '', 1],
     ]);
   });
 
-  it('skips a promise of t, another method, and a list with anything else', async () => {
+  it('skips a promise of t and another method', async () => {
     await expect(
       usages(`${header}
 async function mail(parla) {
@@ -203,12 +207,10 @@ async function mail(parla) {
   promise.checkout.title();
   const a = await parla.fetch([checkout]);
   a.checkout.title();
-  const b = await parla.load([checkout, ns]);
-  b.checkout.title();
   const c = await load([checkout]);
   c.checkout.title();
 }`),
-    ).resolves.toStrictEqual([]);
+    ).resolves.toStrictEqual([{ raw: '', namespace: 'checkout', params: undefined }]);
   });
 
   it('reads a t from a promise of one, awaited later or in then', async () => {
@@ -271,7 +273,7 @@ function B() {
   const { t: alias } = useLoader([checkout]);
   alias.checkout.title();
 }`),
-    ).resolves.toStrictEqual([]);
+    ).resolves.toStrictEqual([{ raw: '', namespace: 'checkout', params: undefined }]);
   });
 
   it('follows an alias and a custom hook, and the innermost binding', async () => {
@@ -292,6 +294,7 @@ function A() {
     ).resolves.toStrictEqual([
       { raw: 'title', namespace: 'common', params: [] },
       { raw: 'title', namespace: 'checkout', params: [] },
+      { raw: '', namespace: 'common', params: undefined },
     ]);
   });
 
@@ -366,14 +369,19 @@ function A({ code }) {
     ]);
   });
 
-  it('needs every listed namespace to be an imported namespace object', async () => {
+  it('reads a list with anything else as one that may hold any namespace', async () => {
     await expect(
       usages(`${header}
-function A() {
+async function A() {
   const { t } = useParla([checkout, 'common']);
   t.checkout.title();
+  const b = await parla.load([checkout, ns]);
+  b.common.title();
 }`),
-    ).resolves.toStrictEqual([]);
+    ).resolves.toStrictEqual([
+      { raw: 'title', namespace: 'checkout', params: [] },
+      { raw: 'title', namespace: 'common', params: [] },
+    ]);
   });
 });
 

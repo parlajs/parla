@@ -31,8 +31,6 @@ export function parla(options: ParlaViteOptions = {}): Plugin {
   let root = process.cwd();
   let config: BuildResult['config'] | undefined;
   let isBuild = false;
-  // `vite build --watch` keeps every message: a dev server beside it would write them back, and on.
-  let prunes = false;
   let logger: Logger | undefined;
   // One plugin serves every environment and rebuild: each would repeat the same warnings.
   const fresh = unreported();
@@ -42,7 +40,7 @@ export function parla(options: ParlaViteOptions = {}): Plugin {
   let shown: ErrorPayload | undefined;
 
   const run = async (): Promise<BuildResult> => {
-    const result = await build({ cwd: root, config: options.config, usage: prunes });
+    const result = await build({ cwd: root, config: options.config });
     ({ config } = result);
     for (const { level, line } of formatDiagnostics(
       fresh(result.diagnostics),
@@ -61,12 +59,6 @@ export function parla(options: ParlaViteOptions = {}): Plugin {
 
   const watched = (): Array<string> =>
     config ? [...config.watchFiles, ...config.watchFolders] : [];
-  // where a pruned build beside the dev server writes, which may be outside Vite's root
-  const served = (): Array<string> => {
-    const outDir = isBuild ? undefined : config?.outDir;
-    const locales = outDir === undefined ? [] : (config?.locales ?? []);
-    return [...watched(), ...locales.map((l) => path.join(outDir ?? '', 'messages', l))];
-  };
 
   return {
     name: 'parla',
@@ -74,12 +66,11 @@ export function parla(options: ParlaViteOptions = {}): Plugin {
     configResolved(vite): void {
       root = options.root ? path.resolve(vite.root, options.root) : vite.root;
       isBuild = vite.command === 'build';
-      prunes = isBuild && !vite.build.watch;
       ({ logger } = vite);
     },
     async buildStart(): Promise<void> {
       const result = await run();
-      for (const f of served()) {
+      for (const f of watched()) {
         this.addWatchFile(f);
       }
       if (isBuild && result.diagnostics.some((d) => d.level === 'error')) {
@@ -101,7 +92,7 @@ export function parla(options: ParlaViteOptions = {}): Plugin {
         try {
           const result = await run();
           failure = undefined;
-          server.watcher.add(served());
+          server.watcher.add(watched());
           if (shown) {
             server.ws.send(shown);
           } else if (wasShown || result.written.length > 0) {

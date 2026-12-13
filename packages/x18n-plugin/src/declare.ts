@@ -63,6 +63,8 @@ export async function declare(
       }
     }
     declared.markup.push(...config.markup.filter((tag) => !declared.markup.includes(tag)));
+    const names = config.namespaces.map(({ name }) => name);
+    declared.outputs.push({ root: config.root, outDir: config.outDir, names });
   }
   // `placeholders` tells ICU from MF2 by name, so they read only the source locale.
   const sources = configs.flatMap((config) =>
@@ -79,14 +81,17 @@ export async function declare(
     ),
   );
   for (const [index, { config, ns, adapter, own, locale }] of sources.entries()) {
+    const keys = declared.keys.get(ns.name) ?? new Set();
+    declared.keys.set(ns.name, keys);
     for (const [key, value] of leaves(catalogs[index] ?? {})) {
       if (own && adapter) {
         declared.syntaxes.set(value, adapter);
       }
-      if (
-        locale === config.sourceLocale &&
-        hasBranches(value, { adapter, functions: config.functions })
-      ) {
+      if (locale !== config.sourceLocale) {
+        continue;
+      }
+      keys.add(key);
+      if (hasBranches(value, { adapter, functions: config.functions })) {
         declared.branchy.add(`${ns.name}:${key}`);
       }
     }

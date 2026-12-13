@@ -2,7 +2,9 @@ import { parseSync } from 'oxc-parser';
 
 import { isNode, stringValue } from './ast.ts';
 import type { Node } from './ast.ts';
-import { blocksOf, scriptView, viewName } from './templates.ts';
+import { blocksOf } from './blocks.ts';
+import { tooDeep } from './depth.ts';
+import { scriptView, viewName } from './templates.ts';
 
 // React renders a component anew, so only these adapters hand out a `t` that a component reads once.
 const FOLLOWING = new Set(['@parlajs/solid', '@parlajs/svelte', '@parlajs/vue']);
@@ -74,8 +76,8 @@ function reruns(ancestors: ReadonlyArray<Node>, scope: Node): boolean {
   return false;
 }
 
-/** Ranges where a namespace is read once from a `t` that follows the locale, keeping the first one. */
-export function frozenReads(file: string, text: string): Array<Range> {
+/** `frozenReads`, which a file nested past the stack's depth throws from. */
+function readsOnce(file: string, text: string): Array<Range> {
   const template = TEMPLATE.test(file);
   const { program } = parseSync(
     template ? viewName(file, text) : file,
@@ -144,4 +146,20 @@ export function frozenReads(file: string, text: string): Array<Range> {
   };
   visit(root, [], root);
   return out;
+}
+
+/** Ranges where a namespace is read once from a `t` that follows the locale, keeping the first one. */
+export function frozenReads(file: string, text: string): Array<Range> {
+  // Nested past the parser's stack, which crashes the process: unscanned, as `scanUsages` reads it.
+  if (tooDeep(text)) {
+    return [];
+  }
+  try {
+    return readsOnce(file, text);
+  } catch (error) {
+    if (error instanceof RangeError) {
+      return [];
+    }
+    throw error;
+  }
 }

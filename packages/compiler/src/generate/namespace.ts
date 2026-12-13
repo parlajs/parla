@@ -73,14 +73,12 @@ export function buildNamespace(
     names: { iface, exported },
     texts,
     out,
-    keep,
     gaps,
   }: {
     config: ResolvedConfig;
     names: { readonly iface: string; readonly exported: string };
     texts: ReadonlyArray<CatalogText>;
     out: Output;
-    keep: (key: string) => boolean;
     gaps: boolean;
   },
 ): ReadonlyArray<string> {
@@ -125,7 +123,7 @@ export function buildNamespace(
   for (const locale of locales) {
     files.set(
       path.join('messages', locale, `${ns.name}.js`),
-      compileLocale(locale, { ...read, config, ns, sourceInfo, diagnostics, keep, gaps }),
+      compileLocale(locale, { ...read, config, ns, sourceInfo, diagnostics, gaps }),
     );
   }
   files.set(

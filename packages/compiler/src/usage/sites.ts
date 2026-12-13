@@ -1,4 +1,4 @@
-import { isNode, segmentOf, stringValue } from './ast.ts';
+import { isNode, keyName, segmentOf, stringValue } from './ast.ts';
 import type { Node } from './ast.ts';
 
 /** What a file loads, and the namespaces its Vue or Svelte `useParla` calls read. */
@@ -46,12 +46,11 @@ function listed(
 
 /** A list some code loads: `x.load([…])`, or a `namespaces: […]` option. */
 function loadedList(node: Node): unknown {
-  const { callee, key, value } = node;
+  const { callee, value } = node;
   if (node.type === 'CallExpression' && isNode(callee) && callee.type === 'MemberExpression') {
     return segmentOf(callee)?.name === 'load' ? (node['arguments'] as Array<Node>)[0] : undefined;
   }
-  const named = isNode(key) && (key['name'] === 'namespaces' || stringValue(key) === 'namespaces');
-  return node.type === 'Property' && named ? value : undefined;
+  return node.type === 'Property' && keyName(node) === 'namespaces' ? value : undefined;
 }
 
 /** What a file loads, and what its Vue or Svelte `useParla` calls read. */

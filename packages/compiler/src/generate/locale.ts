@@ -9,7 +9,7 @@ import { missingPlurals, samePlurals } from '../plurals.ts';
 
 import { allowsGaps, mismatches, omissions } from './checks.ts';
 import { emitFactory, treeOf } from './chunk.ts';
-import { HEADER, PRUNED } from './modules.ts';
+import { HEADER } from './modules.ts';
 import type { Entry } from './read.ts';
 
 type Messages = Map<string, { info: MessageInfo; source: string }>;
@@ -22,8 +22,6 @@ export interface LocaleInput {
   /** The source locale's messages, filled by its own call, which comes first. */
   readonly sourceInfo: Messages;
   readonly diagnostics: Array<Diagnostic>;
-  /** Whether the chunk has a key: all are compiled, for their diagnostics. */
-  readonly keep: (key: string) => boolean;
   /** Report a fallback locale's gaps too. */
   readonly gaps: boolean;
 }
@@ -117,7 +115,7 @@ function messageFunction(body: string): string {
 
 /** One locale's chunk of a namespace: every source key, translated or borrowed. */
 export function compileLocale(locale: string, input: LocaleInput): string {
-  const { config, ns, catalogs, sourceInfo, diagnostics, keep } = input;
+  const { config, ns, catalogs, sourceInfo, diagnostics } = input;
   const source = catalogs.get(config.sourceLocale) ?? new Map<string, Entry>();
   const own = catalogs.get(locale) ?? new Map<string, Entry>();
   const at = (d: Unplaced): void => {
@@ -136,15 +134,12 @@ export function compileLocale(locale: string, input: LocaleInput): string {
 
   const scope = new ModuleScope();
   const messages: Array<[key: string, fn: string]> = [];
-  let pruned = false;
   for (const [key, srcEntry] of source) {
     const { entry = srcEntry, from } = entryFor(key, ctx);
-    const kept = keep(key);
     let compiled;
     try {
       compiled = compileMessage(entry.model, {
-        // A message left out leaves its constants out too.
-        scope: kept ? scope : new ModuleScope(),
+        scope,
         custom: config.functions,
         pluralsOf: from === locale || samePlurals(from, locale) ? undefined : from,
       });
@@ -162,14 +157,10 @@ export function compileLocale(locale: string, input: LocaleInput): string {
       sourceInfo.set(key, { info: compiled.info, source: srcEntry.source });
     }
     compare(key, { compiled, ctx });
-    if (!kept) {
-      pruned = true;
-      continue;
-    }
     messages.push([key, messageFunction(compiled.body)]);
   }
 
   const consts = scope.consts.length > 0 ? `${scope.consts.join('\n')}\n` : '';
   const text = messages.some(([, fn]) => fn.startsWith(`${TEXT}(`)) ? TEXT_MESSAGE : '';
-  return `${HEADER}${pruned ? PRUNED : ''}${consts}${text}export default ${emitFactory(treeOf(messages))};\n`;
+  return `${HEADER}${consts}${text}export default ${emitFactory(treeOf(messages))};\n`;
 }

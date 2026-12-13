@@ -114,14 +114,12 @@ Comparisons with other libraries live in `parla-benchmark`, keeping their depend
   what the config imports from its own folder, whose newest mtime `?t=` is.
 - **A rebuild compiles only the namespaces that changed**: each is kept by its catalogs' text, its
   format's object and the rest of the config, so a config imported again that makes a format anew
-  compiles them all, and with `usage.prune` by the keys it keeps, so a source edit recompiles only
-  the namespaces it changes those of.
-- **Unused messages are pruned from chunks, never from types**: a key just added would fail `tsc`
-  until code used it. Only `build` prunes, as dev must not drop a key being written, and never in
-  a package others may import. A namespace read where the scan cannot follow is kept whole, and a
-  pruned chunk is marked, so a dev build beside it writes it whole again; `vite build --watch` does
-  not prune, or the two would rewrite it forever. The compiler and the x18n
-  plugin share one usage scanner.
+  compiles them all.
+- **Unused messages are reported, never cut** (`parla check --unused`): a scan that misses a read
+  would cut a used message, which fails only in production. A namespace read where the scan cannot
+  follow counts as read whole, and an `info` diagnostic names a file. The compiler and the x18n
+  plugin share one usage scanner; x18n reports unused messages, and the plugin's scan of each
+  `parla.config.ts` keeps `planUnused` from deleting one.
 - **A config's imports are tested in a process of their own**: under vitest, Vite resolves them, not Node.
 
 ## Commands
