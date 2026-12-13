@@ -38,7 +38,7 @@ Keep `src/parla/` in `.gitignore`: x18n would read its generated chunks as catal
 | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Catalogs          | Each under the namespace its `parla.config.ts` gives it                                                                                                                                                                                               |
 | Usages            | `t.ns.key()` (or 0.1's `t.value.ns.key()` and `t().ns.key()`), on a `t` from `useParla([ns])` (or its result's `.t`), `parla.load([ns])` (awaited, or in `then`), `parla.loaded([ns])`, or a parameter `t` or `{ t }` typed `Translations<typeof ns>` |
-| Templates         | `.vue`, `.svelte` and `.astro`: scripts, frontmatter and template expressions                                                                                                                                                                         |
+| Templates         | `.vue`, `.svelte` and `.astro`, read by `vue/compiler-sfc`, `svelte/compiler` and Astro's compiler                                                                                                                                                    |
 | Other files       | The namespaces whose modules they name, as `.mdx` does                                                                                                                                                                                                |
 | Params and markup | The configs' `formats`, `functions` and `markup`                                                                                                                                                                                                      |
 | Selects           | Branches that need different params are left to TypeScript, which checks each one                                                                                                                                                                     |
@@ -64,9 +64,10 @@ needs an x18n format for its extension too, since x18n also writes it.
 | -------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | `parla-frozen-namespace`   | A namespace read once from a Solid, Svelte or Vue `t`, as `const { checkout } = t`: it keeps the first locale |
 | `parla-unloaded-namespace` | A namespace a Vue or Svelte `useParla` reads that no `load([…])`, `<ParlaLoad>` or `namespaces: […]` names    |
+| `parla-missing-parser`     | A template whose framework's compiler is not installed: its namespaces count as read                          |
 | `parla-config-unscanned`   | An error: a `parla.config.ts` that `usage.include` leaves out, so x18n may delete its messages                |
 
-The first two warn. The second checks the whole app: it misses a namespace loaded only on another screen.
+The first three warn. The second checks the whole app: it misses a namespace loaded only on another screen.
 
 ## Options
 
