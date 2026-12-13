@@ -4,10 +4,11 @@ import { limitVariants } from './variants.ts';
 
 /** Selectors the converter could read as one, but for their keys. */
 export const groupOf = ({ type, arg, pluralOffset }: Select): string =>
-  JSON.stringify([type, arg, pluralOffset]);
+  `${type} ${pluralOffset ?? ''} ${arg}`;
 
 /** Selectors the converter joins into one. */
-const alike = (a: Select, b: Select): boolean => groupOf(a) === groupOf(b);
+const alike = (a: Select, b: Select): boolean =>
+  a.type === b.type && a.arg === b.arg && a.pluralOffset === b.pluralOffset;
 
 /** Selectors like `plural` that `token` holds can join it: past another plural, `#` would read that one. */
 const opens = (plural: Select, token: Token): token is Select =>

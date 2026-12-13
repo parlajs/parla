@@ -1,3 +1,4 @@
+import { mf1ToMessageData } from '@messageformat/icu-messageformat-1';
 import { parse } from '@messageformat/parser';
 import type { Token } from '@messageformat/parser';
 import type { Model } from 'messageformat';
@@ -11,7 +12,8 @@ import { normalize } from './normalize.ts';
 import { quote } from './quotes.ts';
 import { splitSelectors, unalias } from './selectors.ts';
 import { checkTags } from './tags.ts';
-import { check, keepNumbers } from './tokens.ts';
+import { check, keepNumbers, selectorsIn } from './tokens.ts';
+import { limitVariants } from './variants.ts';
 
 /** The index of `line` and `col` in `source`. */
 function indexOf(source: string, { line, col }: { line: number; col: number }): number {
@@ -41,6 +43,15 @@ export const icu = {
     const ast = tokensOf(source, marks);
     check(ast);
     checkTags(ast, marks);
+    // Most messages have no selector, or one, so nothing to join, split or alias.
+    const [only, ...more] = selectorsIn(ast);
+    if (only === undefined) {
+      return normalize(mf1ToMessageData(ast), marks);
+    }
+    if (more.length === 0) {
+      limitVariants(only.cases.length);
+      return normalize(convert(keepNumbers(ast)), marks);
+    }
     const { tokens, aliases } = splitSelectors(joinNested(keepNumbers(ast)));
     return normalize(unalias(convert(tokens), aliases), marks);
   },

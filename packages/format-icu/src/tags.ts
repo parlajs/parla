@@ -48,6 +48,9 @@ export function checkTags(tokens: ReadonlyArray<Token>, marks: Marks): void {
     } else if (token.type === 'content') {
       const text = token.value;
       for (let i = 0; i < text.length; i += 1) {
+        if (text[i] !== '<' && text[i] !== '}') {
+          continue;
+        }
         const name = open.at(-1);
         if (text[i] === '}' && name !== undefined) {
           throw new Error(`ICU "}" ends <${name}>: write '}' for the character`);

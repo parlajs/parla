@@ -7,6 +7,7 @@ const WS = String.raw`[\s\p{Pat_WS}]*`;
 const NAME_WS = String.raw`[\s\u0085]*`;
 /** ICU's whitespace that the parser's `\s` lacks. */
 const BIDI = /[\u0085\u200E\u200F]/u;
+const NO_GROUPS = {};
 // The parser's lexer, whose structure the scan follows.
 const ARGUMENT = new RegExp(String.raw`\{${WS}${NAME}${NAME_WS}`, 'uy');
 const TYPE = new RegExp(
@@ -24,44 +25,54 @@ type Frame = 'text' | 'plural' | 'style' | 'select' | 'plurals';
 class Scan {
   readonly source: string;
   readonly marks: Marks;
-  readonly out: Array<string>;
+  /** Made at the first change: most messages have none. */
+  out: Array<string> | undefined;
   readonly stack: Array<Frame> = ['text'];
   i = 0;
 
   constructor(source: string, marks: Marks) {
     this.source = source;
     this.marks = marks;
-    this.out = source.split('');
+  }
+
+  set(at: number, char: string): void {
+    this.out ??= this.source.split('');
+    this.out[at] = char;
   }
 
   /** Matches `re` at the scan's index and moves past it, its whitespace made the parser's. */
   take(re: RegExp): Partial<Record<string, string>> | undefined {
     re.lastIndex = this.i;
     const m = re.exec(this.source);
-    for (const [k, char] of (m?.[0] ?? '').split('').entries()) {
-      if (BIDI.test(char)) {
-        this.out[this.i + k] = ' ';
+    if (!m) {
+      return undefined;
+    }
+    if (BIDI.test(m[0])) {
+      for (let k = 0; k < m[0].length; k += 1) {
+        if (BIDI.test(m[0][k] ?? '')) {
+          this.set(this.i + k, ' ');
+        }
       }
     }
-    this.i += m?.[0].length ?? 0;
-    return m ? { ...m.groups } : undefined;
+    this.i += m[0].length;
+    return m.groups ?? NO_GROUPS;
   }
 
   /** Masks the quote opened at `i` up to its closing apostrophe. */
   quote(): void {
-    const { source, out, marks } = this;
-    out[this.i] = marks["'"];
+    const { source, marks } = this;
+    this.set(this.i, marks["'"]);
     for (let j = this.i + 1; j < source.length; j += 1) {
       const char = source[j] ?? '';
       if (char === "'") {
-        out[j] = marks["'"];
+        this.set(j, marks["'"]);
         if (source[j + 1] !== "'") {
           this.i = j + 1;
           return;
         }
         j += 1;
       } else if (char in marks) {
-        out[j] = marks[char as keyof Marks];
+        this.set(j, marks[char as keyof Marks]);
       }
     }
     // A whole code point, and no line break in a one-line error.
@@ -133,6 +144,10 @@ class Scan {
  * length, which positions keep.
  */
 export function quote(source: string, marks: Marks): string {
+  // Most messages: nothing to mask, and no argument whose whitespace to rewrite.
+  if (!/[{'#]/.test(source)) {
+    return source;
+  }
   const scan = new Scan(source, marks);
   while (scan.i < source.length) {
     const frame = scan.stack.at(-1) ?? 'text';
@@ -151,7 +166,7 @@ export function quote(source: string, marks: Marks): string {
         scan.stack.pop();
       } else if (char === '#' && frame !== 'plural') {
         // Only a plural's own case reads `#`: the parser, not strict, reads it in a select's or a style.
-        scan.out[scan.i] = marks['#'];
+        scan.set(scan.i, marks['#']);
       }
       scan.i += 1;
     }
@@ -159,5 +174,5 @@ export function quote(source: string, marks: Marks): string {
       break;
     }
   }
-  return scan.out.join('');
+  return scan.out?.join('') ?? source;
 }
