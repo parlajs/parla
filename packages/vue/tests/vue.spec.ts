@@ -381,6 +381,54 @@ describe('@parlajs/vue', () => {
     expect(text('h1')).toBe('Negozio');
   });
 
+  it('keeps the locale where a namespace still downloading fails for the switch', async () => {
+    const failing: typeof shop = {
+      name: 'shop',
+      load: {
+        en: async () => {
+          await wait(20);
+          return shop.load.en();
+        },
+        it: async () => {
+          await wait(5);
+          throw new Error('offline');
+        },
+      },
+    };
+    const shown: typeof shop = {
+      name: 'shop',
+      load: {
+        en: shop.load.en,
+        it: async () => {
+          await wait(40);
+          return shop.load.it();
+        },
+      },
+    };
+    const show = (ns: typeof shop, tag: string): Component =>
+      defineComponent({
+        setup() {
+          const { t } = useParla([ns]);
+          return (): VNode => h(tag, t.shop.title());
+        },
+      });
+    const parla = createParla({ catalog: { ...catalog } });
+    await parla.load([shown]);
+    const app = createApp(() => [
+      h(show(shown, 'i')),
+      h(
+        ParlaLoad,
+        { namespaces: [failing] },
+        { default: () => h(show(failing, 'b')), fallback: () => 'gate' },
+      ),
+    ]).use(parla);
+    apps.push(app);
+    app.mount(document.body);
+    await expect(parla.switchLocale('it')).rejects.toThrow('offline');
+    await nextTick();
+    expect([parla.locale, document.body.textContent]).toStrictEqual(['en', 'ShopShop']);
+  });
+
   it('unsubscribes when unmounted', async () => {
     const parla = createParla({ catalog });
     await parla.load([shop]);

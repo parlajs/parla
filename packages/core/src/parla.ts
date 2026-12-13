@@ -55,6 +55,12 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
 
   const loadedOnce = (id: number): boolean => locales.some((l) => isLoaded(id, l));
 
+  // Each locale's download of `id`, running or done: a failed one is forgotten.
+  const downloads = (id: number): Array<Promise<void>> =>
+    locales.flatMap(
+      (l): Promise<void> | [] => perLocale.get(l)?.accessors.get(loaderOf(id, l)) ?? [],
+    );
+
   // oxlint-disable-next-line typescript/promise-function-async -- `async` would add microtasks
   const accessor = (id: number, locale: string): Promise<void> => {
     let shared = perLocale.get(locale);
@@ -231,7 +237,8 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
                 try {
                   await accessor(id, locale);
                 } catch (error) {
-                  // One never loaded fails no switch; a release meanwhile ended this wait already.
+                  // One that never loaded anywhere fails no switch; a release meanwhile ended this wait already.
+                  await Promise.allSettled(downloads(id));
                   if (loadedOnce(id)) {
                     throw error;
                   }

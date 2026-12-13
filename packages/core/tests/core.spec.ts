@@ -484,6 +484,22 @@ describe(createParla, () => {
     release();
   });
 
+  it('rejects a switch, keeping the locale, where a namespace still downloading fails', async () => {
+    const { common } = makeNamespaces();
+    const [slow, held] = heldIn({ ...common, load: { ...common.load, it: unreachable } }, 'en');
+    const parla = createParla({ catalog });
+    const loading = parla.load([slow]);
+    const switching = parla.switchLocale('it');
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
+    held.resolve(undefined);
+    await expect(switching).rejects.toThrow('offline');
+    expect(parla.locale).toBe('en');
+    await loading;
+    expect(parla.loaded([slow])).toBeDefined();
+  });
+
   it('switches without waiting for a namespace released during the switch', async () => {
     const { common } = makeNamespaces();
     const hanging = {
