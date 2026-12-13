@@ -27,11 +27,12 @@ function render(tree: Tree, indent: string): string {
         // Not `/\s*\n\s*/g`, quadratic in a run of spaces.
         const doc = node.doc.split('\n').map((line) => line.trim());
         // An `@` opening a word starts a tag: `@deprecated` strikes the key through.
+        // TypeScript's whitespace also counts U+0085 and U+200B.
         const text = doc
           .filter(Boolean)
           .join(' ')
           .replaceAll('*/', String.raw`*\/`)
-          .replaceAll(/(?<=^|[\s{])@/g, String.raw`\@`);
+          .replaceAll(/(?<=^|[\s{\u0085\u200B])@/g, String.raw`\@`);
         lines.push(`${indent}/** ${text} */`);
       }
       lines.push(`${indent}${prop(key)}${node.leaf};`);
