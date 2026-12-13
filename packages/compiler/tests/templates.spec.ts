@@ -165,3 +165,41 @@ describe('template blocks', () => {
     expect(scanEach('A.svelte', [head])[head]?.escaped).toStrictEqual(['a']);
   });
 });
+
+const script = (lang: string): string => `<script${lang}>\n${IMPORTS}</script>\n`;
+
+describe('template loads', () => {
+  it('keeps whole what a load or a hook in a template expression reads, but in a handler', () => {
+    const svelte = [
+      '{#await parla.load([a]) then t}<h1>{t.a.title()}</h1>{/await}',
+      '{#await parla.load([a])}…{:then t}<h1>{t.a.title()}</h1>{/await}',
+      '<Child t={parla.loaded([a])} />',
+      '<Child {...useParla([a])} />',
+      '{#if parla.loaded([a])}<i />{/if}',
+      '{#key parla.loaded([a])}<i />{/key}',
+      '{@html parla.loaded([a])}',
+      '<div {@attach parla.loaded([a])}></div>',
+      '{#each parla.loaded([a]) as t}{t}{/each}',
+    ].map((markup) => `${script(' lang="ts"')}${markup}`);
+    const vue = [
+      '<Child :t="parla.loaded([a])" />',
+      '<Child v-bind="useParla([a])" />',
+      '<p>{{ parla.loaded([a]) }}</p>',
+      '<Await :p="parla.load([a])" v-slot="{ t }">{{ t.a.title() }}</Await>',
+    ].map((markup) => `${script(' setup lang="ts"')}<template>${markup}</template>`);
+    vue.push(`${script(' setup')}<style>p { color: v-bind('parla.loaded([a])'); }</style>`);
+    const astro = [
+      '<Card t={await parla.load([a])} />',
+      '{parla.loaded([a])}',
+      '<script define:vars={{ t: parla.loaded([a]) }}></script>',
+    ].map((markup) => `---\n${IMPORTS}---\n${markup}`);
+    const whole = { keys: [], escaped: ['a'] };
+    const each = (texts: ReadonlyArray<string>): Record<string, unknown> =>
+      Object.fromEntries(texts.map((text) => [text, whole]));
+    expect(scanEach('A.svelte', svelte)).toStrictEqual(each(svelte));
+    expect(scanEach('A.vue', vue)).toStrictEqual(each(vue));
+    expect(scanEach('A.astro', astro)).toStrictEqual(each(astro));
+    const handler = `${script(' setup')}<template><button @click="parla.load([a])" /></template>`;
+    expect(scanEach('A.vue', [handler])[handler]).toStrictEqual({ keys: [], escaped: [] });
+  });
+});

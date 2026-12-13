@@ -4,7 +4,8 @@ import { isNode, segmentOf, stringValue, WRAPPERS } from './ast.ts';
 import type { Node } from './ast.ts';
 import { resolve } from './bindings.ts';
 import type { Binding } from './bindings.ts';
-import { passesOnList, treeOf } from './lists.ts';
+import type { Range } from './braces.ts';
+import { drops, passesOnList, treeOf } from './lists.ts';
 import type { Tree } from './lists.ts';
 import { loaderReach } from './loaders.ts';
 import { namespaceOf, namespaceOfPath } from './namespaces.ts';
@@ -20,6 +21,8 @@ interface Scanned {
   readonly callees: ReadonlySet<string>;
   /** Loads, promises and hooks' `.t` whose result a name holds. */
   readonly followed: ReadonlySet<Node>;
+  /** A template's value expressions. */
+  readonly values: ReadonlyArray<Range>;
 }
 
 /** What a file may read where the scan cannot follow: namespaces, and folders a loader may reach. */
@@ -80,7 +83,7 @@ function namedImports(program: Node): Set<string> {
   return names;
 }
 
-function walk(program: Node, { text, callees, imports, followed }: Scanned): Seen {
+function walk(program: Node, { text, callees, imports, followed, values }: Scanned): Seen {
   const escapes: Escapes = { namespaces: new Set(), reaches: [] };
   const seen: Seen = { listed: new Set(), memberOf: new Map(), escapes };
   const named = namedImports(program);
@@ -129,14 +132,17 @@ function walk(program: Node, { text, callees, imports, followed }: Scanned): See
       loader(node as unknown as Node);
     },
     ExpressionStatement(statement): void {
-      dropped.add(unwrapped((statement as unknown as Node)['expression']));
+      const node = statement as unknown as Node;
+      if (drops(node, values)) {
+        dropped.add(unwrapped(node['expression']));
+      }
     },
     Property(property): void {
       const node = property as unknown as Node;
       if (keyName(node) !== 'namespaces') {
         return;
       }
-      tree ??= treeOf(program);
+      tree ??= treeOf(program, values);
       const object = tree.parents.get(node);
       if (object?.type === 'ObjectExpression' && !passesOnList(object, tree)) {
         list(node['value']);

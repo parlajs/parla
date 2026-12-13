@@ -1,15 +1,23 @@
 import { isNode, segmentOf, WRAPPERS } from './ast.ts';
 import type { Node } from './ast.ts';
+import type { Range } from './braces.ts';
 import { valuesIn } from './values.ts';
 
 /** A file's nodes by parent, and its value names by name, to follow where a value goes. */
 export interface Tree {
   readonly parents: ReadonlyMap<Node, Node>;
   readonly names: ReadonlyMap<string, ReadonlyArray<Node>>;
+  /** A template's value expressions, each written as a statement of its own. */
+  readonly values: ReadonlyArray<Range>;
 }
 
+/** Whether an expression statement drops its value: a template expression's is used. */
+export const drops = (statement: Node, values: ReadonlyArray<Range>): boolean =>
+  statement.type === 'ExpressionStatement' &&
+  !values.some(([start, end]) => start <= statement.start + 1 && statement.start < end);
+
 /** Built only for a file with a `namespaces` option: most have none. */
-export function treeOf(program: Node): Tree {
+export function treeOf(program: Node, template: ReadonlyArray<Range>): Tree {
   const parents = new Map<Node, Node>();
   const stack = [program];
   for (let node = stack.pop(); node; node = stack.pop()) {
@@ -29,7 +37,7 @@ export function treeOf(program: Node): Tree {
     same.push(id);
     names.set(name, same);
   }
-  return { parents, names };
+  return { parents, names, values: template };
 }
 
 // What hands its operand on as it is, or as one of two.
@@ -55,8 +63,10 @@ function outer(node: Node, { parents }: Tree): { value: Node; parent: Node | und
 }
 
 /** Whether a call's result is dropped: `x();`, `await x();` or `void x();`. */
-const isDropped = (call: Node, tree: Tree): boolean =>
-  outer(call, tree).parent?.type === 'ExpressionStatement';
+const isDropped = (call: Node, tree: Tree): boolean => {
+  const { parent } = outer(call, tree);
+  return parent !== undefined && drops(parent, tree.values);
+};
 
 // Calls whose later arguments are an element's props: `h(ParlaLoad, { namespaces })`.
 const ELEMENT = /^_*(?:h|createElement|createVNode|createComponent|jsxs?|jsxDEV)$/;

@@ -5,6 +5,7 @@ import { isNode, keyOf, memberChain, staticKeys } from './ast.ts';
 import type { Chain, Node, Segment } from './ast.ts';
 import { collectBindings, resolve } from './bindings.ts';
 import type { Binding } from './bindings.ts';
+import type { Range as TemplateRange } from './braces.ts';
 import { hookDeps } from './deps.ts';
 import { escapedNamespaces } from './escapes.ts';
 import { mentionedNamespaces, mentionsLoader, namespaceImports } from './namespaces.ts';
@@ -117,18 +118,20 @@ function passedOn(
 // JSX is common in `.js`, which oxc reads as plain JavaScript.
 const JS = /\.[cm]?js$/;
 
-/** A file's program, and whether parts of it could not be parsed. */
+/** A file's program, whether parts of it could not be parsed, and its template's value expressions. */
 function parse({ path, text }: { readonly path: string; readonly text: string }): {
   program: Program;
   partial: boolean;
+  values: ReadonlyArray<TemplateRange>;
 } {
   if (TEMPLATE.test(path)) {
     const view = scriptView(path, text);
     const parsed = parseSync(viewName(path, text), view.text);
-    return { program: parsed.program, partial: view.partial || parsed.errors.length > 0 };
+    const partial = view.partial || parsed.errors.length > 0;
+    return { program: parsed.program, partial, values: view.values };
   }
   const parsed = parseSync(path, text, JS.test(path) ? { lang: 'jsx' } : {});
-  return { program: parsed.program, partial: parsed.errors.length > 0 };
+  return { program: parsed.program, partial: parsed.errors.length > 0, values: [] };
 }
 
 /** What a file reads: its keys, and the namespaces it may read in ways the scan cannot follow. */
@@ -166,7 +169,7 @@ export function scanUsages(
   file: { readonly path: string; readonly text: string },
   callees: ReadonlySet<string> = CALLEES,
 ): Scan {
-  const { program, partial } = parse(file);
+  const { program, partial, values } = parse(file);
   const root = program as unknown as Node;
   const imports = namespaceImports(root);
   const { bindings, followed } = bindingsOf(root, { callees, imports });
@@ -247,6 +250,7 @@ export function scanUsages(
     read,
     callees,
     followed,
+    values,
   });
   // What the parser skipped may read any namespace the file names, or load any.
   for (const name of partial ? mentionedNamespaces(file.text) : []) {

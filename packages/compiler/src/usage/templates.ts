@@ -103,11 +103,36 @@ function wrapping(
   return handler && parseSync(name, `{${code}}`).errors.length === 0 ? '{}' : undefined;
 }
 
+/** A template file read as one script, and the template's expressions whose value it uses. */
+export interface ScriptView {
+  readonly text: string;
+  /** Whether an expression did not parse. */
+  readonly partial: boolean;
+  /** Each expression but a handler's: a load in one is no statement that drops its result. */
+  readonly values: Array<Range>;
+}
+
+/** A template's expressions outside its blocks, and a Vue style's `v-bind()`s. */
+function expressionsOf(
+  path: string,
+  { text, found }: { text: string; found: ReturnType<typeof blocksOf> },
+): Array<Expression> {
+  const { blocks } = found;
+  const isVue = path.endsWith('.vue');
+  // Astro reads a quoted value as text, where Svelte reads `{…}` in it.
+  const skipped = path.endsWith('.astro') ? [...blocks, ...found.values] : blocks;
+  const markup = isVue ? vueExpressions(text, found) : braceExpressions(text, skipped);
+  return [
+    ...[...markup].filter(([start]) => !within(blocks, start)),
+    ...(isVue ? cssBindings(text, found.styles) : []),
+  ];
+}
+
 /**
  * A Vue, Svelte or Astro file as one script, every character at its own offset: the scripts, and
  * the template expressions that parse as `;(expr);`, blanks for the rest. `partial` when one did not.
  */
-export function scriptView(path: string, text: string): { text: string; partial: boolean } {
+export function scriptView(path: string, text: string): ScriptView {
   // By UTF-16 unit, as offsets count: a spread would split by code point.
   const view = Array.from({ length: text.length }, (_, i): string =>
     text[i] === '\n' ? '\n' : ' ',
@@ -118,21 +143,15 @@ export function scriptView(path: string, text: string): { text: string; partial:
     }
   };
   const found = blocksOf(path, text);
-  const { blocks, scripts, styles } = found;
-  for (const [start, end] of scripts) {
+  for (const [start, end] of found.scripts) {
     copy(start, end);
   }
   const name = viewName(path, text);
   const isVue = path.endsWith('.vue');
-  // Astro reads a quoted value as text, where Svelte reads `{…}` in it.
-  const skipped = path.endsWith('.astro') ? [...blocks, ...found.values] : blocks;
-  const markup = isVue ? vueExpressions(text, found) : braceExpressions(text, skipped);
-  const expressions = [
-    ...[...markup].filter(([start]) => !within(blocks, start)),
-    ...(isVue ? cssBindings(text, styles) : []),
-  ];
+  const expressions = expressionsOf(path, { text, found });
   // Written in order, so a `)` the next expression's `;` would overwrite makes `(a)(b)`, which parses.
   const written = new Set<number>();
+  const values: Array<Range> = [];
   let partial = found.partial || (isVue && isForeign(text));
   for (const [start, end, handler] of expressions.toSorted(([a], [b]) => a - b)) {
     if (BLANK.test(text.slice(start, end))) {
@@ -145,6 +164,9 @@ export function scriptView(path: string, text: string): { text: string; partial:
       continue;
     }
     copy(start, end);
+    if (!handler) {
+      values.push([start, end]);
+    }
     if (start >= 2 && !written.has(start - 2)) {
       view[start - 2] = ';';
     }
@@ -155,5 +177,5 @@ export function scriptView(path: string, text: string): { text: string; partial:
     }
     written.add(end).add(end + 1);
   }
-  return { text: view.join(''), partial };
+  return { text: view.join(''), partial, values };
 }
