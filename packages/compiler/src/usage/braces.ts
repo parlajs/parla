@@ -1,7 +1,8 @@
 /** A template expression's offsets; `handler` when it may hold statements, as Vue's `@click` does. */
 export type Expression = readonly [start: number, end: number, handler?: boolean];
 
-type Range = readonly [start: number, end: number];
+/** Offsets from `start` to `end`. */
+export type Range = readonly [start: number, end: number];
 
 /** Where a comment that starts at `j` ends, or `j` when none does. */
 function pastComment(text: string, j: number): number {
@@ -19,6 +20,7 @@ function* outside(text: string, [start, end]: Range): Generator<number> {
   let quote: string | undefined;
   for (let j = start; j < end; j += 1) {
     const c = text[j] ?? '';
+    const past = quote || c !== '/' ? j : pastComment(text, j);
     if (quote) {
       if (c === '\\') {
         j += 1;
@@ -27,8 +29,8 @@ function* outside(text: string, [start, end]: Range): Generator<number> {
       }
     } else if (c === '"' || c === "'" || c === '`') {
       quote = c;
-    } else if (c === '/' && pastComment(text, j) !== j) {
-      j = pastComment(text, j);
+    } else if (past !== j) {
+      j = past;
     } else if ('([{'.includes(c)) {
       if (depth === 0) {
         yield j;
@@ -45,11 +47,11 @@ function* outside(text: string, [start, end]: Range): Generator<number> {
   }
 }
 
-/** Each offset outside brackets where `word`, after a space, starts. */
-function wordsAt(text: string, { range, word }: { range: Range; word: RegExp }): Array<number> {
-  return [...outside(text, range)].filter((j) => {
+/** Where each `word` outside brackets, after a space, starts and ends. */
+function wordsAt(text: string, { range, word }: { range: Range; word: RegExp }): Array<Range> {
+  return [...outside(text, range)].flatMap((j): Array<Range> => {
     word.lastIndex = j;
-    return /\s/.test(text[j] ?? '') && word.test(text);
+    return /\s/.test(text[j] ?? '') && word.test(text) ? [[j, word.lastIndex]] : [];
   });
 }
 
@@ -61,7 +63,7 @@ const NAMES = /^(?:[\w$\s,{}:]|\.\.\.)*$/;
 
 /** `{#each xs as x, i (x.id)}`: the list, the key, and the pattern where it may run code. */
 function eachParts(text: string, [start, end]: Range): Array<Range> {
-  const ases = wordsAt(text, { range: [start, end], word: /\sas\s/y });
+  const ases = wordsAt(text, { range: [start, end], word: /\sas\s/y }).map(([j]) => j);
   const [first] = ases;
   if (first === undefined) {
     return [[start, end]];
@@ -83,13 +85,12 @@ function eachParts(text: string, [start, end]: Range): Array<Range> {
 
 /** `{#await p then v}`: the promise, and the pattern where it may run code. */
 function awaitParts(text: string, [start, end]: Range): Array<Range> {
-  const [at] = wordsAt(text, { range: [start, end], word: /\s(?:then|catch)\b/y });
-  if (at === undefined) {
+  const [word] = wordsAt(text, { range: [start, end], word: /\s(?:then|catch)\b/y });
+  if (word === undefined) {
     return [[start, end]];
   }
-  const word = /^\s(?:then|catch)/.exec(text.slice(at))?.[0].length ?? 0;
-  const pattern: Range = [at + word, end];
-  return [[start, at], ...(RUNS.test(text.slice(...pattern)) ? [pattern] : [])];
+  const pattern: Range = [word[1], end];
+  return [[start, word[0]], ...(RUNS.test(text.slice(...pattern)) ? [pattern] : [])];
 }
 
 /** The expressions of one `{…}` whose content runs from `start` to `end`. */

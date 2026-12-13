@@ -1,9 +1,7 @@
 import { parseSync } from 'oxc-parser';
 
 import { braceExpressions, RUNS } from './braces.ts';
-import type { Expression } from './braces.ts';
-
-type Range = readonly [start: number, end: number];
+import type { Expression, Range } from './braces.ts';
 
 const MUSTACHE = /\{\{(?<expr>[\s\S]*?)\}\}/g;
 // A value may go unquoted, `:title=t.a.title()`, and `.title` binds a DOM property. An attribute
