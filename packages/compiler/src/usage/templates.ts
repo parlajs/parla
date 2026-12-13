@@ -64,7 +64,7 @@ function* vueExpressions(
 
 // Blanks and comments, as Astro's `{/* note */}` holds.
 const BLANK = /^(?:\s|\/\*(?:[^*]|\*(?!\/))*\*\/|\/\/[^\n]*(?![^\n]))*$/;
-const CSS_BINDING = /\bv-bind\s*\(/g;
+const CSS_BINDING = /v-bind\s*\(/g;
 
 /** Each `v-bind(expr)` of a Vue style, past the quotes Vue strips: `v-bind('t.a.x()')`. */
 function* cssBindings(text: string, styles: ReadonlyArray<Range>): Generator<Expression> {

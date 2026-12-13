@@ -62,6 +62,12 @@ describe('template blocks', () => {
     const style = `<style scoped>.l::after { content: v-bind('t.a.x()'); }\n.m { color: v-bind( "t.a.y()" ); }</style>`;
     const vue = `${VUE}<template><p class="l" /></template>${style}`;
     expect(scanEach('A.vue', [vue])[vue]).toStrictEqual({ keys: ['x', 'y'], escaped: [] });
+    // Vue matches `v-bind(` anywhere, past a word character too.
+    const glued = [
+      `${VUE}<style>.l { width: 2v-bind('t.a.x()'); }</style>`,
+      `${VUE}<style>.l { width: _v-bind('t.a.x()'); }</style>`,
+    ];
+    expect(scanEach('A.vue', glued)).toStrictEqual(readsX(glued));
     const broken = `${VUE}<style>.l { color: v-bind('t.a.(') }</style>`;
     expect(scanEach('A.vue', [broken])[broken]?.escaped).toStrictEqual(['a']);
   });
