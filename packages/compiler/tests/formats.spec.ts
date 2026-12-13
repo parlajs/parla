@@ -152,6 +152,11 @@ describe('ICU, against intl-messageformat', () => {
     '{n, selectordinal, one {#st} other {#th}} {n, plural, one {# day} other {# days}}',
     '{g, select, other {{n, plural, one {a} other {b}}{n, plural, =1 {X} other {Y}}}}',
     '{n} {g, select, other {{n, plural, offset:1 other {#}}}}',
+    '{n, plural, =0 {none} other {{g, select, a {{n, plural, one {# item} other {# items}}} other {-}}}}',
+    '{n, plural, one {A} other {{n, plural, =1 {X} other {Y}}}}',
+    '{n, plural, =0 {-} other {{n, plural, offset:1 other {{n, plural, one {#} other {# x}}}}}}',
+    '{n, plural, offset:1 =0 {-} other {{n, selectordinal, other {{n, plural, offset:1 one {#} other {# x}}}}}}',
+    '{n, plural, =0 {z} other {{g, select, other {{n, plural, one {A} other {B}}}}{n, plural, =5 {F} other {G}}}}',
   ])('keeps the text of each selector on one argument: %s', (source) => {
     for (const [n, g] of [
       [0, 'a'],
@@ -161,6 +166,22 @@ describe('ICU, against intl-messageformat', () => {
     ]) {
       expect(run(icu, { source, params: { n, g } })).toBe(formatJs(source, { n, g }));
     }
+  });
+
+  it('reads plurals of one argument in each other as one, in a variant per key', () => {
+    const source = `${times(14, (n) => `{n, plural, =${n} {is ${n}} other {`)}many${times(14, () => '}}')}`;
+    const model = icu.parse(source);
+    expect(model).toMatchObject({ variants: { length: 15 } });
+    expect(compileMessage(model, { scope: new ModuleScope() }).body.length).toBeLessThan(500);
+    for (const n of [0, 1, 13, 14]) {
+      expect(run(icu, { source, params: { n } })).toBe(formatJs(source, { n }));
+    }
+  });
+
+  it('needs no param that only a case no value reaches reads', () => {
+    const model = icu.parse('{n, plural, =1 {{n, plural, =1 {a} =2 {c} other {{w}}}} other {b}}');
+    const { info } = compileMessage(model, { scope: new ModuleScope() });
+    expect([...info.params.keys()]).toStrictEqual(['n']);
   });
 
   it('joins selects of one argument, which keeps its type per branch', () => {
@@ -335,6 +356,7 @@ describe('ICU, against intl-messageformat', () => {
     [6, times(40, () => `{n, plural, ${ARABIC}}`)],
     [300, `{n, select, ${times(299, (k) => `k${k} {a} `)}other {b}}`],
     [3, '{n, plural, other {{g, select, a {A} other {B}}}}{g, select, b {C} other {D}}'],
+    [3, '{n, plural, =0 {No items} other {{n, plural, one {# item} other {# items}}}}'],
   ])('takes %i variants', (variants, source) => {
     expect(icu.parse(source)).toMatchObject({ variants: { length: variants } });
   });

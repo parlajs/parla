@@ -6,6 +6,7 @@ import type { Model } from 'messageformat';
 import { marksFor } from './marks.ts';
 import type { Marks } from './marks.ts';
 import { near } from './near.ts';
+import { joinNested } from './nested.ts';
 import { normalize } from './normalize.ts';
 import { quote } from './quotes.ts';
 import { splitSelectors, unalias } from './selectors.ts';
@@ -38,7 +39,7 @@ export const icu = {
     const marks = marksFor(source);
     const ast = tokensOf(source, marks);
     check(ast);
-    const { tokens, aliases } = splitSelectors(keepNumbers(ast));
+    const { tokens, aliases } = splitSelectors(joinNested(keepNumbers(ast)));
     limitVariants(tokens);
     return normalize(unalias(mf1ToMessageData(tokens), aliases), marks);
   },
