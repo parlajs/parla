@@ -4,8 +4,10 @@ import type { Diagnostic } from '../diagnostics.ts';
 import type { CatalogText } from './read.ts';
 
 interface Frame {
-  /** An object's dotted path, or `undefined` for an array or what is in one. */
+  /** An object's dotted path, `undefined` at the root: a group may be named "". */
   readonly path: string | undefined;
+  /** False for an array and what is in one. */
+  readonly keyed: boolean;
   readonly object: boolean;
   expectsKey: boolean;
   key: string;
@@ -21,7 +23,8 @@ function stringEnd(text: string, start: number): number {
   return i;
 }
 
-const dotted = (path: string, key: string): string => (path ? `${path}.${key}` : key);
+const dotted = (path: string | undefined, key: string): string =>
+  path === undefined ? key : `${path}.${key}`;
 
 interface JsonKeys {
   /** Each dotted key's position, its last if written twice, as `JSON.parse` takes. */
@@ -32,7 +35,7 @@ interface JsonKeys {
 
 /** Records the key `frame` just read, written `at`. */
 function addKey(frame: Frame, { at, keys }: { at: Position; keys: JsonKeys }): void {
-  if (frame.path === undefined) {
+  if (!frame.keyed) {
     return;
   }
   const key = dotted(frame.path, frame.key);
@@ -64,14 +67,10 @@ export function jsonKeys(text: string): JsonKeys {
       }
       i = end;
     } else if (char === '{' || char === '[') {
-      let path: string | undefined;
-      if (char === '{' && frame === undefined) {
-        path = '';
-      } else if (char === '{' && frame?.object && frame.path !== undefined) {
-        path = dotted(frame.path, frame.key);
-      }
+      const keyed = char === '{' && (frame === undefined || (frame.object && frame.keyed));
       stack.push({
-        path,
+        path: frame ? dotted(frame.path, frame.key) : undefined,
+        keyed,
         object: char === '{',
         expectsKey: char === '{',
         key: '',

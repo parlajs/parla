@@ -35,6 +35,12 @@ describe(jsonKeys, () => {
       'e.f': { line: 8, column: 3 },
     });
   });
+
+  it('names what a group named "" holds as the catalog does', () => {
+    const { positions, duplicates } = jsonKeys('{"":{"a":"1","a":"2"}}');
+    expect([...positions.keys()]).toStrictEqual(['', '.a']);
+    expect([...duplicates]).toStrictEqual(['.a']);
+  });
 });
 
 describe(placeDiagnostics, () => {
