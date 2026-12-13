@@ -30,8 +30,8 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
   const reads = new Map<string, Reads>();
   // What `loaded` may return: what this instance loaded or retained.
   const asked = new Set<number>();
-  // What switches load: what is retained, by count, and what `load` loaded since its last retain.
-  const held = new Map<number, number>();
+  // What switches load: each retain's list, and what `load` loaded since its last retain.
+  const held = new Set<ReadonlyArray<number>>();
   const loose = new Set<number>();
   let switches = 0;
   // Ends the running switch's wait, so it stops or recomputes what is missing.
@@ -49,6 +49,8 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
     Object.fromEntries(
       list.map(([name, id]) => [name, perLocale.get(locale)?.values.get(loaderOf(id, locale))]),
     );
+
+  const retained = (): Array<number> => [...held].flat();
 
   const isLoaded = (id: number, locale: string): boolean =>
     perLocale.get(locale)?.values.has(loaderOf(id, locale)) === true;
@@ -161,23 +163,15 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
       return promise?.value as never;
     },
     retain(list) {
-      const retained = resolveList(list).map(([, id]) => id);
-      for (const id of retained) {
+      const ids = resolveList(list).map(([, id]) => id);
+      for (const id of ids) {
         asked.add(id);
         // Its release ends what an earlier `load` kept.
         loose.delete(id);
-        held.set(id, (held.get(id) ?? 0) + 1);
       }
+      held.add(ids);
       return () => {
-        // Emptied, so a second call releases nothing.
-        for (const id of retained.splice(0)) {
-          const count = (held.get(id) as number) - 1;
-          if (count > 0) {
-            held.set(id, count);
-          } else {
-            held.delete(id);
-          }
-        }
+        held.delete(ids);
         wake?.();
       };
     },
@@ -203,11 +197,11 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
       await Promise.resolve();
       // What is kept and on screen, started in the current locale, and `also`.
       const missingIn = (also: ReadonlyArray<number>): Array<number> =>
-        [...loose, ...held.keys()].filter(
+        [...loose, ...retained()].filter(
           (id) => !isLoaded(id, locale) && (started(id, parla.locale) || also.includes(id)),
         );
       // Once, also what is retained off screen: it may show next, and its failure fails nothing.
-      let missing = missingIn([...held.keys()]);
+      let missing = missingIn(retained());
       try {
         while (current() && missing.length > 0) {
           report({ pending: true });
