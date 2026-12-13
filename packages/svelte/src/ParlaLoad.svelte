@@ -6,7 +6,12 @@
   let { namespaces, children, pending } = $props();
   const source = useSource();
   // One promise per list and locale: settled already where another instance downloaded them.
-  const loading = $derived(loadShown(source.parla, { namespaces, locale: source.locale }));
+  const loading = $derived.by(() => {
+    const promise = loadShown(source.parla, { namespaces, locale: source.locale });
+    // oxlint-disable-next-line promise/prefer-await-to-then -- handled here too: a server never runs the `$effect` that awaits it
+    promise.catch(() => {});
+    return promise;
+  });
   let settled = $state.raw();
   let failure = $state.raw();
   const ready = $derived(loading.status === 'fulfilled' || settled === loading);
