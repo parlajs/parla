@@ -78,8 +78,10 @@ describe(checkInstance, () => {
     onTestFinished(() => {
       warn.mockRestore();
     });
-    const foreign = { ...createParla({ catalog }) };
-    checkInstance(createParla({ catalog }));
+    const own = createParla({ catalog });
+    // Without the symbol only this copy's instances have.
+    const foreign = Object.fromEntries(Object.entries(own)) as typeof own;
+    checkInstance(own);
     checkInstance(foreign);
     checkInstance(foreign);
     expect(warn.mock.calls).toStrictEqual([

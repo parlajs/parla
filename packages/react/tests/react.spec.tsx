@@ -211,7 +211,9 @@ describe('@parlajs/react', () => {
     const warn = vi.spyOn(console, 'warn').mockReturnValue();
     render(<ParlaProvider parla={createParla({ catalog })} />);
     expect(warn).not.toHaveBeenCalled();
-    render(<ParlaProvider parla={{ ...createParla({ catalog }) }} />);
+    const other = createParla({ catalog });
+    // Without the symbol only this copy's instances have.
+    render(<ParlaProvider parla={Object.fromEntries(Object.entries(other)) as typeof other} />);
     expect(warn.mock.calls).toStrictEqual([
       ['[parla] this instance comes from another copy of @parlajs/core: dedupe it'],
     ]);

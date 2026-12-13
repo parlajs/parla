@@ -4,14 +4,10 @@ import { parlaMessage } from './message.ts';
 import type { Loaded, Namespace } from './namespace.ts';
 import type { Settled } from './reads.ts';
 
-/** Each instance this copy made. */
-export const made = new WeakSet<object>();
-
-/**
- * Where an instance keeps its `load` that keeps nothing for switches. Not in `made`: V8 frees a
- * WeakMap entry whose value closes over its key only in a full collection.
- */
+/** The instance's load that keeps nothing for switches. */
 export const shown = Symbol('loadShown');
+
+const warned = new WeakSet<object>();
 
 type Shown = Parla<unknown> & {
   readonly [shown]?: (list: ReadonlyArray<Namespace>, locale: Locale) => Settled;
@@ -22,8 +18,8 @@ type Shown = Parla<unknown> & {
  * instance it is handed. Next.js loads two copies on purpose, each making its own instances.
  */
 export function checkInstance(parla: object): void {
-  if (!made.has(parla)) {
-    made.add(parla);
+  if (!(shown in parla) && !warned.has(parla)) {
+    warned.add(parla);
     // oxlint-disable-next-line no-console -- the app works, with two copies to bundle and keep in step
     console.warn(parlaMessage('this instance comes from another copy of @parlajs/core: dedupe it'));
   }

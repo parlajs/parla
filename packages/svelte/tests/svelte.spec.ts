@@ -42,7 +42,13 @@ describe('@parlajs/svelte', () => {
     const warn = vi.spyOn(console, 'warn').mockReturnValue();
     show({ parla: createParla({ catalog }), child: Shop, load: [shop] });
     expect(warn).not.toHaveBeenCalled();
-    show({ parla: { ...createParla({ catalog }) }, child: Shop, load: [shop] });
+    const other = createParla({ catalog });
+    // Without the symbol only this copy's instances have.
+    show({
+      parla: Object.fromEntries(Object.entries(other)) as typeof other,
+      child: Shop,
+      load: [shop],
+    });
     expect(warn.mock.calls).toStrictEqual([
       ['[parla] this instance comes from another copy of @parlajs/core: dedupe it'],
     ]);

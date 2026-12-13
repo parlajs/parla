@@ -136,7 +136,9 @@ describe('@parlajs/vue', () => {
     apps.push(createApp(() => null).use(createParla({ catalog })));
     expect(warn).not.toHaveBeenCalled();
     const app = createApp(() => null);
-    install(app, { ...createParla({ catalog }) });
+    const other = createParla({ catalog });
+    // Without the symbol only this copy's instances have.
+    install(app, Object.fromEntries(Object.entries(other)) as typeof other);
     expect(warn.mock.calls).toStrictEqual([
       ['[parla] this instance comes from another copy of @parlajs/core: dedupe it'],
     ]);

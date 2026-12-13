@@ -1,7 +1,7 @@
 import type { Locale } from './catalog.ts';
 import { namespaceIds } from './ids.ts';
 import type { Parla, ParlaOptions } from './instance.ts';
-import { made, shown } from './instances.ts';
+import { shown } from './instances.ts';
 import { parlaMessage } from './message.ts';
 import type { Namespace } from './namespace.ts';
 import { again, remember } from './reads.ts';
@@ -261,6 +261,5 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
       };
     },
   };
-  made.add(parla);
   return parla;
 }

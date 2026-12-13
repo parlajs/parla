@@ -147,7 +147,9 @@ describe('@parlajs/solid', () => {
     const warn = vi.spyOn(console, 'warn').mockReturnValue();
     mount(createParla({ catalog }), () => <i />);
     expect(warn).not.toHaveBeenCalled();
-    mount({ ...createParla({ catalog }) }, () => <i />);
+    const other = createParla({ catalog });
+    // Without the symbol only this copy's instances have.
+    mount(Object.fromEntries(Object.entries(other)) as typeof other, () => <i />);
     expect(warn.mock.calls).toStrictEqual([
       ['[parla] this instance comes from another copy of @parlajs/core: dedupe it'],
     ]);
