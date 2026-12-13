@@ -647,6 +647,53 @@ describe('@parlajs/react', () => {
     expect(messagesOf(onCaughtError)).toStrictEqual(['offline']);
   });
 
+  it('loads again when the error boundary resets more often than once a second', async () => {
+    let online = false;
+    const en = vi.fn<Loader>(async () => (online ? extra.load.en() : offline()));
+    const flaky: typeof extra = { name: 'extra', load: { en, it: extra.load.it } };
+    function Hi(): ReactNode {
+      const { t } = useParla([flaky]);
+      return <b>{t.extra.hello()}</b>;
+    }
+    const parla = createParla({ catalog: { ...catalog } });
+    const onCaughtError = vi.fn<(error: unknown) => void>();
+    await act(async () => {
+      render(
+        <ParlaProvider parla={parla}>
+          <Boundary>
+            <Suspense fallback="loading">
+              <Hi />
+            </Suspense>
+          </Boundary>
+        </ParlaProvider>,
+        { onCaughtError },
+      );
+      await expect(parla.load([flaky])).rejects.toThrow('offline');
+    });
+    await expect(screen.findByText('offline')).resolves.toBeDefined();
+    online = true;
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const downloads = en.mock.calls.length;
+    let now = Date.now();
+    // A reset each half second, each read within a second of the last.
+    for (let reset = 0; reset < 20 && screen.queryByRole('button'); reset += 1) {
+      now += 500;
+      vi.setSystemTime(now);
+      // oxlint-disable-next-line no-await-in-loop -- one reset after another
+      await act(async () => {
+        screen.getByRole('button').click();
+        await nextTask();
+        await nextTask();
+      });
+    }
+    expect(screen.getByText('Hello')).toBeDefined();
+    // Resets within the first seconds showed the error again, without a download.
+    expect(messagesOf(onCaughtError).length).toBeGreaterThan(5);
+    expect(en).toHaveBeenCalledTimes(downloads + 1);
+  });
+
   it('throws a failure only for the list and locale that failed', async () => {
     const loaders = { en: vi.fn<Loader>(offline), it: vi.fn<Loader>(offline) };
     const failing: typeof broken = { name: 'broken', load: loaders };

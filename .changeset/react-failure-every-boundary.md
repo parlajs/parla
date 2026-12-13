@@ -2,4 +2,4 @@
 '@parlajs/react': patch
 ---
 
-fix: a failed download reaches every boundary that reads it, however long the page takes to render
+fix: a failed download reaches every boundary that reads it, though the page takes seconds to render
