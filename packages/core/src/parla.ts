@@ -141,23 +141,28 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
     }
   };
 
-  const readOrLoad = (list: ReadonlyArray<Namespace>, locale: Locale, keep?: boolean): Settled => {
-    let promise = again(reads.get(locale), list);
-    if (!promise || keep) {
-      const resolved = resolveList(list);
-      known(locale);
-      if (keep) {
-        for (const [, id] of resolved) {
-          loose.add(id);
+  // `load`'s keeps the list for switches: each resolves it once.
+  const reader =
+    (keep: boolean) =>
+    (list: ReadonlyArray<Namespace>, locale: Locale): Settled => {
+      let promise = again(reads.get(locale), list);
+      if (!promise || keep) {
+        const resolved = resolveList(list);
+        known(locale);
+        if (keep) {
+          for (const [, id] of resolved) {
+            loose.add(id);
+          }
+        }
+        if (!promise) {
+          promise = load(resolved, locale);
+          remember(reads, { list, locale, promise });
         }
       }
-      if (!promise) {
-        promise = load(resolved, locale);
-        remember(reads, { list, locale, promise });
-      }
-    }
-    return promise;
-  };
+      return promise;
+    };
+  const readOrLoad = reader(false);
+  const loadKept = reader(true);
 
   // Not a getter: V8 keeps an object that has one, and all it closes over, until a full collection.
   const parla: Mutable<Node> & { readonly [shown]: typeof readOrLoad } = {
@@ -168,7 +173,7 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
     error: undefined,
     load(list, locale = parla.locale) {
       // Kept for switches until a later `retain` of them is released: a route's loader loads for a component.
-      return readOrLoad(list, locale, true) as never;
+      return loadKept(list, locale) as never;
     },
     loaded(list, locale = parla.locale) {
       const promise =
