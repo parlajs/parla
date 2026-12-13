@@ -19,6 +19,14 @@ export function keysAt(msg: Model.SelectMessage, at: number): { keys: Set<string
 const valuesOf = (v: Model.Variant): Array<string | null> =>
   v.keys.map((k) => (k.type === '*' ? null : k.value));
 
+function addTo<K, V>(map: Map<K, Set<V>>, key: K, values: Iterable<V>): void {
+  const set = map.get(key) ?? new Set();
+  map.set(key, set);
+  for (const value of values) {
+    set.add(value);
+  }
+}
+
 /**
  * The params each key of the `:string` selector `at` needs, `null` for any other string; `undefined`
  * when every key needs the same. `shared` are read outside any variant, `reads` by each variant.
@@ -35,44 +43,45 @@ export function branchNeeds(
     const key = v.keys[at];
     return !key || key.type === '*' ? null : key.value;
   };
-  const readBy = (match: (v: Model.Variant) => boolean): Set<string> => {
-    const out = new Set(shared);
-    for (const [n, v] of msg.variants.entries()) {
-      for (const param of match(v) ? (reads[n] ?? []) : []) {
-        out.add(param);
+  // A `*` variant is hidden from a key by a twin with the key in its place, and the same keys or
+  // all `*` after it: the twin matches whenever it does, and ranks first. Alone, every key is one.
+  const lone = msg.selectors.length === 1;
+  const own = new Map<string | null, Set<string>>();
+  const same = new Map<string, Set<string>>();
+  const first = new Map<string, Set<string>>();
+  for (const [n, v] of msg.variants.entries()) {
+    const key = keyOf(v);
+    addTo(own, key, reads[n] ?? []);
+    if (key !== null && !lone) {
+      const values = valuesOf(v);
+      addTo(same, JSON.stringify(values.with(at, null)), [key]);
+      if (values.every((k, j) => j <= at || k === null)) {
+        addTo(first, JSON.stringify(values.slice(0, at)), [key]);
       }
     }
-    return out;
-  };
-  let ids: Set<string> | undefined;
-  const open = msg.variants.filter((v) => keyOf(v) === null);
-  // A key reads no `*` variant with a twin that has the key in place of `*`, and the same keys or
-  // all `*` after it: the twin matches whenever that one does, and ranks first.
-  const covers = (key: string): boolean =>
-    open.every((v) => {
-      // Alone, the key's own variant is the twin.
-      if (v.keys.length === 1) {
-        return true;
-      }
-      ids ??= new Set(msg.variants.map((variant) => JSON.stringify(valuesOf(variant))));
-      const same = valuesOf(v).with(at, key);
-      const first = same.map((k, j) => (j > at ? null : k));
-      return ids.has(JSON.stringify(same)) || ids.has(JSON.stringify(first));
-    });
+  }
+  const open: Array<{ reads: Iterable<string>; twins: Array<Set<string> | undefined> }> = [];
+  for (const [n, v] of lone ? [] : msg.variants.entries()) {
+    if (keyOf(v) === null) {
+      const values = valuesOf(v);
+      const twins = [
+        same.get(JSON.stringify(values)),
+        first.get(JSON.stringify(values.slice(0, at))),
+      ];
+      open.push({ reads: reads[n] ?? [], twins });
+    }
+  }
   const needs = new Map<string | null, Set<string>>();
-  for (const key of new Set(msg.variants.map(keyOf))) {
-    if (key === null) {
-      needs.set(
-        null,
-        readBy((v) => keyOf(v) === null),
-      );
-      continue;
+  for (const [key, read] of own) {
+    const out = new Set([...shared, ...read]);
+    for (const v of open) {
+      if (key !== null && !v.twins.some((t) => t?.has(key))) {
+        for (const param of v.reads) {
+          out.add(param);
+        }
+      }
     }
-    const covered = covers(key);
-    needs.set(
-      key,
-      readBy((v) => keyOf(v) === key || (!covered && keyOf(v) === null)),
-    );
+    needs.set(key, out);
   }
   const sets = [...needs.values()];
   const differ = sets.some(

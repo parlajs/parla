@@ -269,6 +269,36 @@ describe(signature, () => {
       expect(compile('icu', source).sig).toContain('{ g: "a"; n: number; x: string | number } |');
     }
   });
+
+  it.each([
+    // `* a` hides `* *`; `0 *` reads nothing.
+    ['n $g', '0 * {{none}}\n* a {{A {$x1}}}\n* * {{{$x0}}}', 'x1'],
+    // `a *` hides `* one` and `* *`.
+    ['g $n', 'a * {{A {$x}}}\n* one {{B {$y}}}\n* * {{C}}', 'x'],
+    // `one a 2` hides `one * 2`, and `* a *` hides `* * *`.
+    ['n $g $m', 'one a 2 {{A {$x}}}\n* a * {{B}}\none * 2 {{C {$y}}}\n* * * {{D}}', 'x'],
+    // `one *` ranks above `* a`: the first selector decides first.
+    ['n $g', 'one * {{C {$y}}}\n* a {{A}}\n* * {{D}}', 'y'],
+    // `a one` hides `* one`, but not `* *`.
+    ['g $n', 'a one {{A {$x}}}\n* one {{B {$y}}}\n* * {{C {$z}}}', 'x z'],
+  ])('needs for a key only the `*` variants no twin hides: .match $%s', (match, variants, own) => {
+    const selectors = match.split(' $');
+    const inputs = selectors.map((s) => `.input {$${s} :${s === 'g' ? 'string' : 'number'}}`);
+    const { info } = compile('mf2', `${inputs.join('\n')}\n.match $${match}\n${variants}`);
+    expect([...(info.branches?.needs.get('a') ?? info.params.keys())].toSorted()).toStrictEqual(
+      [...selectors, ...own.split(' ')].toSorted(),
+    );
+  });
+
+  it("finds a lone select's branches in time linear in its keys", () => {
+    const keys = Array.from({ length: 9999 }, (_, k) => `k${k} {{x${k % 3}}} `).join('');
+    const model = icu.parse(`{g, select, ${keys}other {b}}`);
+    const start = performance.now();
+    const { info } = compileMessage(model, { scope: new ModuleScope() });
+    expect(info.branches?.needs.size).toBe(10_000);
+    // Each key read every variant: this took 2 s.
+    expect(performance.now() - start).toBeLessThan(500);
+  });
 });
 
 describe('MF2', () => {
