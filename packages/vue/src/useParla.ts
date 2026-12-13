@@ -19,8 +19,10 @@ export function useParla<const L extends ReadonlyArray<Namespace>>(
   current();
   // Retained by a watcher, which a server stops at once: it never disposes the scope.
   if (getCurrentScope()) {
+    // Read once: each notification would retain again, ending what a route's loader kept.
+    const instance = parla.value;
     watchEffect((onCleanup) => {
-      onCleanup(parla.value.retain(namespaces));
+      onCleanup(instance.retain(namespaces));
     });
   }
   const t = computed(current);

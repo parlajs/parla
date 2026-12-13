@@ -345,6 +345,48 @@ describe('@parlajs/vue', () => {
     expect([text('h1'), errors]).toStrictEqual(['Negozio', []]);
   });
 
+  it("renders a page after a switch, with what its route's loader loaded, though the last page left during it", async () => {
+    const held = Promise.withResolvers<undefined>();
+    const slow: typeof shop = {
+      name: 'shop',
+      load: {
+        en: shop.load.en,
+        it: async () => {
+          await held.promise;
+          return shop.load.it();
+        },
+      },
+    };
+    const Page = defineComponent({
+      setup: () => useParla([slow]),
+      template: '<h1>{{ t.shop.title() }}</h1>',
+    });
+    const parla = createParla({ catalog: { ...catalog } });
+    await parla.load([slow]);
+    const page = shallowRef<'last' | 'none' | 'next'>('last');
+    const app = createApp(() => (page.value === 'none' ? null : h(Page))).use(parla);
+    apps.push(app);
+    const errors: Array<unknown> = [];
+    app.config.errorHandler = (error): void => {
+      errors.push(error);
+    };
+    app.mount(document.body);
+    // The next route's loader; the last page leaves while the switch downloads, notified pending.
+    await parla.load([slow]);
+    const switching = parla.switchLocale('it');
+    await vi.waitFor(() => {
+      expect(parla.pending).toBe(true);
+    });
+    await nextTick();
+    page.value = 'none';
+    await nextTick();
+    held.resolve(undefined);
+    await expect(switching).resolves.toBe(true);
+    page.value = 'next';
+    await nextTick();
+    expect([text('h1'), errors]).toStrictEqual(['Negozio', []]);
+  });
+
   it('ParlaLoad renders its namespaces on a server, without Suspense', async () => {
     const html = await renderToString(gated(shop).app);
     apps.length = 0;
