@@ -292,6 +292,7 @@ describe('ICU, against intl-messageformat', () => {
     ['{d, date,}', 'ICU "," opens no style'],
     ['{n, plural, other {{d, time,\u200E}}}', 'ICU "," opens no style'],
     ['{g, select, a {A} a {B} other {C}}', 'ICU select of "g" has "a" twice'],
+    ['{g, select, a {A} b {B} other {C} b {D}}', 'ICU select of "g" has "b" twice'],
     ['{n, plural, other {A} other {B}}', 'ICU plural of "n" has "other" twice'],
     [
       '{n, plural, other {{n, selectordinal, =1 {A} =1 {B} other {C}}}}',
