@@ -36,6 +36,7 @@ describe('@parlajs/svelte', () => {
     await Promise.all(mounted.splice(0).map(async (app) => unmount(app)));
     document.body.replaceChildren();
     vi.restoreAllMocks();
+    Object.assign(page, { count: 0, late: false, extra: false, gate: false });
   });
 
   it('warns when handed an instance another copy of core made', () => {
@@ -110,6 +111,79 @@ describe('@parlajs/svelte', () => {
     await vi.waitFor(() => {
       expect(shown()).toBe('articoli 1 Negozio it 1 Negozio it');
     });
+  });
+
+  it("shows a route loader's namespaces in the locale Svelte holds on screen", async () => {
+    const parla = createParla({ catalog: { ...catalog } });
+    await parla.load([shop]);
+    const data = Promise.withResolvers<string>();
+    page.posts = async (locale): Promise<string> =>
+      locale === 'it' ? data.promise : Promise.resolve('posts');
+    show({ parla, child: Held });
+    await vi.waitFor(() => {
+      expect(shown()).toBe('posts 0 Shop en');
+    });
+    await parla.switchLocale('it');
+    flushSync();
+    // The next route's loader, then its page.
+    await parla.load([extra]);
+    page.extra = true;
+    await tick();
+    expect(shown()).toBe('posts 0 Shop en Hello en');
+    data.resolve('articoli');
+    await vi.waitFor(() => {
+      expect(shown()).toBe('articoli 0 Negozio it Ciao it');
+    });
+  });
+
+  it('ParlaLoad shows no pending when a switch it mounted during lands', async () => {
+    const slow: typeof extra = {
+      name: 'extra',
+      load: {
+        en: extra.load.en,
+        it: async () => {
+          await new Promise((resolve) => {
+            setTimeout(resolve, 100);
+          });
+          return extra.load.it();
+        },
+      },
+    };
+    const parla = createParla({ catalog: { ...catalog } });
+    await parla.load([shop]);
+    const data = Promise.withResolvers<string>();
+    page.posts = async (locale): Promise<string> =>
+      locale === 'it' ? data.promise : Promise.resolve('posts');
+    show({ parla, child: Held });
+    await vi.waitFor(() => {
+      expect(shown()).toBe('posts 0 Shop en');
+    });
+    await parla.switchLocale('it');
+    flushSync();
+    await tick();
+    const seen: Array<string> = [];
+    const watcher = new MutationObserver(() => {
+      if (seen.at(-1) !== shown()) {
+        seen.push(shown());
+      }
+    });
+    watcher.observe(document.body, { childList: true, characterData: true, subtree: true });
+    listed.shown = true;
+    listed.namespaces = [slow];
+    page.gate = true;
+    setTimeout(() => {
+      data.resolve('articoli');
+    }, 40);
+    await vi.waitFor(() => {
+      expect(shown()).toBe('articoli 0 Negozio it extra');
+    });
+    watcher.disconnect();
+    // Pending only until it first shows them.
+    expect(seen).toStrictEqual([
+      'posts 0 Shop en gate',
+      'articoli 0 Negozio it gate',
+      'articoli 0 Negozio it extra',
+    ]);
   });
 
   it('ParlaLoad renders pending until its namespaces load, and never at a switch', async () => {

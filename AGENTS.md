@@ -65,6 +65,8 @@ Comparisons with other libraries live in `parla-benchmark`, keeping their depend
 - **A switch shows no fallback**: `switchLocale` loads first, and `pending`/`error` report it.
 - **An adapter whose framework may hold an update back passes `load` and `loaded` the locale on
   screen**, from its own state: `parla.locale` is ahead of it meanwhile. React's store cannot be held.
+  Svelte's reports it (`showing`), so a route's `parla.load` loads it too for a page mounted meanwhile;
+  Solid's waits there for the switch anyway.
 - **`t` is a plain object that follows the locale** in Solid, Svelte and Vue: a getter per namespace
   reads the locale on screen, at a signal read per message (~7 ns; ~20 ns in a Vue effect).
 - **The MF2 data model is the one IR**: a format adapter only parses into it.

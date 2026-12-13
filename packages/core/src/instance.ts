@@ -45,8 +45,9 @@ export interface Parla<Node = string> {
    */
   readonly switchLocale: (locale: Locale) => Promise<boolean>;
   /**
-   * Loads the namespaces, for the current locale by default. The same list returns the same promise,
-   * carrying `status` and `value` once settled, which React's `use()` reads without suspending. A
+   * Loads the namespaces, for the current locale by default, and the one on screen while an adapter
+   * holds a switch back. The same list returns the same promise outside such a hold, carrying `status`
+   * and `value` once settled, which React's `use()` reads without suspending. A
    * failure is forgotten, so the next call tries again. Throws at once for a namespace missing a
    * locale. Switches load them too, until a `retain` of them is released.
    *

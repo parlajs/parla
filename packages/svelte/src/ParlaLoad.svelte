@@ -9,7 +9,13 @@
   let failure = $state.raw();
   // One promise per list and locale: settled already where another instance downloaded them.
   const loading = $derived.by(() => {
-    const promise = loadShown(source.parla, { namespaces, locale: source.locale });
+    const { parla, locale } = source;
+    let promise = loadShown(parla, { namespaces, locale });
+    if (parla.locale !== locale) {
+      // Svelte holds back a switch that landed: ready in both, its end shows no `pending`.
+      const ahead = loadShown(parla, { namespaces, locale: parla.locale });
+      promise = ahead.status === 'fulfilled' ? promise : Promise.all([promise, ahead]);
+    }
     // oxlint-disable-next-line promise/prefer-await-to-then -- a server runs no `$effect` to await it in
     promise.then(
       () => {

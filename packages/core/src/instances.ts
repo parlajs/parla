@@ -7,10 +7,14 @@ import type { Settled } from './reads.ts';
 /** The instance's load that keeps nothing for switches. */
 export const shown = Symbol('loadShown');
 
+/** The locale an adapter shows while its framework holds a switch back. */
+export const screen = Symbol('screen');
+
 const warned = new WeakSet<object>();
 
 type Shown = Parla<unknown> & {
   readonly [shown]?: (list: ReadonlyArray<Namespace>, locale: Locale) => Settled;
+  [screen]?: (() => Locale) | undefined;
 };
 
 /**
@@ -36,4 +40,19 @@ export function loadShown<Node, const L extends ReadonlyArray<Namespace>>(
 ): Promise<Loaded<L, Node>> {
   // Another copy's instance keeps them, as its `load` does.
   return ((parla as Shown)[shown]?.(namespaces, locale) ?? parla.load(namespaces, locale)) as never;
+}
+
+/**
+ * Has `parla.load` without a locale also load `locale`, which the framework shows while it may hold a
+ * switch back: a route's page may mount there. Returns the function that stops it.
+ */
+export function showing(parla: Parla<unknown>, locale: Locale): () => void {
+  // A function each, so one adapter's stop leaves another's in place.
+  const shownLocale = (): Locale => locale;
+  (parla as Shown)[screen] = shownLocale;
+  return () => {
+    if ((parla as Shown)[screen] === shownLocale) {
+      (parla as Shown)[screen] = undefined;
+    }
+  };
 }

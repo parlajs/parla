@@ -1,6 +1,6 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
-import { checkInstance, loadShown } from '../src/adapter.ts';
+import { checkInstance, loadShown, showing } from '../src/adapter.ts';
 import {
   createParla,
   direction,
@@ -106,6 +106,28 @@ describe(checkInstance, () => {
     expect(warn.mock.calls).toStrictEqual([
       ['[parla] this instance comes from another copy of @parlajs/core: dedupe it'],
     ]);
+  });
+});
+
+describe(showing, () => {
+  it('has load without a locale also load the one shown, until stopped', async () => {
+    const { common, checkout, calls } = makeNamespaces();
+    const parla = createParla({ catalog: { ...catalog } });
+    const stop = showing(parla, 'en');
+    await parla.switchLocale('it');
+    const t = await parla.load([common]);
+    expect(t).toBe(parla.loaded([common]));
+    expect(parla.loaded([common], 'en')).toBeDefined();
+    await parla.load([checkout], 'it');
+    // A later adapter's stays when an earlier one stops.
+    const again = showing(parla, 'en');
+    stop();
+    await parla.load([checkout]);
+    again();
+    const after = makeNamespaces();
+    await parla.load([after.common]);
+    expect(calls).toStrictEqual(['it/common', 'en/common', 'it/checkout', 'en/checkout']);
+    expect(after.calls).toStrictEqual(['it/common']);
   });
 });
 

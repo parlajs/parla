@@ -1,7 +1,7 @@
 import type { Locale } from './catalog.ts';
 import { namespaceIds } from './ids.ts';
 import type { Parla, ParlaOptions } from './instance.ts';
-import { shown } from './instances.ts';
+import { screen, shown } from './instances.ts';
 import { parlaMessage } from './message.ts';
 import type { Namespace } from './namespace.ts';
 import { again, remember } from './reads.ts';
@@ -139,19 +139,30 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
   };
 
   // Not a getter: V8 keeps an object that has one, and all it closes over, until a full collection.
-  const parla: Mutable<Node> & { readonly [shown]: typeof readOrLoad } = {
+  const parla: Mutable<Node> & {
+    readonly [shown]: typeof readOrLoad;
+    [screen]?: (() => Locale) | undefined;
+  } = {
     [shown]: readOrLoad,
     locale: known(options.locale ?? sourceLocale),
     locales,
     pending: false,
     error: undefined,
-    load(list, locale = parla.locale) {
-      known(locale);
+    load(list, locale) {
+      const target = known(locale ?? parla.locale);
       // Kept for switches until a later `retain` of them is released: a route's loader loads for a component.
       for (const [, id] of resolveList(list)) {
         loose.add(id);
       }
-      return readOrLoad(list, locale) as never;
+      const promise = readOrLoad(list, target);
+      // A route's page may mount in the locale an adapter still shows, holding a switch back.
+      const onScreen = locale ?? parla[screen]?.() ?? target;
+      return (
+        onScreen === target
+          ? promise
+          : // oxlint-disable-next-line promise/prefer-await-to-then -- shorter than an async function
+            Promise.all([promise, readOrLoad(list, onScreen)]).then(([t]) => t)
+      ) as never;
     },
     loaded(list, locale = parla.locale) {
       const promise =
