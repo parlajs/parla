@@ -66,22 +66,3 @@ export function keepNumbers(tokens: ReadonlyArray<Token>, offset?: string): Arra
     return token;
   });
 }
-
-/** A select's cases are text, `#` too: the parser, not strict, reads a plural's `#` in them. */
-export function selectHashes(tokens: ReadonlyArray<Token>, text = false): Array<Token> {
-  return tokens.map((token): Token => {
-    if ('cases' in token) {
-      const inner = token.type === 'select';
-      return {
-        ...token,
-        cases: token.cases.map((c) => ({ ...c, tokens: selectHashes(c.tokens, inner) })),
-      };
-    }
-    if (token.type === 'function' && token.param) {
-      return { ...token, param: selectHashes(token.param, text) };
-    }
-    return text && token.type === 'octothorpe'
-      ? { type: 'content', value: '#', ctx: token.ctx }
-      : token;
-  });
-}

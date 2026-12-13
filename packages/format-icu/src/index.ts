@@ -8,7 +8,7 @@ import type { Marks } from './marks.ts';
 import { near } from './near.ts';
 import { normalize } from './normalize.ts';
 import { quote } from './quotes.ts';
-import { check, keepNumbers, limitVariants, selectHashes } from './tokens.ts';
+import { check, keepNumbers, limitVariants } from './tokens.ts';
 
 /** The index of `line` and `col` in `source`. */
 function indexOf(source: string, { line, col }: { line: number; col: number }): number {
@@ -35,7 +35,7 @@ export const icu = {
   name: 'icu',
   parse: (source: string): Model.Message => {
     const marks = marksFor(source);
-    const ast = selectHashes(tokensOf(source, marks));
+    const ast = tokensOf(source, marks);
     check(ast);
     limitVariants(ast);
     return normalize(mf1ToMessageData(keepNumbers(ast)), marks);
