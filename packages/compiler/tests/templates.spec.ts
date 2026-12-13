@@ -89,4 +89,22 @@ describe('template blocks', () => {
     ];
     expect(scanEach('A.vue', vue)).toStrictEqual(readsX(vue));
   });
+
+  it('reads past a tag, a block or a mustache that never closes', () => {
+    const svelte = [
+      `${SVELTE}<p>{t.a.x()}</p><img src="x"`,
+      `${SVELTE}<p>{t.a.x()}</p><style>p {}`,
+      `${SVELTE}<p>{t.a.x()}</p><!-- note`,
+      `${SVELTE}<p title="{'<style>'}">{t.a.x()}</p><style>p {}</style>`,
+    ];
+    expect(scanEach('A.svelte', svelte)).toStrictEqual(readsX(svelte));
+    const vue = [
+      `${VUE}<template><p>{{ a</p><p :title="t.a.x()" /></template>`,
+      `${VUE}<template><p class="l" /></template><style>.l { color: v-bind(t.a.x); }</style>`,
+    ];
+    expect(scanEach('A.vue', vue)).toStrictEqual(readsX(vue));
+    // A head that does not parse keeps the namespace whole.
+    const head = `${SVELTE}{#snippet row(item = )}{t.a.x()}{/snippet}`;
+    expect(scanEach('A.svelte', [head])[head]?.escaped).toStrictEqual(['a']);
+  });
 });
