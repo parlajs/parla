@@ -114,6 +114,18 @@ describe('template blocks', () => {
     expect(scanEach('A.vue', vue)).toStrictEqual(readsX(vue));
   });
 
+  it('reads a Vue directive after a value or a text that ends in `=`', () => {
+    const vue = [
+      '<a href="./search?q=" :title="t.a.x()" :aria-label="t.a.x()">',
+      '<a href="#q=" :title="t.a.x()">',
+      '<input placeholder="@user=" :title="t.a.x()">',
+      '<p title="v-if=" :title="t.a.x()" />',
+      '<p class=".a=" :title="t.a.x()" />',
+      '<p>Write :foo="</p><p :title="t.a.x()" />',
+    ].map((markup) => `${VUE}<template>${markup}</template>`);
+    expect(scanEach('A.vue', vue)).toStrictEqual(readsX(vue));
+  });
+
   it('reads a textarea’s, and Vue’s title’s, expressions, and no block in them', () => {
     const vue = [
       `${VUE}<template><textarea><!-- {{ t.a.x() }} --></textarea></template>`,

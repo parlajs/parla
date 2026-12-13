@@ -20,18 +20,38 @@ const FOREIGN = /<template\b[^>]*\slang=["'](?!html["'])/;
 const within = (ranges: ReadonlyArray<Range>, at: number): boolean =>
   ranges.some(([from, to]) => from <= at && at < to);
 
-/** `{{ expr }}`, directive values and dynamic arguments in a Vue template. */
-function* vueExpressions(
+interface Tags {
+  readonly tags: ReadonlyArray<Range>;
+  readonly values: ReadonlyArray<Range>;
+}
+
+/**
+ * Each match of `pattern` that starts at an attribute's name, past the quoted values: one that
+ * starts in `href="?q="` would take the next attribute as its value.
+ */
+function* attributes(
   text: string,
-  { tags, values }: { tags: ReadonlyArray<Range>; values: ReadonlyArray<Range> },
-): Generator<Expression> {
+  { pattern, tags, values }: Tags & { pattern: RegExp },
+): Generator<RegExpExecArray> {
+  const search = new RegExp(pattern.source, 'g');
+  for (let match = search.exec(text); match; match = search.exec(text)) {
+    const { index } = match;
+    const value = values.find(([from, to]) => from <= index && index < to);
+    if (value || !within(tags, index)) {
+      search.lastIndex = value ? value[1] : index + 1;
+    } else {
+      yield match;
+    }
+  }
+}
+
+/** `{{ expr }}`, directive values and dynamic arguments in a Vue template. */
+function* vueExpressions(text: string, { tags, values }: Tags): Generator<Expression> {
   for (const match of text.matchAll(MUSTACHE)) {
     const expr = match.groups?.['expr'] ?? '';
     yield [match.index + 2, match.index + 2 + expr.length];
   }
-  // A directive is an attribute's name: `class="@[400px]:grid"` holds none.
-  const named = (at: number): boolean => within(tags, at) && !within(values, at);
-  for (const match of [...text.matchAll(DIRECTIVE)].filter(({ index }) => named(index))) {
+  for (const match of attributes(text, { pattern: DIRECTIVE, tags, values })) {
     const { name, quote, expr = '', bare = '' } = match.groups ?? {};
     const value = quote ? expr : bare;
     const end = match.index + match[0].length - (quote ? 1 : 0);
@@ -50,12 +70,12 @@ function* vueExpressions(
     }
     yield [start + (loop?.[0].length ?? 0), end, name === '@' || name === 'v-on'];
   }
-  for (const match of [...text.matchAll(DYNAMIC)].filter(({ index }) => named(index))) {
+  for (const match of attributes(text, { pattern: DYNAMIC, tags, values })) {
     const expr = match.groups?.['expr'] ?? '';
     const end = match.index + match[0].length - 1;
     yield [end - expr.length, end];
   }
-  for (const match of [...text.matchAll(SHORTHAND)].filter(({ index }) => named(index))) {
+  for (const match of attributes(text, { pattern: SHORTHAND, tags, values })) {
     const arg = match.groups?.['arg'] ?? '';
     const start = match.index + match[0].length - arg.length;
     yield [start, start + arg.length];
