@@ -1060,6 +1060,7 @@ describe(matchLocale, () => {
     expect(matchLocale(['pt-PT'], ['en', 'pt-BR'], 'en')).toBe('pt-BR');
     expect(matchLocale(['not a tag', 'it'], ['en', 'it'], 'en')).toBe('it');
     expect(matchLocale(['it_IT'], ['en', 'it'], 'en')).toBe('it');
+    expect(matchLocale(['es_ES'], ['es', 'es-ES'], 'es')).toBe('es-ES');
     // a later, worse candidate keeps the better one; an invalid supported tag is skipped
     expect(matchLocale(['zh-HK'], ['zh-TW', 'zh-CN', 'not a tag'], 'en')).toBe('zh-TW');
   });

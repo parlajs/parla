@@ -34,7 +34,9 @@ export function matchLocale<L extends string>(
 ): L {
   const candidates = supported.map((tag) => ({ tag, locale: maximize(tag) }));
   for (const req of requested) {
-    const exact = supported.find((l) => l.toLowerCase() === req.toLowerCase());
+    // Android reports `es_ES`.
+    const bcp47 = req.replaceAll('_', '-').toLowerCase();
+    const exact = supported.find((l) => l.toLowerCase() === bcp47);
     if (exact !== undefined) {
       return exact;
     }
