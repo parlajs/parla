@@ -290,6 +290,13 @@ describe('ICU, against intl-messageformat', () => {
       'selectordinal of "n" has "=1" twice',
     ],
     ['{n, plural, =-1 {a} other {b}}', 'ICU "=-1" is no key: an exact key is 0 or more'],
+    ['{n, plural, =01 {A} other {C}}', 'ICU "=01" is no key: write "=1"'],
+    ['{n, plural, =1 {B} =01 {A} other {C}}', 'ICU "=01" is no key: write "=1"'],
+    [
+      '{n, plural, =0 {Z} other {{n, plural, =00 {A} other {C}}}}',
+      'ICU "=00" is no key: write "=0"',
+    ],
+    ['{n, selectordinal, =0010 {A} other {C}}', 'ICU "=0010" is no key: write "=10"'],
     ["{n, plural, other {{d, date, '#x'}}}", `date style "'#x'" is not supported`],
     ["{d, date, 'x}' y}", `date style "'x}' y" is not supported`],
     ["{d, date, 'short'}", `date style "'short'" is not supported`],

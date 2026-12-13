@@ -2,7 +2,7 @@ import type { Token } from '@messageformat/parser';
 
 /**
  * Throws on what ICU rejects and the parser takes: a lone `{` as text, a selector with no `other` or
- * with a key twice.
+ * with a key twice, and an exact key FormatJS never matches, such as `=01`.
  */
 export function check(tokens: ReadonlyArray<Token>): void {
   for (const token of tokens) {
@@ -17,6 +17,13 @@ export function check(tokens: ReadonlyArray<Token>): void {
       const twice = token.cases.find((c, i) => token.cases.findIndex((d) => d.key === c.key) !== i);
       if (twice) {
         throw new Error(`ICU ${token.type} of "${token.arg}" has "${twice.key}" twice`);
+      }
+      // FormatJS matches `=${value}`, which has no leading zero.
+      const padded = token.cases.find((c) => /^=0\d/.test(c.key));
+      if (padded) {
+        throw new Error(
+          `ICU "${padded.key}" is no key: write "${padded.key.replace(/^=0+(?=\d)/, '=')}"`,
+        );
       }
       for (const c of token.cases) {
         check(c.tokens);
