@@ -5,29 +5,23 @@
 
   let { namespaces, children, pending } = $props();
   const source = useSource();
+  let settled = $state.raw();
+  let failure = $state.raw();
   // One promise per list and locale: settled already where another instance downloaded them.
   const loading = $derived.by(() => {
     const promise = loadShown(source.parla, { namespaces, locale: source.locale });
-    // oxlint-disable-next-line promise/prefer-await-to-then -- handled here too: a server never runs the `$effect` that awaits it
-    promise.catch(() => {});
+    // oxlint-disable-next-line promise/prefer-await-to-then -- a server runs no `$effect` to await it in
+    promise.then(
+      () => {
+        settled = promise;
+      },
+      (error) => {
+        failure = { promise, error };
+      },
+    );
     return promise;
   });
-  let settled = $state.raw();
-  let failure = $state.raw();
   const ready = $derived(loading.status === 'fulfilled' || settled === loading);
-  $effect(() => {
-    const promise = loading;
-    if (!ready) {
-      void (async () => {
-        try {
-          await promise;
-          settled = promise;
-        } catch (error) {
-          failure = { promise, error };
-        }
-      })();
-    }
-  });
   // Retained while shown, so a switch loads them.
   $effect(() => source.parla.retain(namespaces));
   // Thrown while rendering, so the nearest `<svelte:boundary>` shows it.
