@@ -51,3 +51,37 @@ const offline: Loader = async () => {
   throw new Error('offline');
 };
 export const broken: typeof shop = { name: 'shop', load: { en: offline, it: offline } };
+
+interface NestedMessages<Node> {
+  hi: (params: {
+    name: string;
+    b: (children: Node) => Node;
+    link: (children: Node) => Node;
+    i: (children: Node) => Node;
+  }) => Node;
+}
+interface NestedKind extends NamespaceKind {
+  readonly messages: NestedMessages<this['node']>;
+}
+export const nested: Namespace<'nested', NestedKind, 'en' | 'it'> = {
+  name: 'nested',
+  load: {
+    en: async () =>
+      Promise.resolve({
+        default: ($) => ({
+          hi: (p: Record<string, unknown>) =>
+            $.rich([
+              'Hi ',
+              $.tag(p, 'b', [
+                'bold ',
+                $.tag(p, 'link', ['here']),
+                ' and ',
+                $.tag(p, 'i', [$.str(p['name'])]),
+              ]),
+              '!',
+            ]),
+        }),
+      }),
+    it: offline,
+  },
+};

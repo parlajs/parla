@@ -47,6 +47,12 @@ function inUtc(): void {
 
 const dated = (source: string): unknown => run(mf2, { source, params: { d } });
 
+// FormatJS hands a callback its chunks as an array; brackets the source cannot hold show a parsed tag.
+const wrap =
+  (tag: string) =>
+  (chunks: unknown): string =>
+    `[${tag}:${Array.isArray(chunks) ? chunks.join('') : String(chunks)}]`;
+
 const times = (count: number, part: (n: number) => string): string =>
   Array.from({ length: count }, (_, n) => part(n)).join('');
 
@@ -135,6 +141,21 @@ describe('ICU, against intl-messageformat', () => {
       expect(run(icu, { source, params: { n: 5 } })).toBe(formatJs(source, { n: 5 }));
     },
   );
+
+  it.each([
+    'Hi <b>bold <link>here</link> and <i>{name}</i></b>!',
+    '<b><i><link>deep</link></i></b>',
+    '{n, plural, one {<b>one <i>#</i></b>} other {<b>{n} is <i>#</i></b>}}',
+    '<b>{g, select, a {<i>A</i>} other {<link>{name}</link>}}</b>',
+  ])('formats markup inside markup: %s', (source) => {
+    for (const [n, g] of [
+      [1, 'a'],
+      [3, 'z'],
+    ]) {
+      const params = { name: 'Ann', n, g, b: wrap('b'), i: wrap('i'), link: wrap('link') };
+      expect(run(icu, { source, params })).toBe(formatJs(source, params));
+    }
+  });
 
   // FormatJS differs from ICU on these.
   it('follows ICU where FormatJS does not', () => {
