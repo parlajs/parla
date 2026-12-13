@@ -358,6 +358,26 @@ describe('ICU, against intl-messageformat', () => {
     }
   });
 
+  it.each([
+    'a <{n, plural, one {b} other {c}}> d',
+    '<{g, select, other {b}}>x',
+    'a<{n, plural, other {b/}}>',
+    '<b.c>a</b.c> <bé>{n}</bé>',
+    '<b >x</b\u2028> a < b <{n}',
+    "<b>a'}'b</b>}",
+  ])('reads tags as FormatJS does: %s', (source) => {
+    for (const n of [1, 2]) {
+      const params = { n, g: 'a', b: wrap('b'), 'b.c': wrap('b.c'), bé: wrap('bé') };
+      expect(run(icu, { source, params })).toBe(formatJs(source, params));
+    }
+  });
+
+  it('joins the texts of one variant once tags are read', () => {
+    expect(icu.parse('a{g, select, a {b} other {c}}d')).toMatchObject({
+      variants: [{ value: ['abd'] }, { value: ['acd'] }],
+    });
+  });
+
   // FormatJS differs from ICU on these.
   it('follows ICU where FormatJS does not', () => {
     for (const source of ['{n, number, ::percent scale/100}', '{n, number, ::%x100}']) {
@@ -437,6 +457,21 @@ describe('ICU, against intl-messageformat', () => {
     ["{n, plural, other {{g, select, other {'#'}}}}", "ICU '} quotes the rest of the message"],
     ["{n, plural, other {'# items}}", "ICU '# quotes the rest of the message"],
     ["{d, date, '<x>'}", `date style "'<x>'" is not supported`],
+    ['<{n, plural, other {b}}>x</{n, plural, other {b}}>', `ICU "<" opens no tag: write <b>…</b>`],
+    ['<1>a</1>', `"<" opens no tag: write <b>…</b>, or '<' for the character: "<1>a</1>"`],
+    ['<b c>x</b>', '"<" opens no tag'],
+    ['a<b', '"<" opens no tag'],
+    ['<b>x</ b>', '"<" opens no tag'],
+    ["<b'>'x</b>", '"<" opens no tag'],
+    ['<b>a}b</b>', `ICU "}" ends <b>: write '}' for the character`],
+    ['<b>{x}}</b>', '"}" ends <b>'],
+    [
+      '{n, plural, other {<b>x}}</b>',
+      'ICU <b> is never closed: close it in the same message or case',
+    ],
+    ['<b>{n, plural, other {x</b>}}', 'ICU </b> closes no open tag'],
+    ['x</b>', 'ICU </b> closes no open tag: "x</b>"'],
+    ['<b><i>x</b></i>', 'ICU </b> closes <i>: write </i>'],
     // FormatJS reads the name with the mark, which no style has, so formats as it would with none.
     ['{n, number, percent\u200E}', 'ICU style "percent" ends in U+200E, which FormatJS reads as'],
     ['{n, number, integer\u0085}', 'ICU style "integer" ends in U+0085'],

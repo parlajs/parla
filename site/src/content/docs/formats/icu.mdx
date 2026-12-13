@@ -36,7 +36,9 @@ export default defineConfig({
 | `<link>…</link>`                           | [Rich text](/core/rich-text)                                      |
 | `{name, capitalize}`                       | The config's own [functions](/core/formatting#your-own-functions) |
 
-`'<` quotes up to the next `'`, as in FormatJS: `'<option>'` is text, not markup.
+`'<` quotes up to the next `'`, as in FormatJS: `'<option>'` is text, not markup. A tag FormatJS
+rejects fails the build, such as `<b c>`, `</b>` with no `<b>`, a `}` inside one, or one closed in
+another case.
 
 As in ICU, a `{` that opens no argument, such as i18next's `{{name}}`, and a plural or select with no
 `other` fail the build: `'{'` writes the character.
@@ -56,6 +58,7 @@ and formats as with no style.
 | `::percent scale/100` of `0.25` | 25%                      | 2,500%              |
 | `unit-width-short`, `-iso-code` | €5.00, EUR 5.00          | The other way round |
 | `{n}`                           | Formatted: 1,000         | 1000                |
+| `<br/>`                         | Markup, as `{#br/}`      | Text                |
 
 For a year or an ID, `{year, number, ::group-off}` is 2026, not 2,026; or pass it as a string.
 

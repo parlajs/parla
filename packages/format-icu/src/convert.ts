@@ -83,13 +83,8 @@ export function convert(tokens: ReadonlyArray<Token>): Model.Message {
         const c = cases.get(key.type === '*' ? '*' : key.value) as SelectCase;
         fill({ list: c.tokens, keys, plural: token.type === 'select' ? plural : token.arg }, out);
       } else {
-        const part = partOf(token, plural);
-        const last = out.length - 1;
-        if (typeof part === 'string' && typeof out[last] === 'string') {
-          out[last] += part;
-        } else {
-          out.push(part);
-        }
+        // Kept apart: `normalize` reads tags in each text, as `<` and `b>` of two cases form none.
+        out.push(partOf(token, plural));
       }
     }
     return out;

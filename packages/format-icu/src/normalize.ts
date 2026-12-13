@@ -3,7 +3,7 @@ import type { Model } from 'messageformat';
 import { unmark } from './marks.ts';
 import type { Marks } from './marks.ts';
 import { dateFunction, numberFunction } from './styles.ts';
-import { splitTags } from './tags.ts';
+import { plain, splitTags } from './tags.ts';
 
 /** ICU's whitespace that ends a skeleton, which the parser trims only where `\s` has it. */
 const TRAILING_WS = /[\s\p{Pat_WS}]+$/u;
@@ -75,15 +75,30 @@ function normalizeExpression<E extends Model.Expression>(expr: E, marks: Marks):
 
 function normalizePattern(pattern: Model.Pattern, marks: Marks): Model.Pattern {
   const out: Model.Pattern = [];
+  // Joined once each text's tags are read: `<` and `b>` of two cases form none.
+  let text = '';
+  const flush = (): void => {
+    if (text) {
+      out.push(plain(text, marks));
+      text = '';
+    }
+  };
   for (const part of pattern) {
     if (typeof part === 'string') {
-      out.push(...splitTags(part, marks));
-    } else if (part.type === 'expression') {
-      out.push(normalizeExpression(part, marks));
+      for (const piece of splitTags(part, marks)) {
+        if (typeof piece === 'string') {
+          text += piece;
+        } else {
+          flush();
+          out.push(piece);
+        }
+      }
     } else {
-      out.push(part);
+      flush();
+      out.push(part.type === 'expression' ? normalizeExpression(part, marks) : part);
     }
   }
+  flush();
   return out;
 }
 

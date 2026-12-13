@@ -10,6 +10,7 @@ import { joinNested } from './nested.ts';
 import { normalize } from './normalize.ts';
 import { quote } from './quotes.ts';
 import { splitSelectors, unalias } from './selectors.ts';
+import { checkTags } from './tags.ts';
 import { check, keepNumbers } from './tokens.ts';
 
 /** The index of `line` and `col` in `source`. */
@@ -39,6 +40,7 @@ export const icu = {
     const marks = marksFor(source);
     const ast = tokensOf(source, marks);
     check(ast);
+    checkTags(ast, marks);
     const { tokens, aliases } = splitSelectors(joinNested(keepNumbers(ast)));
     return normalize(unalias(convert(tokens), aliases), marks);
   },
