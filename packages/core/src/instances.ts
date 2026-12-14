@@ -7,9 +7,6 @@ import type { Settled } from './reads.ts';
 /** The instance's load that keeps nothing for switches. */
 export const shown = Symbol('loadShown');
 
-/** The instance's `loaded` in a locale it may not show yet. */
-export const peek = Symbol('loadedShown');
-
 /** `load`'s promise: with `status` and `value` once settled, so an adapter renders without waiting. */
 export type Settling<T> = Promise<T> & { status?: string; value?: T };
 
@@ -23,7 +20,6 @@ const warned = new WeakSet<object>();
 
 type Shown = Parla<unknown> & {
   readonly [shown]?: (list: ReadonlyArray<Namespace>, locale: Locale) => Settled;
-  readonly [peek]?: (list: ReadonlyArray<Namespace>, locale: Locale) => object | undefined;
   [screen]?: Screen;
 };
 
@@ -49,7 +45,7 @@ export function loadShown<Node, const L extends ReadonlyArray<Namespace>>(
   { namespaces, locale = parla.locale }: { readonly namespaces: L; readonly locale?: Locale },
 ): Settling<Loaded<L, Node>> {
   // Another copy's instance keeps them, as its `load` does.
-  return ((parla as Shown)[shown]?.(namespaces, locale) ?? parla.load(namespaces)) as never;
+  return ((parla as Shown)[shown]?.(namespaces, locale) ?? parla.load(namespaces, locale)) as never;
 }
 
 /** `parla.loaded` in the locale on screen, where the framework may hold a switch back. */
@@ -57,9 +53,7 @@ export function loadedShown<Node, const L extends ReadonlyArray<Namespace>>(
   parla: Parla<Node>,
   { namespaces, locale }: { readonly namespaces: L; readonly locale: Locale },
 ): Loaded<L, Node> | undefined {
-  const read = (parla as Shown)[peek];
-  // Another copy's instance reads its current locale.
-  return (read ? read(namespaces, locale) : parla.loaded(namespaces)) as never;
+  return parla.loaded(namespaces, locale);
 }
 
 /**
