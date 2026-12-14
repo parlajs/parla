@@ -20,6 +20,7 @@ minimumReleaseAge: 4320
 minimumReleaseAgeExclude:
   - '@marcalexiei/oxfmt-config'
   - '@marcalexiei/oxlint-config'
+  - changesets-changelog-github-conventional
   # Fixes #194's warnings; remove once it is three days old
   - '@astrojs/starlight@0.43.3'
 
