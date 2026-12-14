@@ -109,6 +109,8 @@ jobs:
         uses: changesets/action/version@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
         with:
           github-token: ${{ steps.release-helper.outputs.token }}
+          # `changeset version`, then sorting the new CHANGELOG entries into sections.
+          script: pnpm run release:version
           commit-message: 'chore: release'
           pr-title: 'chore: release'
           pr-base-branch: main

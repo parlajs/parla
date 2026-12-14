@@ -29,7 +29,11 @@
 
     // Our own packages, as pnpm's `minimumReleaseAgeExclude`: waiting on them guards against nothing.
     {
-      matchPackageNames: ['@marcalexiei/oxfmt-config', '@marcalexiei/oxlint-config'],
+      matchPackageNames: [
+        '@marcalexiei/oxfmt-config',
+        '@marcalexiei/oxlint-config',
+        'changesets-changelog-github-conventional',
+      ],
       minimumReleaseAge: null,
     },
 
@@ -48,7 +52,10 @@
     },
     { matchPackageNames: ['messageformat', '@messageformat/*'], groupName: 'messageformat' },
     { matchPackageNames: ['@testing-library/*'], groupName: 'testing-library' },
-    { matchPackageNames: ['@changesets/*'], groupName: 'changesets' },
+    {
+      matchPackageNames: ['@changesets/*', 'changesets-changelog-github-conventional'],
+      groupName: 'changesets',
+    },
     { matchPackageNames: ['oxfmt', '@marcalexiei/oxfmt-config'], groupName: 'oxfmt' },
     {
       matchPackageNames: ['oxlint', 'oxlint-tsgolint', '@marcalexiei/oxlint-config'],
@@ -70,7 +77,14 @@
       automerge: true,
     },
     // Not what builds or publishes the packages, which `CI OK` does not exercise.
-    { matchPackageNames: ['typescript', '@changesets/*'], automerge: false },
+    {
+      matchPackageNames: [
+        'typescript',
+        '@changesets/*',
+        'changesets-changelog-github-conventional',
+      ],
+      automerge: false,
+    },
     {
       matchManagers: ['github-actions'],
       matchFileNames: ['.github/workflows/release.yml', '.github/actions/**'],

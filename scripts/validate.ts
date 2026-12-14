@@ -14,6 +14,7 @@ import { styleText } from 'node:util';
 const CHECKS: Record<string, Array<string>> = {
   knip: ['run', 'lint:knip'],
   format: ['run', 'format:check'],
+  changesets: ['run', 'lint:changesets'],
   lint: ['run', 'lint'],
   typecheck: ['run', 'typecheck'],
   publish: ['run', 'lint:publish'],

@@ -175,8 +175,10 @@ pnpm site:dev         # docs site; `site:build` builds it
 
 ## Changesets
 
-- **First line: a conventional commit, no scope** (`feat!: …`). Body: what a consumer must do, or
-  nothing.
+- **First line: a short summary, as a conventional commit with no scope** (`feat!: textDirection
+  replaces direction`). Then a description only if it needs one: what changes and why, and what a
+  consumer must do. `pnpm lint:changesets` checks the type; `pnpm release:version` files the entry
+  under its type's section.
 - **Pre-1.0, breaking is `minor`.** Each package releases on its own version, so an entry names only
   the packages it changes, but a breaking one names its dependents as `minor` too (core's the
   adapters, the compiler's `@parlajs/x18n-plugin`): Changesets gives them only a `patch`, which

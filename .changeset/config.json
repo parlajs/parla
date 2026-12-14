@@ -1,6 +1,6 @@
 {
   "$schema": "https://unpkg.com/@changesets/config@4/schema.json",
-  "changelog": ["@changesets/changelog-github", { "repo": "parlajs/parla", "disableThanks": true }],
+  "changelog": ["changesets-changelog-github-conventional", { "repo": "parlajs/parla" }],
   "commit": false,
   "fixed": [],
   "linked": [],
