@@ -35,21 +35,17 @@ A route's loader runs `await parla.load([ns])` before the page renders, or a
 a namespace not loaded; React's suspends and Solid's waits in `<Loading>`.
 
 As dev dependencies, `@parlajs/compiler` and the formats the catalogs use: `@parlajs/format-mf2`,
-`@parlajs/format-icu`. The config lists them:
+`@parlajs/format-icu`. The config imports them:
 
 ```ts title="parla.config.ts"
-import { defineConfig } from '@parlajs/compiler';
+import { defineConfig, fromPattern } from '@parlajs/compiler';
 import { mf2 } from '@parlajs/format-mf2';
 
 export default defineConfig({
   locales: ['en', 'it'],
   sourceLocale: 'en',
   outDir: 'src/parla',
-  formats: { mf2 },
-  namespaces: {
-    checkout: { format: 'mf2', path: 'locales/{locale}/checkout.json' },
-    common: { format: 'mf2', path: 'locales/{locale}/common.json' },
-  },
+  namespaces: { ...fromPattern('locales/{locale}/{namespace}.json', mf2) },
 });
 ```
 

@@ -57,8 +57,15 @@ export function parla(options: ParlaViteOptions = {}): Plugin {
     pending = undefined;
   };
 
-  const watched = (): Array<string> =>
-    config ? [...config.watchFiles, ...config.watchFolders] : [];
+  // With patterns, the catalog folders too: Vite's watcher may not reach them, and Rolldown's does not.
+  const watched = (): Array<string> => {
+    if (!config) {
+      return [];
+    }
+    const { watchFiles, patterns, namespaces, locales } = config;
+    const folders = namespaces.flatMap((ns) => locales.map((l) => path.dirname(ns.file(l))));
+    return [...new Set([...watchFiles, ...(patterns.length > 0 ? folders : [])])];
+  };
 
   return {
     name: 'parla',

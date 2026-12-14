@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { parla } from '../src/vite.ts';
 
-import { configModule, FORMATS } from './fixture-config.ts';
+import { configModule, fromPatternModule } from './fixture-config.ts';
 
 const tmp = fileURLToPath(new URL('../../../.tmp/vite-test', import.meta.url));
 const app = path.join(tmp, 'app');
@@ -94,19 +94,7 @@ async function editAndAdd(dir: string): Promise<void> {
   });
 }
 
-/** A config that makes a namespace of each file in `locales/en`. */
-const FROM_DISK = `import { readdirSync } from 'node:fs';
-${FORMATS}export default {
-  locales: ['en'],
-  formats: { icu },
-  namespaces: Object.fromEntries(
-    readdirSync(new URL('locales/en', import.meta.url)).map((f) => [
-      f.slice(0, -5),
-      { format: 'icu', path: 'locales/{locale}/' + f },
-    ]),
-  ),
-};
-`;
+const FROM_DISK = fromPatternModule(['en']);
 
 /** Long enough that no rebuild of an earlier write is left to come. */
 const settle = async (): Promise<void> => {
@@ -115,7 +103,7 @@ const settle = async (): Promise<void> => {
   });
 };
 
-/** Adds a catalog to a config that lists them from disk, edits it, then takes it away. */
+/** Adds a catalog a config's pattern finds, edits it, then takes it away. */
 async function addFromDisk(dir: string): Promise<void> {
   const extra = path.join(dir, 'locales/en/extra.json');
   await writeUntil(path.join(dir, 'locales/en/app.json'), { title: 'Two' }, () => {
@@ -172,7 +160,7 @@ describe('the Vite plugin, so `parla build --watch` is not needed', { timeout: 2
   it.each([
     ['in the Vite root', app],
     ['in a folder outside it', path.join(tmp, 'i18n')],
-  ])('follows a config that lists catalogs from disk, %s', async (_, dir) => {
+  ])('follows a config with a pattern, %s', async (_, dir) => {
     rmSync(tmp, { recursive: true, force: true });
     put(path.join(dir, 'parla.config.ts'), FROM_DISK);
     put(path.join(dir, 'locales/en/app.json'), { title: 'One' });
@@ -194,13 +182,14 @@ describe('the Vite plugin, so `parla build --watch` is not needed', { timeout: 2
     put(
       path.join(app, 'parla.config.ts'),
       `globalThis.parlaBuilds = 0;
+const counted = {
+  name: 'counted',
+  parseFile: (text) => { globalThis.parlaBuilds += 1; return JSON.parse(text); },
+  parse: (text) => ({ type: 'message', declarations: [], pattern: [text] }),
+};
 export default {
   locales: ['en'],
-  formats: { counted: {
-    parseFile: (text) => { globalThis.parlaBuilds += 1; return JSON.parse(text); },
-    parse: (text) => ({ type: 'message', declarations: [], pattern: [text] }),
-  } },
-  namespaces: { app: { format: 'counted', path: 'locales/{locale}/app.json' } },
+  namespaces: { app: { format: counted, path: 'locales/{locale}/app.json' } },
 };
 `,
     );
@@ -253,9 +242,12 @@ export default {
       return { status: response.status, text: await response.text() };
     };
     // As on a branch switch: a page imports a namespace not generated yet.
+    const config = readFileSync(path.join(app, 'parla.config.ts'), 'utf8');
     const add = async (ns: string): Promise<{ status: number; text: string }> => {
       const file = path.join(app, `locales/en/${ns}.json`);
       put(file, { hello: 'Added' });
+      // Written again, so the build imports it again and waits.
+      put(path.join(app, 'parla.config.ts'), config);
       put(
         path.join(app, `${ns}.js`),
         `import { ${ns} } from './src/parla/namespaces/${ns}.js';\n${ns};`,
@@ -307,7 +299,7 @@ export default {
     await editAndAdd(app);
   });
 
-  it('follows a config that lists catalogs from disk in `vite build --watch`', async () => {
+  it('follows a config with a pattern in `vite build --watch`', async () => {
     rmSync(tmp, { recursive: true, force: true });
     put(path.join(app, 'parla.config.ts'), FROM_DISK);
     put(path.join(app, 'locales/en/app.json'), { title: 'One' });

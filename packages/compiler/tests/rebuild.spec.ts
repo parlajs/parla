@@ -28,12 +28,13 @@ const format = path.join(dir, '../rebuild-test-format/counted.js');
 const COUNTED = `${FORMATS}export const counted = { name: 'counted', parse: (source) => { globalThis.parlaRebuildTest.push(source); return icu.parse(source); } };\n`;
 
 const clock = { age: 0 };
-/** A config with `formats` as written; each write is a second newer, so it is imported again. */
-function config(formats: string, settings: object = {}): void {
+/** A config with its format as written; each write is a second newer, so it is imported again. */
+function config(adapter: string, settings: object = {}): void {
   put(
     'parla.config.ts',
     `import { counted } from '${pathToFileURL(format).href}';
-export default { formats: ${formats}, locales: ['en', 'it'], sourceLocale: 'en', namespaces: { a: { format: 'counted', path: '{locale}/a.json' }, b: { format: 'counted', path: '{locale}/b.json' } }, ...${JSON.stringify(settings)} };\n`,
+const format = ${adapter};
+export default { locales: ['en', 'it'], sourceLocale: 'en', namespaces: { a: { format, path: '{locale}/a.json' }, b: { format, path: '{locale}/b.json' } }, ...${JSON.stringify(settings)} };\n`,
   );
   clock.age += 1;
   const at = new Date(Date.now() + clock.age * 1000);
@@ -68,7 +69,7 @@ describe('a rebuild', () => {
     put('it/a.json', { hello: 'Ciao A' });
     put('en/b.json', { hello: 'Hello B' });
     put('it/b.json', { hello: 'Ciao B' });
-    config('{ counted }');
+    config('counted');
   });
 
   // Each test rebuilds what the one before it left.
@@ -122,7 +123,7 @@ describe('a rebuild', () => {
 
   it('compiles every namespace when the config changes what they read', async () => {
     // `it` now borrows from `en` by design, so the missing `bye` is no warning.
-    config('{ counted }', { fallbacks: { it: ['en'] } });
+    config('counted', { fallbacks: { it: ['en'] } });
     const { result, sources } = await rebuild();
     expect(sources).toHaveLength(5);
     expect(codes(result)).toStrictEqual([]);
@@ -130,10 +131,10 @@ describe('a rebuild', () => {
   });
 
   it('compiles every namespace when the config makes its format anew', async () => {
-    config('{ counted: { ...counted } }', { fallbacks: { it: ['en'] } });
+    config('{ ...counted }', { fallbacks: { it: ['en'] } });
     await expect(parses()).resolves.toBe(5);
     await expect(parses()).resolves.toBe(0);
-    config('{ counted: { ...counted } }', { fallbacks: { it: ['en'] } });
+    config('{ ...counted }', { fallbacks: { it: ['en'] } });
     await expect(parses()).resolves.toBe(5);
   });
 });

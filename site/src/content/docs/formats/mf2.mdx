@@ -14,8 +14,7 @@ Then in `parla.config.ts`:
 import { mf2 } from '@parlajs/format-mf2';
 
 export default defineConfig({
-  formats: { mf2 },
-  namespaces: { cart: { format: 'mf2', path: 'locales/{locale}/cart.json' } },
+  namespaces: { ...fromPattern('locales/{locale}/{namespace}.json', mf2) },
 });
 ```
 

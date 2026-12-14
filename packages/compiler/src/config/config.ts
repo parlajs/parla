@@ -18,24 +18,24 @@ export interface FormatAdapter {
   readonly locate?: ((text: string) => ReadonlyMap<string, Position>) | undefined;
 }
 
-export interface NamespaceConfig<Format extends string = string> {
-  /** Message syntax: a key of `formats`. */
-  format: Format;
+export interface NamespaceConfig {
+  /** Message syntax: an imported format, `icu` from `@parlajs/format-icu`. */
+  format: FormatAdapter;
   /** Catalog path relative to the config, with a `{locale}` token. */
   path: string;
+  /** Set by `fromPattern`: each build scans it again, so a watcher sees a catalog added or removed. */
+  pattern?: string;
 }
 
-/** `Formats` are the keys of `formats`, which a namespace's `format` may name. */
-export interface ParlaConfig<Formats extends string = string> {
+export interface ParlaConfig {
   locales?: Array<string>;
   sourceLocale?: string;
   /** Extra fallback chain per locale; the source locale is always last. */
   fallbacks?: Record<string, Array<string>>;
   /** Where generated files go, relative to the config. Default `src/parla`. */
   outDir?: string;
-  /** Namespaces this package owns: other packages import their built objects. */
-  // NoInfer: a typo in `format` must not become a format of its own.
-  namespaces?: Record<string, NamespaceConfig<NoInfer<Formats>>>;
+  /** Namespaces this package owns, by name: other packages import their built objects. */
+  namespaces?: Record<string, NamespaceConfig>;
   /**
    * Message functions beyond the built-in ones, by what their value is. Each needs an
    * implementation in `createParla({ functions })`.
@@ -43,8 +43,6 @@ export interface ParlaConfig<Formats extends string = string> {
   functions?: Record<string, FunctionKind>;
   /** Markup that calls may leave out: `createParla({ markup })` renders it. */
   markup?: Array<string>;
-  /** Message syntaxes by the name a namespace's `format` gives: `{ icu }` from `@parlajs/format-icu`. */
-  formats?: Record<Formats, FormatAdapter>;
   /** Sources whose `t.ns.key` reads `parla check --unused` compares with the catalogs. */
   usage?: UsageConfig;
 }
@@ -60,7 +58,7 @@ export interface UsageConfig {
 
 export interface ResolvedNamespace {
   name: string;
-  format: string;
+  format: FormatAdapter;
   readonly file: (locale: string) => string;
 }
 
@@ -74,12 +72,11 @@ export interface ResolvedConfig {
   namespaces: Array<ResolvedNamespace>;
   functions: Record<string, FunctionKind>;
   markup: Array<string>;
-  formats: Record<string, FormatAdapter>;
   usage: Required<UsageConfig> | undefined;
   /** Every file whose change should trigger a rebuild. */
   watchFiles: Array<string>;
-  /** Folders that hold catalogs, which a config may list from disk. */
-  watchFolders: Array<string>;
+  /** Each `fromPattern` pattern, absolute: a file matching one is a namespace to add or remove. */
+  patterns: Array<string>;
   /** Whether a change to `file` should trigger a rebuild. */
   readonly watches: (file: string) => boolean;
 }
@@ -89,8 +86,6 @@ export class ConfigError extends Error {
 }
 
 /** Types a `parla.config.ts`: `export default defineConfig({ … })`. */
-export function defineConfig<Formats extends string = never>(
-  config: ParlaConfig<Formats>,
-): ParlaConfig<Formats> {
+export function defineConfig(config: ParlaConfig): ParlaConfig {
   return config;
 }

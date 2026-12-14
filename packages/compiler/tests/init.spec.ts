@@ -81,15 +81,15 @@ describe('parla init', () => {
       "  useParla([common]) → t.common.hello({ name: 'Ada' })",
       '  https://parlajs.github.io/parla/adapters/react/overview/',
     ]);
-    expect(read('parla.config.ts')).toBe(`import { defineConfig } from '@parlajs/compiler';
+    expect(read('parla.config.ts'))
+      .toBe(`import { defineConfig, fromPattern } from '@parlajs/compiler';
 import { mf2 } from '@parlajs/format-mf2';
 
 export default defineConfig({
   locales: ['en', 'it'],
   sourceLocale: 'en',
   outDir: 'src/parla',
-  formats: { mf2 },
-  namespaces: { common: { format: 'mf2', path: 'locales/{locale}/common.json' } },
+  namespaces: { ...fromPattern('locales/{locale}/{namespace}.json', mf2) },
 });
 `);
     expect(JSON.parse(read('locales/it/common.json'))).toStrictEqual({ hello: 'Hello, {$name}!' });

@@ -6,7 +6,7 @@ description: A FormatAdapter parses a syntax into the MF2 data model, and may re
 
 A `FormatAdapter` parses one message into the
 [MF2 data model](https://messageformat.unicode.org/docs/reference/data-model/), all the compiler reads.
-[`formats`](/core/config#formats) in `parla.config.ts` registers it, and a namespace's `format` names it.
+A namespace in `parla.config.ts` takes it as its [`format`](/core/config#namespaces).
 
 | `FormatAdapter` |                                                                                 |
 | --------------- | ------------------------------------------------------------------------------- |
@@ -25,8 +25,7 @@ const text: FormatAdapter = {
 };
 
 export default defineConfig({
-  formats: { text },
-  namespaces: { legal: { format: 'text', path: 'locales/{locale}/legal.json' } },
+  namespaces: { legal: { format: text, path: 'locales/{locale}/legal.json' } },
 });
 ```
 
@@ -61,16 +60,14 @@ const properties: FormatAdapter = {
 Give [ICU](/formats/icu) or [MF2](/formats/mf2) a YAML parser, here the `yaml` package:
 
 ```ts
-import { defineConfig } from '@parlajs/compiler';
+import { defineConfig, fromPattern } from '@parlajs/compiler';
 import { icu } from '@parlajs/format-icu';
-import { mf2 } from '@parlajs/format-mf2';
 import { parse } from 'yaml';
 
-const parseFile = (text: string): unknown => parse(text);
+const yamlIcu = { ...icu, parseFile: (text: string): unknown => parse(text) };
 
 export default defineConfig({
-  formats: { icu: { ...icu, parseFile }, mf2: { ...mf2, parseFile } },
-  namespaces: { issues: { format: 'icu', path: 'locales/{locale}/issues.yml' } },
+  namespaces: { ...fromPattern('locales/{locale}/{namespace}.yml', yamlIcu) },
 });
 ```
 

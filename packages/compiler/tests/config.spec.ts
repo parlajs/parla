@@ -11,6 +11,7 @@ import { fallbackChain } from '../src/config/fallbacks.ts';
 import { carrying, importConfig } from '../src/config/import.ts';
 import { loadConfig } from '../src/config/load.ts';
 
+import { configModule } from './fixture-config.ts';
 import { typecheck } from './typecheck.ts';
 
 const dir = fileURLToPath(new URL('../../../.tmp/config-test', import.meta.url));
@@ -18,7 +19,7 @@ const dir = fileURLToPath(new URL('../../../.tmp/config-test', import.meta.url))
 async function configWith(config: object): Promise<ResolvedConfig> {
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
-  writeFileSync(path.join(dir, 'parla.config.ts'), `export default ${JSON.stringify(config)};`);
+  writeFileSync(path.join(dir, 'parla.config.ts'), configModule(config));
   return loadConfig(dir);
 }
 
@@ -27,16 +28,26 @@ const ns = (name: string): object => ({ [name]: { format: 'icu', path: 'l/{local
 describe(loadConfig, () => {
   it('accepts the names it writes files for', async () => {
     await expect(
-      configWith({ locales: ['en', 'pt-BR', 'zh-Hant-TW'], namespaces: ns('admin_user.v2-beta') }),
+      configWith({ locales: ['en', 'pt-BR', 'zh-Hant-TW'], namespaces: ns('admin_user$v2') }),
     ).resolves.toBeDefined();
   });
 
-  it.each(['../evil', 'a/b', String.raw`a\b`, '..', '.hidden', ''])(
-    'rejects the namespace name %j, which would write outside outDir',
-    async (name) => {
-      await expect(configWith({ namespaces: ns(name) })).rejects.toThrow(ConfigError);
-    },
-  );
+  it.each([
+    '../evil',
+    'a/b',
+    String.raw`a\b`,
+    '..',
+    '.hidden',
+    '',
+    'foo-bar',
+    'a.b',
+    '1a',
+    'default',
+  ])('rejects the namespace name %j, no identifier to export', async (name) => {
+    await expect(configWith({ namespaces: ns(name) })).rejects.toThrow(
+      `Namespace "${name}" must be an identifier`,
+    );
+  });
 
   it('rejects namespaces that differ only in case, one file on some disks', async () => {
     await expect(configWith({ namespaces: { ...ns('app'), ...ns('App') } })).rejects.toThrow(
@@ -196,14 +207,13 @@ console.log(JSON.stringify([first.locales, second.locales, first.watchFiles]));
     const file = path.join(dir, 'parla.config.ts');
     const shared = path.join(dir, 'shared.ts');
     writeFileSync(shared, '');
-    const load = { version: 0, names: new Map<string, string>(), list: (): string => '' };
-    const before = await importConfig(file, { ...load, imports: [] });
+    const before = await importConfig(file, []);
     writeFileSync(file, "export default { locales: ['en', 'it'] };");
     // The config's own mtime, pinned: only the import's can tell.
     const { atime, mtime } = statSync(file);
     utimesSync(file, atime, new Date(mtime.getTime() - 60_000));
     utimesSync(shared, atime, new Date(mtime.getTime() - 60_000));
-    const pinned = { ...load, imports: [shared, path.join(dir, 'gone.ts')] };
+    const pinned = [shared, path.join(dir, 'gone.ts')];
     const stale = await importConfig(file, pinned);
     utimesSync(shared, atime, mtime);
     const fresh = await importConfig(file, pinned);
@@ -227,28 +237,28 @@ console.log(JSON.stringify([first.locales, second.locales, first.watchFiles]));
     expect(defineConfig(config)).toBe(config);
   });
 
-  it('types a format as a key of formats', () => {
+  it('types a format as the imported object', () => {
     rmSync(dir, { recursive: true, force: true });
     mkdirSync(dir, { recursive: true });
     const from = (file: string): string =>
       path.relative(dir, fileURLToPath(new URL(file, import.meta.url))).replaceAll(path.sep, '/');
     writeFileSync(
       path.join(dir, 'configs.ts'),
-      `import { defineConfig } from '${from('../src/config/config.ts')}';
+      `/// <reference types="node" />
+import { defineConfig, fromPattern } from '${from('../src/index.ts')}';
 import { icu } from '${from('../../format-icu/src/index.ts')}';
 import { mf2 } from '${from('../../format-mf2/src/index.ts')}';
 const path = 'l/{locale}.json';
 const shout = { name: 'shout', parse: mf2.parse };
 defineConfig({ locales: ['en'] });
-defineConfig({ formats: { icu, mf2 }, namespaces: { a: { format: 'icu', path }, b: { format: 'mf2', path } } });
-defineConfig({ formats: { icu, shout }, namespaces: { a: { format: 'shout', path }, b: { format: 'icu', path } } });
-defineConfig({ formats: { icu: { ...icu, parseFile: JSON.parse } }, namespaces: { a: { format: 'icu', path } } });
-// @ts-expect-error a typo
-defineConfig({ formats: { icu }, namespaces: { a: { format: 'icuu', path } } });
-// @ts-expect-error a format the config does not list
-defineConfig({ formats: { icu }, namespaces: { a: { format: 'mf2', path } } });
-// @ts-expect-error no formats
+defineConfig({ namespaces: { a: { format: icu, path }, b: { format: shout, path } } });
+defineConfig({ namespaces: { a: { format: { ...icu, parseFile: JSON.parse }, path } } });
+declare const found: ReturnType<typeof fromPattern>;
+defineConfig({ namespaces: { ...found, b: { format: mf2, path } } });
+// @ts-expect-error a format is imported, not named
 defineConfig({ namespaces: { a: { format: 'icu', path } } });
+// @ts-expect-error the formats map is gone
+defineConfig({ formats: { icu } });
 `,
     );
     expect(typecheck(dir, { include: ['configs.ts'] })).toBe('');
@@ -269,6 +279,11 @@ defineConfig({ namespaces: { a: { format: 'icu', path } } });
       'Namespace "app": "paths" is no option: did you mean "path"?',
     ],
     [{ namespaces: { app: { format: 'icu' } } }, 'Namespace "app": "path" is missing'],
+    [
+      { namespaces: { app: { format: 'xml', path: 'l/{locale}.json' } } },
+      'Namespace "app": "format" must be an imported format',
+    ],
+    [{ formats: {} }, '"formats" is no option'],
     [{ namespaces: { app: 'l/{locale}.json' } }, 'Namespace "app": must be { format, path }'],
   ])('checks keys and shapes: %j', async (config, message) => {
     const failed = configWith(config);

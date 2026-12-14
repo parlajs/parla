@@ -1,6 +1,5 @@
 import type { FormatAdapter, ResolvedConfig } from '../config/config.ts';
 import type { Diagnostic } from '../diagnostics.ts';
-import { exportNames, interfaceNames } from '../types/names.ts';
 import { readsOf } from '../usage/used.ts';
 import type { Used } from '../usage/used.ts';
 
@@ -13,7 +12,7 @@ import type { CatalogText } from './read.ts';
 /** A namespace's output, and all it was built from. */
 interface Kept {
   readonly settings: string;
-  readonly adapter: FormatAdapter | undefined;
+  readonly adapter: FormatAdapter;
   readonly texts: ReadonlyArray<CatalogText>;
   readonly diagnostics: ReadonlyArray<Diagnostic>;
   readonly files: ReadonlyMap<string, string>;
@@ -71,23 +70,14 @@ export function buildNamespaces(
   config: ResolvedConfig,
   { out, used, gaps }: { out: Output; used: ReadonlyMap<string, Used> | undefined; gaps: boolean },
 ): void {
-  const ifaces = interfaceNames(config.namespaces.map((ns) => ns.name));
-  const exports = exportNames(ifaces);
   // Whatever else the config holds, so an option added later is not forgotten here.
-  const shared = JSON.stringify({
-    ...config,
-    formats: Object.keys(config.formats),
-    namespaces: 0,
-    watchFiles: 0,
-    watchFolders: 0,
-  });
+  const shared = JSON.stringify({ ...config, namespaces: 0, watchFiles: 0, patterns: 0 });
   const last = builds.get(config.configFile);
   const kept = new Map<string, Kept>();
   for (const ns of config.namespaces) {
-    const names = { iface: ifaces.get(ns.name) ?? '', exported: exports.get(ns.name) ?? '' };
     const files = config.locales.map((locale) => ns.file(locale));
-    const settings = JSON.stringify([shared, ns.format, names, files, gaps]);
-    const adapter = config.formats[ns.format];
+    const settings = JSON.stringify([shared, files, gaps]);
+    const adapter = ns.format;
     const texts = files.map((file) => readText(file));
     let built = last?.get(ns.name);
     if (
@@ -96,7 +86,7 @@ export function buildNamespaces(
       texts.some((text, i) => text !== built?.texts[i])
     ) {
       const fresh: Output = { diagnostics: [], files: new Map() };
-      const keys = buildNamespace(ns, { config, names, texts, out: fresh, gaps });
+      const keys = buildNamespace(ns, { config, texts, out: fresh, gaps });
       placeDiagnostics(fresh.diagnostics, { files, texts, adapter });
       built = { settings, adapter, texts, keys, ...fresh };
     }

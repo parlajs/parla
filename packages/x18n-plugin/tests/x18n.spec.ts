@@ -29,9 +29,22 @@ function only<T>(items: ReadonlyArray<T> | undefined): T {
 const format = (name: string): string =>
   pathToFileURL(fileURLToPath(new URL(`../../format-${name}/src/index.ts`, import.meta.url))).href;
 
-/** A `parla.config.ts` exporting `config`, with the formats it names. */
-const configModule = (config: object, formats: ReadonlyArray<string>): string =>
-  `${formats.map((name) => `import { ${name} } from '${format(name)}';\n`).join('')}export default { formats: { ${formats.join(', ')} }, ...${JSON.stringify(config)} };\n`;
+/** A `parla.config.ts` exporting `config`, its namespaces' formats named, or one namespace per format. */
+const configModule = (
+  config: { namespaces?: Record<string, { format: string; path: string }> },
+  formats: ReadonlyArray<string>,
+): string => {
+  const namespaces =
+    config.namespaces ??
+    Object.fromEntries(
+      formats.map((name) => [name, { format: name, path: `${name}/{locale}.json` }]),
+    );
+  return `${formats.map((name) => `import { ${name} } from '${format(name)}';\n`).join('')}const formats = { ${formats.join(', ')} };
+const config = ${JSON.stringify({ ...config, namespaces })};
+for (const ns of Object.values(config.namespaces)) ns.format = formats[ns.format];
+export default config;
+`;
+};
 
 const scanner = (options?: ParlaOptions): Scanner => only(parla(options).scanners);
 // Both formats, as an app with ICU and MF2 namespaces has.
@@ -598,6 +611,27 @@ describe('catalogs', () => {
     expect(place('en', 'nope')).toBeUndefined();
   });
 
+  it("loads configs one at a time, as each pattern reads its own config's folder", async () => {
+    const compiler = pathToFileURL(
+      fileURLToPath(new URL('../../compiler/src/index.ts', import.meta.url)),
+    ).href;
+    // Each folder its own, so a pattern read from the other config's fails.
+    for (const name of ['one', 'two']) {
+      mkdirSync(path.join(root, `${name}/${name}/en`), { recursive: true });
+      writeFileSync(path.join(root, `${name}/${name}/en/${name}.json`), '{}');
+      writeFileSync(
+        path.join(root, `${name}/parla.config.ts`),
+        `import { fromPattern } from '${compiler}';\nimport { icu } from '${format('icu')}';\nexport default { namespaces: fromPattern('${name}/{locale}/{namespace}.json', icu) };\n`,
+      );
+    }
+    const { find } = finder({ configs: ['one/parla.config.ts', 'two/parla.config.ts'] });
+    const found = await find(finderContext([]));
+    expect(found.map(({ path: file }) => file)).toStrictEqual([
+      'one/one/en/one.json',
+      'two/two/en/two.json',
+    ]);
+  });
+
   it('takes functions, markup and branchy selects from the configs', async () => {
     const plugin = parla({ configs: ['app/parla.config.ts'] });
     const syntax = only(plugin.placeholders);
@@ -636,8 +670,7 @@ function A() {
 const parseFile = (text: string) => Object.fromEntries([text.trim().split(' = ')]);
 export default {
   locales: ['en', 'it'],
-  formats: { pct: { name: 'pct', parse, parseFile } },
-  namespaces: { pct: { format: 'pct', path: 'locales/{locale}/pct.properties' } },
+  namespaces: { pct: { format: { name: 'pct', parse, parseFile }, path: 'locales/{locale}/pct.properties' } },
 };
 `,
     );

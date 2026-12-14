@@ -29,7 +29,6 @@ const CONFIG: Record<string, readonly [Check, string]> = {
     `an object of ${[...KINDS].map((k) => `'${k}'`).join(', ')}`,
   ],
   markup: [arrayOf(isString), 'an array of tag names'],
-  formats: [recordOf((f) => isObject(f) && typeof f['parse'] === 'function'), 'imported formats'],
   usage: [isObject, 'an object of { include, exclude, callees }'],
 };
 
@@ -39,9 +38,12 @@ const USAGE: Record<string, readonly [Check, string]> = {
   callees: [arrayOf(isString), 'an array of hook names'],
 };
 
+const isFormat: Check = (f) => isObject(f) && typeof f['parse'] === 'function';
+
 const NAMESPACE: Record<string, readonly [Check, string]> = {
-  format: [isString, 'a key of formats'],
+  format: [isFormat, 'an imported format, such as icu from @parlajs/format-icu'],
   path: [isString, 'a path with {locale}'],
+  pattern: [isString, 'the pattern fromPattern found it with'],
 };
 
 // Indexes stay in range, so the casts drop only `noUncheckedIndexedAccess`'s `undefined`.
@@ -100,7 +102,7 @@ export function checkShape(config: Record<string, unknown>): ParlaConfig {
       throw new ConfigError(`${where}must be { format, path }`);
     }
     checkKeys(ns, { shape: NAMESPACE, where });
-    const missing = Object.keys(NAMESPACE).find((k) => ns[k] === undefined);
+    const missing = ['format', 'path'].find((k) => ns[k] === undefined);
     if (missing !== undefined) {
       throw new ConfigError(`${where}"${missing}" is missing`);
     }

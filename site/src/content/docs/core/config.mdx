@@ -10,7 +10,8 @@ CommonJS. A watcher reloads the config and what it imports from its own folder. 
 know, or of the wrong type, fails the build, naming the nearest key.
 
 ```ts
-import { defineConfig } from '@parlajs/compiler';
+import { defineConfig, fromPattern } from '@parlajs/compiler';
+import { icu } from '@parlajs/format-icu';
 import { mf2 } from '@parlajs/format-mf2';
 
 export default defineConfig({
@@ -18,8 +19,10 @@ export default defineConfig({
   sourceLocale: 'en',
   fallbacks: { de: ['en'] },
   outDir: 'src/parla',
-  formats: { mf2 },
-  namespaces: { checkout: { format: 'mf2', path: 'locales/{locale}/checkout.json' } },
+  namespaces: {
+    ...fromPattern('locales/{locale}/{namespace}.json', mf2),
+    scopeAudit: { format: icu, path: 'locales/{locale}/scope_audit.json' },
+  },
   functions: { capitalize: 'string' },
   markup: ['strong', 'br'],
 });
@@ -34,43 +37,28 @@ export default defineConfig({
 | `namespaces`   | `Record<name, { format, path }>`                         | `{}`                                                                |
 | `functions`    | `Record<name, 'string' \| 'number' \| 'date' \| 'list'>` | `{}`, see [Your own functions](/core/formatting#your-own-functions) |
 | `markup`       | `string[]`: tags a call may leave out                    | `[]`, see [Rich text](/core/rich-text)                              |
-| `formats`      | `Record<name, FormatAdapter>`                            | `{}`                                                                |
 | `usage`        | `{ include, exclude?, callees? }`: globs of the sources  | None, see [Unused messages](/core/cli#unused-messages)              |
 
 ## `namespaces`
 
-| Field    |                                                              |
-| -------- | ------------------------------------------------------------ |
-| `format` | A key of `formats`; `defineConfig` checks it                 |
-| `path`   | Catalog path relative to the config, with a `{locale}` token |
+| Field    |                                                                              |
+| -------- | ---------------------------------------------------------------------------- |
+| `format` | The imported syntax: `icu`, `mf2` or [your own](/formats/writing-an-adapter) |
+| `path`   | Catalog path relative to the config, with a `{locale}` token                 |
 
-A name is letters, digits, `_`, `-` or inner dots; prefer an identifier
-([Names](/core/namespaces#names)). A catalog maps keys to messages or groups, in JSON or whatever the
-format's [`parseFile`](/formats/writing-an-adapter#catalog-files) reads.
+A name is an identifier ([Names](/core/namespaces#names)). A catalog maps keys to messages or groups,
+in JSON or whatever the format's [`parseFile`](/formats/writing-an-adapter#catalog-files) reads.
+Install only the formats you import.
 
-A config may list them from disk; `--watch` and the Vite plugin load it again when a catalog is added to,
-or removed from, a folder that already holds one:
+## `fromPattern`
 
-```ts
-import { readdirSync } from 'node:fs';
+`fromPattern(pattern, format)` makes a namespace of each `{namespace}` it finds under any locale,
+relative to the config. `--watch` and the Vite plugin find a catalog added or removed without
+loading the config again.
 
-import { icu } from '@parlajs/format-icu';
-
-const files = readdirSync(new URL('locales/en', import.meta.url)).filter((f) =>
-  f.endsWith('.json'),
-);
-
-export default defineConfig({
-  formats: { icu },
-  namespaces: Object.fromEntries(
-    files.map((f) => [f.slice(0, -5), { format: 'icu', path: `locales/{locale}/${f}` }]),
-  ),
-});
-```
-
-## `formats`
-
-The syntaxes the catalogs use, keyed by the name a namespace's `format` gives: `{ icu }` from
-`@parlajs/format-icu`, `{ mf2 }` from `@parlajs/format-mf2`, or [your own](/formats/writing-an-adapter).
-Install only the ones you use: a `format` missing from `formats` fails the types and the build. The
-CLI, the Vite plugin and [x18n](/tooling/x18n) read them here.
+| Rule                                                 |                                                                |
+| ---------------------------------------------------- | -------------------------------------------------------------- |
+| A pattern that matches no file                       | Fails the build                                                |
+| A file whose name is no identifier, as `scope-audit` | Fails the build, naming it: list it by hand under another name |
+| A namespace listed by hand, of the same name or path | Replaces the one found                                         |
+| `{ root }`, the third argument                       | The folder patterns start from, for a tool other than parla's  |

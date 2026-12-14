@@ -1,4 +1,4 @@
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -69,9 +69,17 @@ export function writeFixture(dir: string, root: string): void {
   for (const locale of LOCALES) {
     put(path.join(dir, `locales/${locale}/bench.json`), JSON.stringify(KINDS));
   }
+  const config = JSON.stringify({
+    locales: LOCALES,
+    sourceLocale: 'en',
+    namespaces,
+    usage: { include: ['src/**/*.{ts,vue,svelte,astro}'], exclude: ['src/parla/**'] },
+  });
+  // A namespace takes its format's object, where `main` may still name it in a `formats` map.
+  const named = !existsSync(path.join(root, 'packages/compiler/src/config/pattern.ts'));
   put(
     path.join(dir, 'parla.config.ts'),
-    `${['icu', 'mf2'].map((f) => `import { ${f} } from '${pathToFileURL(path.join(root, `packages/format-${f}/src/index.ts`)).href}';\n`).join('')}export default { formats: { icu, mf2 }, ...${JSON.stringify({ locales: LOCALES, sourceLocale: 'en', namespaces, usage: { include: ['src/**/*.{ts,vue,svelte,astro}'], exclude: ['src/parla/**'] } })} };\n`,
+    `${['icu', 'mf2'].map((f) => `import { ${f} } from '${pathToFileURL(path.join(root, `packages/format-${f}/src/index.ts`)).href}';\n`).join('')}export default ${named ? `{ formats: { icu, mf2 }, ...${config} }` : config.replaceAll(/"format":"(?<name>\w+)"/g, '"format":$<name>')};\n`,
   );
   put(path.join(dir, 'package.json'), '{ "type": "module" }\n');
   writeSources(dir, FILLER_NAMESPACES);

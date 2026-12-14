@@ -2,6 +2,7 @@ import path from 'node:path';
 
 import { BUILTIN_FUNCTIONS } from '../compile/info.ts';
 import type { FunctionKind } from '../compile/info.ts';
+import { isIdentifier } from '../types/names.ts';
 
 import { ConfigError } from './config.ts';
 import type { NamespaceConfig, ResolvedNamespace } from './config.ts';
@@ -17,9 +18,6 @@ export function checkFunctions(
   }
   return functions;
 }
-
-/** Names that become path segments under `outDir`: no separators, no `..`. */
-const NAMESPACE_NAME = /^[\w-]+(?:\.[\w-]+)*$/;
 
 /** A tag `Intl` takes, such as `zh-Hant-TW`: any other would throw at the first plural or number. */
 function checkLocale(locale: string): void {
@@ -117,9 +115,9 @@ export function resolveNamespaces(
 ): Array<ResolvedNamespace> {
   checkCase('Namespaces', Object.keys(namespaces));
   return Object.entries(namespaces).map(([name, ns]) => {
-    if (!NAMESPACE_NAME.test(name)) {
+    if (!isIdentifier(name)) {
       throw new ConfigError(
-        `Namespace "${name}" must be letters, digits, "_", "-" or inner dots: it names files`,
+        `Namespace "${name}" must be an identifier: it names its export, its files and its key in t`,
       );
     }
     if (!ns.path.includes('{locale}')) {

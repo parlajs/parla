@@ -14,8 +14,7 @@ Then in `parla.config.ts`:
 import { icu } from '@parlajs/format-icu';
 
 export default defineConfig({
-  formats: { icu },
-  namespaces: { cart: { format: 'icu', path: 'locales/{locale}/cart.json' } },
+  namespaces: { ...fromPattern('locales/{locale}/{namespace}.json', icu) },
 });
 ```
 

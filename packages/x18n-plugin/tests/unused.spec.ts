@@ -54,7 +54,7 @@ async function unused(
   );
   const files: Record<string, string> = {
     ...CATALOGS,
-    'parla.config.ts': `import { icu } from '${icu.href}';\nexport default { formats: { icu }, locales: ['en'], namespaces: ${JSON.stringify(namespaces)} };\n`,
+    'parla.config.ts': `import { icu } from '${icu.href}';\nexport default { locales: ['en'], namespaces: ${JSON.stringify(namespaces).replaceAll('"icu"', 'icu')} };\n`,
     'src/routes.ts': `${IMPORTS}import { value } from './parla/namespaces/value.js';\nexport const routes = [{ path: '/', meta: { namespaces: [a, b, value] } }];\n`,
     ...sources,
   };
