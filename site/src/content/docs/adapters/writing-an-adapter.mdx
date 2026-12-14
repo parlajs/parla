@@ -7,29 +7,31 @@ description: What a framework adapter builds on in @parlajs/core.
 Built on [`@parlajs/core`](/core/api), as [React](/adapters/react/overview)'s, [Solid](/adapters/solid/overview)'s,
 [Svelte](/adapters/svelte/overview)'s and [Vue](/adapters/vue/overview)'s are.
 
-| A framework needs          | Core gives                                                                                 |
-| -------------------------- | ------------------------------------------------------------------------------------------ |
-| To re-render on a switch   | `subscribe(listener)` and `locale`                                                         |
-| Suspense                   | `loadShown(parla, { namespaces })`: a `load` that keeps nothing for switches               |
-| No Suspense                | `loaded(list)`: `t`, or `undefined` until loaded                                           |
-| Switches to load its `t`   | `retain(list)` while shown, then the function it returns                                   |
-| Its own node for rich text | `wrapRich(parts)`, typing `Parla<Node>` and `Translations<NS, Node>`                       |
-| Its own value for a tag    | `wrapTag(tag, children)`, typed by a `TagRegistry` member: `{ node: MyNode; tag: MyTag }`  |
-| One shared locale state    | `@parlajs/core` as a peer dependency; `checkInstance(parla)` warns if another copy made it |
+| A framework needs          | Core gives                                                                                               |
+| -------------------------- | -------------------------------------------------------------------------------------------------------- |
+| To re-render on a switch   | `subscribe(listener)` and `locale`                                                                       |
+| Suspense                   | `loadShown(parla, { namespaces })`: a `load` that keeps nothing for switches                             |
+| No Suspense                | `loaded(list)`: `t`, or `undefined` until loaded                                                         |
+| To hold a switch back      | `showing(parla, locale)`, and that `locale` to `loadShown` and `loadedShown`                             |
+| Switches to load its `t`   | `retain(list)` while shown, then the function it returns                                                 |
+| Its own node for rich text | `createParlaWith(options, { wrapRich })`, typing `Parla<Node>` and `Translations<NS, Node>`              |
+| Its own value for a tag    | `createParlaWith(options, { wrapTag })`, typed by a `TagRegistry` member: `{ node: MyNode; tag: MyTag }` |
+| One shared locale state    | `@parlajs/core` as a peer dependency; `checkInstance(parla)` warns if another copy made it               |
 
-`loadShown` and `checkInstance` come from `@parlajs/core/adapter`. The same list returns the same
-promise, with `status` and `value` once settled.
+All but the instance's members come from `@parlajs/core/adapter`. `loadShown` returns the same
+promise for the same list, with `status` and `value` once settled, so a render reads it without
+waiting.
 
 ```ts
-import { createParla as createCore } from '@parlajs/core';
-import { loadShown } from '@parlajs/core/adapter';
-import type { Loaded, Namespace, Parla, ParlaOptions, WrapRich } from '@parlajs/core';
+import type { Loaded, Namespace, Parla, ParlaOptions } from '@parlajs/core';
+import { createParlaWith, loadShown } from '@parlajs/core/adapter';
+import type { WrapRich } from '@parlajs/core/adapter';
 
 // Called only when a part is not a string; all-text messages stay strings.
 const wrapRich: WrapRich<MyNode> = (parts) => fragment(parts);
 
 export function createParla(options: ParlaOptions<MyNode>): Parla<MyNode> {
-  return createCore<MyNode>({ wrapRich, ...options });
+  return createParlaWith<MyNode>(options, { wrapRich });
 }
 
 // `t` for some namespaces, kept current across switches until the returned function is called.

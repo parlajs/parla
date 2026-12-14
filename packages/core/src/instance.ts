@@ -8,7 +8,6 @@ type Declared<K extends string, Name extends string, V> = [Name] extends [never]
   ? Partial<Record<K, undefined>>
   : Record<K, Readonly<Record<Name, V>>>;
 
-// `Node` is inferred from `wrapRich` alone, so a renderer returning another type is an error.
 export type ParlaOptions<Node = string> = {
   catalog: Catalog;
   /** Initial locale. Defaults to the source locale. */
@@ -18,10 +17,6 @@ export type ParlaOptions<Node = string> = {
    * host's, which on a server is rarely the reader's.
    */
   timeZone?: string;
-  /** Turns message parts with markup into one node. Set by framework adapters. */
-  wrapRich?: WrapRich<Node>;
-  /** Renders a tag from its value, where a tag takes more than a callback. Set by framework adapters. */
-  wrapTag?: NoInfer<WrapTag<Node>>;
 } & Declared<'functions', FunctionName, MessageFunction> &
   Declared<'markup', MarkupName, NoInfer<Markup<Node>>> &
   Escape<Node>;
@@ -33,6 +28,14 @@ type Escape<Node> = [Node] extends [string]
       escape?: (text: string) => string;
     }
   : { escape?: never };
+
+/** How an adapter renders rich text. `Node` is inferred from `wrapRich` alone. */
+export interface Render<Node> {
+  /** Turns message parts with markup into one node. */
+  readonly wrapRich?: WrapRich<Node>;
+  /** Renders a tag from its value, where a tag takes more than a callback. */
+  readonly wrapTag?: NoInfer<WrapTag<Node>>;
+}
 
 export interface Parla<Node = string> {
   readonly locale: Locale;
@@ -48,22 +51,18 @@ export interface Parla<Node = string> {
    */
   readonly switchLocale: (locale: Locale) => Promise<boolean>;
   /**
-   * Loads the namespaces, for the current locale by default, and the one on screen while an adapter
-   * holds a switch back. The same list returns the same promise outside such a hold, carrying `status`
-   * and `value` once settled, which React's `use()` reads without suspending. A
-   * failure is forgotten, so the next call tries again. Throws at once for a namespace missing a
-   * locale. Switches load them too, until a `retain` of them is released.
-   *
-   * An adapter loads through `loadShown`, which keeps nothing, passing the locale on screen where its
-   * framework may hold a switch back.
+   * Loads the namespaces in `locale`, by default the current one and the one on screen while an
+   * adapter holds a switch back: another locale preloads it. A failure is forgotten, so the next call
+   * tries again. Throws at once for a namespace missing a locale. Switches load them too, until a
+   * `retain` of them is released.
    */
   readonly load: <const L extends ReadonlyArray<Namespace>>(
     namespaces: L,
     locale?: Locale,
   ) => Promise<Loaded<L, Node>>;
   /**
-   * `t`, if the namespaces are loaded for that locale; never downloads. Frameworks without
-   * Suspense render from it, and `load` otherwise. The same list returns the same `t` as `load`.
+   * `t`, if the namespaces are loaded in `locale`, by default the current one; never downloads. The
+   * same list returns the same `t` as `load`.
    */
   readonly loaded: <const L extends ReadonlyArray<Namespace>>(
     namespaces: L,

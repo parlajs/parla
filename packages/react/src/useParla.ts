@@ -14,9 +14,7 @@ function suspend<const L extends ReadonlyArray<Namespace>>(parla: Parla, namespa
     throw failure.reason;
   }
   // Not `parla.load`: a tree that suspends and is removed never retains, nor releases, them.
-  const promise = loadShown(parla, { namespaces, locale }) as Promise<Loaded<L>> & {
-    value?: Loaded<L>;
-  };
+  const promise = loadShown(parla, { namespaces, locale });
   // Settled already, as another instance of the catalog downloaded it.
   if (promise.value) {
     return promise.value;

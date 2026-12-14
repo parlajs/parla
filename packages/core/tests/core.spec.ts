@@ -1,7 +1,7 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { parseAcceptLanguage } from '../src/acceptLanguage.ts';
-import { checkInstance, loadShown, showing } from '../src/adapter.ts';
+import { checkInstance, createParlaWith, loadedShown, loadShown, showing } from '../src/adapter.ts';
 import { createParla, textDirection, escapeHtml, matchLocale } from '../src/index.ts';
 import type { Catalog, Namespace, NamespaceKind, Parla } from '../src/index.ts';
 import type { Loader, MessageModule } from '../src/namespace.ts';
@@ -117,15 +117,15 @@ describe(checkInstance, () => {
 });
 
 describe(showing, () => {
-  it('has load without a locale also load the one shown, until stopped', async () => {
+  it('has load also load the one shown, until stopped', async () => {
     const { common, checkout, calls } = makeNamespaces();
     const parla = createParla({ catalog: { ...catalog } });
     const stop = showing(parla, 'en');
     await parla.switchLocale('it');
     const t = await parla.load([common]);
     expect(t).toBe(parla.loaded([common]));
-    expect(parla.loaded([common], 'en')).toBeDefined();
-    await parla.load([checkout], 'it');
+    expect(loadedShown(parla, { namespaces: [common], locale: 'en' })).toBeDefined();
+    await parla.load([checkout]);
     // A later adapter's stays when an earlier one stops.
     const again = showing(parla, 'en');
     stop();
@@ -249,7 +249,7 @@ describe(createParla, () => {
     expect(escaped.hi()).toBe('[1]');
   });
 
-  it('renders tags through wrapTag, sharing no runtime with an instance without it', async () => {
+  it("renders tags through an adapter's wrapTag, sharing no runtime with an instance without it", async () => {
     const own: Catalog = { locales: ['en', 'it'], sourceLocale: 'en', format: 1 };
     const ns = { name: 'legal', load: { en: legalChunk, it: legalChunk } };
     const terms = async (parla: Parla): Promise<string> => {
@@ -257,10 +257,10 @@ describe(createParla, () => {
       return (t['legal'] as unknown as Legal).terms({ link: (c) => `[${c}]` });
     };
     await expect(terms(createParla({ catalog: own }))).resolves.toBe('Read the [terms]');
-    const upper = createParla({
-      catalog: own,
-      wrapTag: (tag, children) => tag(children.toUpperCase()),
-    });
+    const upper = createParlaWith<string>(
+      { catalog: own },
+      { wrapTag: (tag, children) => tag(children.toUpperCase()) },
+    );
     await expect(terms(upper)).resolves.toBe('Read the [TERMS]');
   });
 
@@ -333,7 +333,7 @@ describe(createParla, () => {
     expect(parla.loaded(list)).toBe(t);
     await parla.switchLocale('it');
     expect(parla.loaded(list)).not.toBe(t);
-    expect(parla.loaded(list, 'en')).toBe(t);
+    expect(loadedShown(parla, { namespaces: list, locale: 'en' })).toBe(t);
   });
 
   it('loads each namespace once and returns messages keyed by name', async () => {
@@ -680,10 +680,10 @@ describe(createParla, () => {
       const releaseC = parla.retain([c]);
       const read: Array<boolean> = [];
       parla.subscribe(() => {
-        read.push(parla.loaded([b], parla.locale) !== undefined);
+        read.push(parla.loaded([b]) !== undefined);
       });
       const switching = parla.switchLocale('it');
-      void parla.load([b], 'it');
+      void loadShown(parla, { namespaces: [b], locale: 'it' });
       held.resolve(undefined);
       await held.promise;
       for (let i = 0; i < microtasks; i += 1) {
@@ -981,8 +981,8 @@ describe(createParla, () => {
     const english = await parla.load([common]);
     await parla.switchLocale('it');
     // The screen still shows English.
-    expect(parla.loaded([common], 'en')).toBe(english);
-    await expect(parla.load([common], 'en')).resolves.toBe(english);
+    expect(loadedShown(parla, { namespaces: [common], locale: 'en' })).toBe(english);
+    await expect(loadShown(parla, { namespaces: [common], locale: 'en' })).resolves.toBe(english);
     const italian = parla.loaded([common]);
     expect(italian?.['common']).toHaveProperty('nav');
     expect(italian).not.toBe(english);
@@ -994,9 +994,11 @@ describe(createParla, () => {
     const { common, calls } = makeNamespaces();
     const parla = createParla({ catalog });
     expect(() => {
-      void parla.load([common], 'fr');
+      void loadShown(parla, { namespaces: [common], locale: 'fr' });
     }).toThrow(/unknown locale "fr"/);
-    expect(() => parla.loaded([common], 'fr')).toThrow(/unknown locale "fr"/);
+    expect(() => loadedShown(parla, { namespaces: [common], locale: 'fr' })).toThrow(
+      /unknown locale "fr"/,
+    );
     await parla.switchLocale('it');
     expect(calls).toStrictEqual([]);
   });

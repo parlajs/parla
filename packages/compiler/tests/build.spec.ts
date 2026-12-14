@@ -511,7 +511,7 @@ const { t: unsure } = useParla(some);
 // @ts-expect-error an array may be empty
 unsure.widget.title();
 const parla = createParla({ catalog });
-export const loaded: Translations<typeof widget> = await parla.load([widget], 'it');
+export const loaded: Translations<typeof widget> = await parla.load([widget]);
 // @ts-expect-error the catalog's locales reached the adapter
 void parla.load([widget], 'de');
 void useLocale().switchLocale('it');
@@ -573,7 +573,8 @@ describe('one namespace, two node types', () => {
       `import { createElement } from 'react';
 import type { ReactNode } from 'react';
 import { createParla as createCore, escapeHtml } from '@parlajs/core';
-import type { Translations, WrapRich } from '@parlajs/core';
+import type { Translations } from '@parlajs/core';
+import type { WrapRich } from '@parlajs/core/adapter';
 import { createParla as createReact } from '@parlajs/react';
 import type { Translations as ReactTranslations } from '@parlajs/react';
 import { catalog } from './parla/catalog.js';
@@ -623,8 +624,8 @@ export const plainReactT: ReactTranslations<typeof plain> = await email.load([ap
 createCore({ catalog, markup: { strong: () => createElement('b') } });
 // @ts-expect-error a React markup renderer returns a ReactNode
 createReact({ catalog, markup: { strong: () => new Date() } });
-// @ts-expect-error a string instance's wrapRich returns a string
-createCore<string>({ catalog, markup: { strong: (c) => c }, wrapRich: (parts) => parts });
+// @ts-expect-error an app's instance takes no wrapRich: an adapter passes its own
+createCore({ catalog, markup: { strong: (c) => c }, wrapRich: (parts) => parts.join('') });
 // @ts-expect-error a React wrapRich returns a ReactNode
 export const wrap: WrapRich<ReactNode> = () => new Date();
 `,

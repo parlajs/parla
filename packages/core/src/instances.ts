@@ -7,6 +7,12 @@ import type { Settled } from './reads.ts';
 /** The instance's load that keeps nothing for switches. */
 export const shown = Symbol('loadShown');
 
+/** The instance's `loaded` in a locale it may not show yet. */
+export const peek = Symbol('loadedShown');
+
+/** `load`'s promise: with `status` and `value` once settled, so an adapter renders without waiting. */
+export type Settling<T> = Promise<T> & { status?: string; value?: T };
+
 /** The locales adapters show while their framework holds a switch back. */
 export const screen = Symbol('screen');
 
@@ -17,6 +23,7 @@ const warned = new WeakSet<object>();
 
 type Shown = Parla<unknown> & {
   readonly [shown]?: (list: ReadonlyArray<Namespace>, locale: Locale) => Settled;
+  readonly [peek]?: (list: ReadonlyArray<Namespace>, locale: Locale) => object | undefined;
   [screen]?: Screen;
 };
 
@@ -34,19 +41,29 @@ export function checkInstance(parla: object): void {
 
 /**
  * `parla.load` for a component, which retains what it shows: a switch loads them only meanwhile, so
- * one that suspends and is removed leaves nothing behind.
+ * one that suspends and is removed leaves nothing behind. `locale` is the one on screen, where the
+ * framework may hold a switch back. The same list returns the same promise.
  */
-// oxlint-disable-next-line typescript/promise-function-async -- `async` would hide `status` and `value`
 export function loadShown<Node, const L extends ReadonlyArray<Namespace>>(
   parla: Parla<Node>,
   { namespaces, locale = parla.locale }: { readonly namespaces: L; readonly locale?: Locale },
-): Promise<Loaded<L, Node>> {
+): Settling<Loaded<L, Node>> {
   // Another copy's instance keeps them, as its `load` does.
-  return ((parla as Shown)[shown]?.(namespaces, locale) ?? parla.load(namespaces, locale)) as never;
+  return ((parla as Shown)[shown]?.(namespaces, locale) ?? parla.load(namespaces)) as never;
+}
+
+/** `parla.loaded` in the locale on screen, where the framework may hold a switch back. */
+export function loadedShown<Node, const L extends ReadonlyArray<Namespace>>(
+  parla: Parla<Node>,
+  { namespaces, locale }: { readonly namespaces: L; readonly locale: Locale },
+): Loaded<L, Node> | undefined {
+  const read = (parla as Shown)[peek];
+  // Another copy's instance reads its current locale.
+  return (read ? read(namespaces, locale) : parla.loaded(namespaces)) as never;
 }
 
 /**
- * Has `parla.load` without a locale also load `locale`, which the framework shows while it may hold a
+ * Has `parla.load` also load `locale`, which the framework shows while it may hold a
  * switch back: a route's page may mount there. Returns the function that stops it.
  */
 export function showing(parla: Parla<unknown>, locale: Locale): () => void {
