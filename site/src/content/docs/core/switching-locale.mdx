@@ -58,13 +58,10 @@ parla.subscribe(sync);
 
 ## The first locale
 
-`matchLocale` picks the best supported locale:
+`matchLocale` picks the catalog's best locale from a list, or from an `Accept-Language` header:
 
 ```ts
-const parla = createParla({
-  catalog,
-  locale: matchLocale(navigator.languages, catalog.locales, catalog.sourceLocale),
-});
+const parla = createParla({ catalog, locale: matchLocale(catalog, navigator.languages) });
 ```
 
 | Requested | Supported            | Picks                                     |
@@ -72,7 +69,7 @@ const parla = createParla({
 | `de-AT`   | `en`, `de`           | `de`: same language                       |
 | `zh-TW`   | `zh-Hans`, `zh-Hant` | `zh-Hant`: the script outranks the region |
 | `it_IT`   | `en`, `it`           | `it`: Android's `_` is read as `-`        |
-| `fr`      | `en`, `de`           | the fallback                              |
+| `fr`      | `en`, `de`           | the source locale                         |
 
 A server-rendered page starts in the locale it rendered, then switches.
 
@@ -84,11 +81,7 @@ Store the reader's pick, and prefer it to the browser's languages next time:
 const saved = localStorage.getItem('locale');
 const parla = createParla({
   catalog,
-  locale: matchLocale(
-    [...(saved ? [saved] : []), ...navigator.languages],
-    catalog.locales,
-    catalog.sourceLocale,
-  ),
+  locale: matchLocale(catalog, [...(saved ? [saved] : []), ...navigator.languages]),
 });
 parla.subscribe(() => localStorage.setItem('locale', parla.locale));
 ```

@@ -10,7 +10,7 @@ Node runs the generated chunks without a bundler, and nothing in `@parlajs/core`
 Create one instance per locale at startup and preload what the server uses:
 
 ```ts
-import { createParla, matchLocale, parseAcceptLanguage } from '@parlajs/core';
+import { createParla, matchLocale } from '@parlajs/core';
 
 import { catalog } from './parla/catalog.js';
 import { emails } from './parla/namespaces/emails.js';
@@ -27,8 +27,7 @@ const instances = new Map(
 );
 
 export function parlaFor(acceptLanguage: string | null | undefined) {
-  const requested = parseAcceptLanguage(acceptLanguage);
-  return instances.get(matchLocale(requested, catalog.locales, catalog.sourceLocale))!;
+  return instances.get(matchLocale(catalog, acceptLanguage))!;
 }
 ```
 
@@ -78,7 +77,7 @@ renderToPipeableStream(
 // client
 const parla = createParla({
   catalog,
-  locale: matchLocale([document.documentElement.lang], catalog.locales, catalog.sourceLocale),
+  locale: matchLocale(catalog, document.documentElement.lang),
   timeZone: 'Europe/Rome',
 });
 hydrateRoot(document, <Root parla={parla} />);

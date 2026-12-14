@@ -1,13 +1,8 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
+import { parseAcceptLanguage } from '../src/acceptLanguage.ts';
 import { checkInstance, loadShown, showing } from '../src/adapter.ts';
-import {
-  createParla,
-  textDirection,
-  escapeHtml,
-  matchLocale,
-  parseAcceptLanguage,
-} from '../src/index.ts';
+import { createParla, textDirection, escapeHtml, matchLocale } from '../src/index.ts';
 import type { Catalog, Namespace, NamespaceKind, Parla } from '../src/index.ts';
 import type { Loader, MessageModule } from '../src/namespace.ts';
 import type { MessageRuntime } from '../src/runtime.ts';
@@ -1073,23 +1068,47 @@ describe('namespace objects', () => {
 });
 
 describe(matchLocale, () => {
+  it('reads a string as an Accept-Language header, which a single tag is too', () => {
+    const enIt = { locales: ['en', 'it'], sourceLocale: 'en' } as const;
+    expect(matchLocale(enIt, 'pt-BR, it-IT;q=0.8, en;q=0.5')).toBe('it');
+    expect(matchLocale(enIt, 'it_IT')).toBe('it');
+    expect(matchLocale(enIt, 'it;q=0, en')).toBe('en');
+    expect(matchLocale(enIt, null)).toBe('en');
+    expect(matchLocale(enIt, undefined)).toBe('en');
+    expect(matchLocale(enIt, [])).toBe('en');
+  });
+
   it('matches exact tags, then base languages', () => {
-    expect(matchLocale(['it-IT', 'en'], ['en', 'it'], 'en')).toBe('it');
-    expect(matchLocale(['pt-BR'], ['en', 'pt-BR'], 'en')).toBe('pt-BR');
-    expect(matchLocale(['fr'], ['en', 'it'], 'en')).toBe('en');
+    expect(matchLocale({ locales: ['en', 'it'], sourceLocale: 'en' }, ['it-IT', 'en'])).toBe('it');
+    expect(matchLocale({ locales: ['en', 'pt-BR'], sourceLocale: 'en' }, ['pt-BR'])).toBe('pt-BR');
+    expect(matchLocale({ locales: ['en', 'it'], sourceLocale: 'en' }, ['fr'])).toBe('en');
   });
 
   it('prefers the same script, then the same region, among tags of one language', () => {
-    expect(matchLocale(['zh-Hant-TW'], ['zh-CN', 'zh-TW'], 'en')).toBe('zh-TW');
-    expect(matchLocale(['zh-HK'], ['zh-CN', 'zh-TW'], 'en')).toBe('zh-TW');
-    expect(matchLocale(['sr-Latn-RS'], ['sr', 'sr-Latn'], 'en')).toBe('sr-Latn');
-    expect(matchLocale(['en'], ['en-GB', 'en-US'], 'en-GB')).toBe('en-US');
-    expect(matchLocale(['pt-PT'], ['en', 'pt-BR'], 'en')).toBe('pt-BR');
-    expect(matchLocale(['not a tag', 'it'], ['en', 'it'], 'en')).toBe('it');
-    expect(matchLocale(['it_IT'], ['en', 'it'], 'en')).toBe('it');
-    expect(matchLocale(['es_ES'], ['es', 'es-ES'], 'es')).toBe('es-ES');
+    expect(
+      matchLocale({ locales: ['zh-CN', 'zh-TW', 'en'], sourceLocale: 'en' }, ['zh-Hant-TW']),
+    ).toBe('zh-TW');
+    expect(matchLocale({ locales: ['zh-CN', 'zh-TW', 'en'], sourceLocale: 'en' }, ['zh-HK'])).toBe(
+      'zh-TW',
+    );
+    expect(
+      matchLocale({ locales: ['sr', 'sr-Latn', 'en'], sourceLocale: 'en' }, ['sr-Latn-RS']),
+    ).toBe('sr-Latn');
+    expect(matchLocale({ locales: ['en-GB', 'en-US'], sourceLocale: 'en-GB' }, ['en'])).toBe(
+      'en-US',
+    );
+    expect(matchLocale({ locales: ['en', 'pt-BR'], sourceLocale: 'en' }, ['pt-PT'])).toBe('pt-BR');
+    expect(matchLocale({ locales: ['en', 'it'], sourceLocale: 'en' }, ['not a tag', 'it'])).toBe(
+      'it',
+    );
+    expect(matchLocale({ locales: ['en', 'it'], sourceLocale: 'en' }, ['it_IT'])).toBe('it');
+    expect(matchLocale({ locales: ['es', 'es-ES'], sourceLocale: 'es' }, ['es_ES'])).toBe('es-ES');
     // a later, worse candidate keeps the better one; an invalid supported tag is skipped
-    expect(matchLocale(['zh-HK'], ['zh-TW', 'zh-CN', 'not a tag'], 'en')).toBe('zh-TW');
+    expect(
+      matchLocale({ locales: ['zh-TW', 'zh-CN', 'not a tag', 'en'], sourceLocale: 'en' }, [
+        'zh-HK',
+      ]),
+    ).toBe('zh-TW');
   });
 
   it('matches by subtags where Intl.Locale is missing, as on Hermes', () => {
@@ -1097,14 +1116,22 @@ describe(matchLocale, () => {
     onTestFinished(() => {
       vi.unstubAllGlobals();
     });
-    expect(matchLocale(['de-AT'], ['en', 'de'], 'en')).toBe('de');
-    expect(matchLocale(['zh_Hant_HK'], ['zh-CN', 'zh-Hant'], 'en')).toBe('zh-Hant');
-    expect(matchLocale(['pt-BR-x-foo'], ['pt-PT', 'pt-BR'], 'en')).toBe('pt-BR');
-    expect(matchLocale(['pt-PT'], ['en', 'pt-BR'], 'en')).toBe('pt-BR');
-    expect(matchLocale(['1234', 'fr'], ['en', 'it'], 'en')).toBe('en');
+    expect(matchLocale({ locales: ['en', 'de'], sourceLocale: 'en' }, ['de-AT'])).toBe('de');
+    expect(
+      matchLocale({ locales: ['zh-CN', 'zh-Hant', 'en'], sourceLocale: 'en' }, ['zh_Hant_HK']),
+    ).toBe('zh-Hant');
+    expect(
+      matchLocale({ locales: ['pt-PT', 'pt-BR', 'en'], sourceLocale: 'en' }, ['pt-BR-x-foo']),
+    ).toBe('pt-BR');
+    expect(matchLocale({ locales: ['en', 'pt-BR'], sourceLocale: 'en' }, ['pt-PT'])).toBe('pt-BR');
+    expect(matchLocale({ locales: ['en', 'it'], sourceLocale: 'en' }, ['1234', 'fr'])).toBe('en');
     // an extension's subtags are neither script nor region
-    expect(matchLocale(['sr-u-nu-latn'], ['sr-Cyrl', 'sr-Latn'], 'sr-Cyrl')).toBe('sr-Cyrl');
-    expect(matchLocale(['de-u-ca-buddhist'], ['de-CA', 'de'], 'en')).toBe('de');
+    expect(
+      matchLocale({ locales: ['sr-Cyrl', 'sr-Latn'], sourceLocale: 'sr-Cyrl' }, ['sr-u-nu-latn']),
+    ).toBe('sr-Cyrl');
+    expect(
+      matchLocale({ locales: ['de-CA', 'de', 'en'], sourceLocale: 'en' }, ['de-u-ca-buddhist']),
+    ).toBe('de');
   });
 });
 
@@ -1165,10 +1192,5 @@ describe(parseAcceptLanguage, () => {
     const kept = parseAcceptLanguage([...tags, 'it'].join(','));
     expect(kept).toHaveLength(32);
     expect(kept.slice(0, 2)).toStrictEqual(['it', 'x0']);
-  });
-
-  it('feeds matchLocale', () => {
-    const header = 'pt-BR, it-IT;q=0.8, en;q=0.5';
-    expect(matchLocale(parseAcceptLanguage(header), ['en', 'it'], 'en')).toBe('it');
   });
 });

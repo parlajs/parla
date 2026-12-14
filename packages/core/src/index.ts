@@ -1,4 +1,3 @@
-export { parseAcceptLanguage } from './acceptLanguage.ts';
 export type {
   Catalog,
   FunctionName,

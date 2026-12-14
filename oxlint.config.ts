@@ -83,7 +83,7 @@ export default defineConfig({
     // The code generator builds JS source line by line, which reads better skipping than nesting.
     'no-continue': 'off',
 
-    // `matchLocale` and the runtime members that chunks call take three; AGENTS.md says two for the rest.
+    // The runtime members that chunks call take three; AGENTS.md says two for the rest.
     'max-params': 'off',
 
     // Tighter than the base's 500: a module does one job.

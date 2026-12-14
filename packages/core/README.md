@@ -17,7 +17,7 @@ import { checkout } from './parla/namespaces/checkout.js';
 
 const parla = createParla({
   catalog,
-  locale: matchLocale(navigator.languages, catalog.locales, catalog.sourceLocale),
+  locale: matchLocale(catalog, navigator.languages),
 });
 
 const t = await parla.load([checkout]);

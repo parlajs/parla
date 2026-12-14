@@ -79,7 +79,7 @@ import { common } from './parla/namespaces/common.js';
 
 const parla = createParla({
   catalog,
-  locale: matchLocale(navigator.languages, catalog.locales, catalog.sourceLocale),
+  locale: matchLocale(catalog, navigator.languages),
 });
 
 const t = await parla.load([checkout]); // a list, even of one; t has only what it loaded

@@ -32,14 +32,13 @@ An instance cannot pass from server to client, so each side makes its own for th
 
 ```ts
 // app/locale.ts
-import { matchLocale, parseAcceptLanguage } from '@parlajs/core';
+import { matchLocale } from '@parlajs/core';
 import { headers } from 'next/headers';
 
 import { catalog } from '../src/parla/catalog.js';
 
 export async function requestLocale() {
-  const requested = parseAcceptLanguage((await headers()).get('accept-language'));
-  return matchLocale(requested, catalog.locales, catalog.sourceLocale);
+  return matchLocale(catalog, (await headers()).get('accept-language'));
 }
 ```
 
