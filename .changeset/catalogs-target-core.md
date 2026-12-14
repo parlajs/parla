@@ -10,5 +10,18 @@
 
 feat!: generated types import and augment `@parlajs/core`, and adapters re-export nothing of it
 
-Import `matchLocale`, `Locale`, `textDirection` and core's other names from `@parlajs/core`, which an
-app lists in its own dependencies, and delete `runtime` from `parla.config.ts`.
+List `@parlajs/core` in the app's dependencies, import its names from it, and delete `runtime` from `parla.config.ts`.
+
+```diff
+  // parla.config.ts
+  export default defineConfig({
+-   runtime: '@parlajs/react',
+    …
+  });
+```
+
+```diff
+- import { matchLocale, textDirection, type Locale } from '@parlajs/react';
++ import { matchLocale, textDirection, type Locale } from '@parlajs/core';
+  import { useParla } from '@parlajs/react';
+```
