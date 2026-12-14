@@ -1,7 +1,7 @@
 import type { Locale } from './catalog.ts';
 import { namespaceIds } from './ids.ts';
 import type { Parla, ParlaOptions, Render } from './instance.ts';
-import { peek, screen, shown } from './instances.ts';
+import { screen, shown } from './instances.ts';
 import type { Screen } from './instances.ts';
 import { parlaMessage } from './message.ts';
 import type { Namespace } from './namespace.ts';
@@ -148,16 +148,9 @@ export function createInstance<Node>(options: ParlaOptions<Node> & Render<Node>)
   // Not a getter: V8 keeps an object that has one, and all it closes over, until a full collection.
   const parla: Mutable<Node> & {
     readonly [shown]: typeof readOrLoad;
-    readonly [peek]: (list: ReadonlyArray<Namespace>, locale: Locale) => object | undefined;
     [screen]?: Screen;
   } = {
     [shown]: readOrLoad,
-    [peek](list, locale) {
-      const promise =
-        again(reads.get(locale), list) ??
-        (settled(resolveList(list), known(locale)) ? readOrLoad(list, locale) : undefined);
-      return promise?.value;
-    },
     locale: known(options.locale ?? sourceLocale),
     locales,
     pending: false,
@@ -180,7 +173,12 @@ export function createInstance<Node>(options: ParlaOptions<Node> & Render<Node>)
       }
       return promise as never;
     },
-    loaded: (list, locale = parla.locale) => parla[peek](list, locale) as never,
+    loaded(list, locale = parla.locale) {
+      const promise =
+        again(reads.get(locale), list) ??
+        (settled(resolveList(list), known(locale)) ? readOrLoad(list, locale) : undefined);
+      return promise?.value as never;
+    },
     retain(list) {
       const ids = resolveList(list).map(([, id]) => id);
       for (const id of ids) {
