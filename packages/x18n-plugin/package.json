@@ -54,12 +54,12 @@
     "@parlajs/compiler": "workspace:^"
   },
   "devDependencies": {
-    "@types/node": "26.6.6",
-    "@x18n/core": "0.1.14",
+    "@types/node": "26.6.12",
+    "@x18n/core": "0.2.0",
     "vitest": "catalog:default"
   },
   "peerDependencies": {
-    "@x18n/core": "^0.1.14",
+    "@x18n/core": "^0.2.0",
     "astro": "^7.3.0",
     "svelte": "^5.55.1",
     "vue": "^3.5.0"

@@ -55,9 +55,9 @@
     "@parlajs/core": "workspace:^",
     "@solidjs/testing-library": "1.0.0-rc.2",
     "@solidjs/vite-plugin": "3.0.1",
-    "@solidjs/web": "2.0.4",
+    "@solidjs/web": "2.0.5",
     "happy-dom": "catalog:default",
-    "solid-js": "2.0.4",
+    "solid-js": "2.0.5",
     "vitest": "catalog:default"
   },
   "peerDependencies": {
