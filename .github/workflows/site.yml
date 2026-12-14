@@ -35,7 +35,7 @@ jobs:
           persist-credentials: false
 
       - name: Install Dependencies
-        uses: marcalexiei/github-actions/setup-node-and-pnpm@e6b11d1c3887def7eb406f71776487cca96c3a7d # v4.2.0
+        uses: marcalexiei/github-actions/setup-node-and-pnpm@ca12eedd13dfae68453cddabb907892cc76994a7 # v4.2.2
 
       - name: Build site
         run: pnpm run site:build
