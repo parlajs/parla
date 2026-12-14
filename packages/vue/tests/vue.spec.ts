@@ -13,14 +13,21 @@ import type { App, Component, PropType, VNode } from 'vue';
 import { renderToString } from 'vue/server-renderer';
 
 import { createParla, ParlaLoad, useLocale, useParla } from '../src/index.ts';
-import type { Catalog, Namespace, NamespaceKind, Parla, Translations } from '../src/index.ts';
+import type {
+  Catalog,
+  Markup,
+  Namespace,
+  NamespaceKind,
+  Parla,
+  Translations,
+} from '../src/index.ts';
 import { install } from '../src/install.ts';
 
 type Loader = Namespace['load'][string];
 
 interface ShopMessages<Node> {
   title: () => string;
-  terms: (params: { name: string; link: (children: Node) => Node }) => Node;
+  terms: (params: { name: string; link: Markup<Node> }) => Node;
 }
 interface ShopKind extends NamespaceKind {
   readonly messages: ShopMessages<this['node']>;

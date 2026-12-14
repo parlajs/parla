@@ -151,3 +151,18 @@ const terms = () => t.checkout.terms({ link: (c) => h('a', { href: '/terms' }, [
   <p><component :is="terms" /></p>
 </template>
 ```
+
+Or a component, whose default slot gets the children:
+
+```vue
+<!-- TermsLink.vue -->
+<template>
+  <a href="/terms"><slot /></a>
+</template>
+```
+
+```ts
+const terms = () => t.checkout.terms({ link: TermsLink });
+```
+
+A functional component is a function, so it is called as a callback: wrap it, `(c) => h(Fn, null, () => c)`.

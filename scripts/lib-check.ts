@@ -80,8 +80,10 @@ export function App(): Array<Rich> {
     node: 'VNodeChild',
     from: 'vue',
     usage: `import { ParlaLoad, useLocale, useParla } from '@parlajs/vue';
-import { createApp } from 'vue';
+import { createApp, defineComponent } from 'vue';
 export const Load = ParlaLoad;
+export const component = (t: Translations<typeof app>): VNodeChild =>
+  t.app.link({ link: defineComponent({ template: '<a><slot /></a>' }) });
 export const vueApp = createApp({}).use(parla);
 export function App(): Array<VNodeChild> {
   const { locale, locales, switchLocale } = useLocale();
