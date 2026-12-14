@@ -443,7 +443,17 @@ void useLocale().switchLocale('de');
 
 describe('types for a package on another adapter', () => {
   it.each([
-    { name: 'vue', node: 'VNodeChild', from: 'vue', link: '(children) => children', tags: '' },
+    {
+      name: 'vue',
+      node: 'VNodeChild',
+      from: 'vue',
+      link: '(children) => children',
+      tags: `import { defineComponent } from 'vue';
+export const component: VNodeChild = t.widget.terms({ link: defineComponent({}) });
+// @ts-expect-error a tag takes a callback or a component
+t.widget.terms({ link: 'a' });
+`,
+    },
     {
       name: 'svelte',
       node: 'Rich',
