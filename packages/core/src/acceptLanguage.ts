@@ -5,7 +5,7 @@ const QVALUE = /^q\s*=\s*(?<q>0(?:\.\d{0,3})?|1(?:\.0{0,3})?)$/i;
 const MAX_TAGS = 32;
 
 /**
- * The tags of an `Accept-Language` header, most wanted first, for `matchLocale`. Drops `*`, `q=0`
+ * The tags of an `Accept-Language` header, most wanted first. Drops `*`, `q=0`
  * and invalid weights such as `q=1.5`, and all but the first 32; equal weights keep the header's order.
  */
 export function parseAcceptLanguage(header: string | null | undefined): Array<string> {

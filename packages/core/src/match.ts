@@ -1,3 +1,5 @@
+import { parseAcceptLanguage } from './acceptLanguage.ts';
+
 interface Subtags {
   readonly language: string;
   readonly script?: string | undefined;
@@ -23,17 +25,27 @@ export function maximize(tag: string): Subtags | undefined {
   }
 }
 
+/** What `matchLocale` reads of a catalog. */
+interface Supported<L extends string> {
+  readonly locales: ReadonlyArray<L>;
+  readonly sourceLocale: NoInfer<L>;
+}
+
 /**
- * Picks the best supported locale from a preference list such as `navigator.languages` or, in
- * React Native, `getLocales().map((l) => l.languageTag)` from `expo-localization`.
+ * The catalog's locale that best matches `requested`, else its source locale: a list such as
+ * `navigator.languages`, or `getLocales().map((l) => l.languageTag)` from `expo-localization` in
+ * React Native, or an `Accept-Language` header, which a single tag is too.
  */
 export function matchLocale<L extends string>(
-  requested: ReadonlyArray<string>,
-  supported: ReadonlyArray<L>,
-  fallback: L,
+  { locales: supported, sourceLocale }: Supported<L>,
+  requested: string | ReadonlyArray<string> | null | undefined,
 ): L {
+  const tags =
+    typeof requested === 'object' && requested !== null
+      ? requested
+      : parseAcceptLanguage(requested);
   const candidates = supported.map((tag) => ({ tag, locale: maximize(tag) }));
-  for (const req of requested) {
+  for (const req of tags) {
     // Android reports `es_ES`.
     const bcp47 = req.replaceAll('_', '-').toLowerCase();
     const exact = supported.find((l) => l.toLowerCase() === bcp47);
@@ -59,5 +71,5 @@ export function matchLocale<L extends string>(
       return best.tag;
     }
   }
-  return fallback;
+  return sourceLocale;
 }

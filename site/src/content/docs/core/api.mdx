@@ -56,8 +56,7 @@ waiting.
 
 | Export                                                 |                                                                                           |
 | ------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
-| `matchLocale(requested, supported, fallback)`          | Best supported locale from a preference list                                              |
-| `parseAcceptLanguage(header)`                          | An `Accept-Language` header's 32 first tags by weight, for `matchLocale`                  |
+| `matchLocale(catalog, requested)`                      | The catalog's best locale for a list or an `Accept-Language` header, else its source      |
 | `textDirection(locale)`                                | `'ltr'` or `'rtl'`, for `<html dir>`                                                      |
 | `escapeHtml(text)`                                     | Escapes `&`, `<`, `>`, `"` and `'`, for `escape`                                          |
 | `Translations<typeof ns>`                              | The type of `t` for `ns`, or a union of them; `Node` is `string`                          |

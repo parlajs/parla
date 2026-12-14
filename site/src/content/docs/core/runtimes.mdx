@@ -30,7 +30,7 @@ React Native has no `navigator.languages`; use `expo-localization` or `react-nat
 import { getLocales } from 'expo-localization';
 
 const tags = getLocales().map((l) => l.languageTag);
-createParla({ catalog, locale: matchLocale(tags, catalog.locales, catalog.sourceLocale) });
+createParla({ catalog, locale: matchLocale(catalog, tags) });
 ```
 
 Without `Intl.Locale`, `de-AT` still finds `de`, but `zh-TW` no longer infers `zh-Hant`.
