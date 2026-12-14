@@ -41,8 +41,6 @@ permissions: {}
 
 jobs:
   renovate:
-    # Off until the helper app and the `update-meta-files` environment are set up.
-    if: ${{ github.repository == 'parlajs/parla' && vars.HELPER_APP_ID != '' }}
     name: Renovate
     runs-on: ubuntu-26.04
 
