@@ -1,4 +1,5 @@
 import type { Catalog, FunctionName, Locale, MarkupName } from './catalog.ts';
+import type { Markup, WrapTag } from './markup.ts';
 import type { Loaded, Namespace } from './namespace.ts';
 import type { MessageFunction, WrapRich } from './runtime.ts';
 
@@ -19,8 +20,10 @@ export type ParlaOptions<Node = string> = {
   timeZone?: string;
   /** Turns message parts with markup into one node. Set by framework adapters. */
   wrapRich?: WrapRich<Node>;
+  /** Renders a tag from its value, where a tag takes more than a callback. Set by framework adapters. */
+  wrapTag?: NoInfer<WrapTag<Node>>;
 } & Declared<'functions', FunctionName, MessageFunction> &
-  Declared<'markup', MarkupName, (children: NoInfer<Node>) => NoInfer<Node>> &
+  Declared<'markup', MarkupName, NoInfer<Markup<Node>>> &
   Escape<Node>;
 
 // Only text output needs it: React escapes text itself, so escaping first would show `&lt;`.

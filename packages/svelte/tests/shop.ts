@@ -1,10 +1,10 @@
-import type { Namespace, NamespaceKind } from '../src/index.ts';
+import type { Markup, Namespace, NamespaceKind } from '../src/index.ts';
 
 type Loader = Namespace['load'][string];
 
 interface ShopMessages<Node> {
   title: () => string;
-  terms: (params: { name: string; link: (children: Node) => Node }) => Node;
+  terms: (params: { name: string; link: Markup<Node> }) => Node;
 }
 interface ShopKind extends NamespaceKind {
   readonly messages: ShopMessages<this['node']>;
@@ -53,12 +53,7 @@ const offline: Loader = async () => {
 export const broken: typeof shop = { name: 'shop', load: { en: offline, it: offline } };
 
 interface NestedMessages<Node> {
-  hi: (params: {
-    name: string;
-    b: (children: Node) => Node;
-    link: (children: Node) => Node;
-    i: (children: Node) => Node;
-  }) => Node;
+  hi: (params: { name: string; b: Markup<Node>; link: Markup<Node>; i: Markup<Node> }) => Node;
 }
 interface NestedKind extends NamespaceKind {
   readonly messages: NestedMessages<this['node']>;

@@ -302,9 +302,19 @@ describe(createRuntime, () => {
   });
 
   it('renders default markup unless the call passes its own', () => {
-    const ext = createRuntime('en', { markup: { b: (c) => `*${String(c)}*` } });
+    const ext = createRuntime('en', { markup: { b: (c: unknown) => `*${String(c)}*` } });
     expect(ext.tag({}, 'b', ['bold'])).toBe('*bold*');
     expect(ext.tag({ b: (c: unknown) => `_${String(c)}_` }, 'b', ['bold'])).toBe('_bold_');
+    expect(ext.tag({}, 'i', ['plain'])).toBe('plain');
+  });
+
+  it("hands wrapTag a tag's value, a function or not, else the default", () => {
+    const ext = createRuntime('en', {
+      wrapTag: (tag, children) => `${String(tag)}:${String(children)}`,
+      markup: { b: 'strong' },
+    });
+    expect(ext.tag({ b: 'em' }, 'b', ['bold'])).toBe('em:bold');
+    expect(ext.tag({ b: undefined }, 'b', ['bold'])).toBe('strong:bold');
     expect(ext.tag({}, 'i', ['plain'])).toBe('plain');
   });
 });

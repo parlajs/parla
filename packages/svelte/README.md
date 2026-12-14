@@ -8,7 +8,7 @@
 See it run in the [showcase](https://parlajs.github.io/parla-showcase/svelte/).
 
 Svelte bindings for [Parla](https://github.com/parlajs/parla). Re-exports what an app needs from
-[`@parlajs/core`](../core), with rich text as data that `<Rich>` renders.
+[`@parlajs/core`](../core), with each tag a snippet and rich text as data that `<Rich>` renders.
 
 ```svelte
 <script lang="ts">
@@ -18,10 +18,10 @@ Svelte bindings for [Parla](https://github.com/parlajs/parla). Re-exports what a
   const { t } = useParla([checkout]); // loaded by the route's loader or a <ParlaLoad>
 </script>
 
-{#snippet link(children)}<a href="/terms"><Rich value={children} /></a>{/snippet}
+{#snippet link(children)}<a href="/terms">{@render children()}</a>{/snippet}
 
 <p>{t.checkout.cart.items({ count: 3 })}</p>
-<Rich value={t.checkout.terms({ link: (children) => ({ snippet: link, children }) })} />
+<Rich value={t.checkout.terms({ link })} />
 ```
 
 Wrap the app in `<ParlaProvider parla={createParla({ catalog })}>`.

@@ -49,7 +49,7 @@ function render(tree: Tree, indent: string): string {
 export interface NamespaceTypes {
   /** The interfaces, without imports. */
   readonly code: string;
-  /** Whether the namespace's interface takes `Node`: only markup needs it. */
+  /** Whether the namespace's interface takes `Node`: only markup, typed by the runtime's `Markup`, needs it. */
   readonly generic: boolean;
   /** Whether `code` names `Text`. */
   readonly usesText: boolean;
@@ -115,13 +115,9 @@ function declare(
   }
 }
 
-function withAliases(code: string): string {
-  const aliases = [
-    ...(code.includes('Markup<Node>') ? ['type Markup<Node> = (children: Node) => Node;'] : []),
-    ...(code.includes('Other<G>') ? [OTHER] : []),
-  ];
-  return aliases.length > 0 ? `${aliases.join('\n')}\n\n${code}\n\nexport {};` : code;
-}
+// `export {}` keeps the alias private, as a .d.ts otherwise exports every top-level name.
+const withOther = (code: string): string =>
+  code.includes('Other<G>') ? `${OTHER}\n\n${code}\n\nexport {};` : code;
 
 export function namespaceTypes(
   messages: Map<string, { info: MessageInfo; source: string }>,
@@ -145,9 +141,7 @@ export function namespaceTypes(
   declare(tree, { name, unique, out });
   const code = out.join('\n\n');
   return {
-    // One alias: TypeScript instantiates it once per node type, not once per tag. `export {}` keeps
-    // it private, as a .d.ts otherwise exports every top-level name.
-    code: withAliases(code),
+    code: withOther(code),
     generic: holds(tree, true),
     usesText: leaves.some(([, leaf]) => leaf.leaf === ': Text'),
   };

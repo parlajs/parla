@@ -14,6 +14,7 @@ Built on [`@parlajs/core`](/core/api), as [React](/adapters/react/overview)'s, [
 | No Suspense                | `loaded(list)`: `t`, or `undefined` until loaded                                           |
 | Switches to load its `t`   | `retain(list)` while shown, then the function it returns                                   |
 | Its own node for rich text | `wrapRich(parts)`, typing `Parla<Node>` and `Translations<NS, Node>`                       |
+| Its own value for a tag    | `wrapTag(tag, children)`, typed by a `TagRegistry` member: `{ node: MyNode; tag: MyTag }`  |
 | One shared locale state    | `@parlajs/core` as a peer dependency; `checkInstance(parla)` warns if another copy made it |
 
 `loadShown` and `checkInstance` come from `@parlajs/core/adapter`. The same list returns the same

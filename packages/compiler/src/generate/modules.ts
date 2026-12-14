@@ -42,7 +42,12 @@ export function namespaceDeclaration(
 ): string {
   const types = namespaceTypes(messages, { name: iface, defaults: new Set(config.markup) });
   const kind = iface.replace(/Messages$/, 'Kind');
-  const imported = ['Namespace', 'NamespaceKind', ...(types.usesText ? ['Text'] : [])];
+  const imported = [
+    ...(types.generic ? ['Markup'] : []),
+    'Namespace',
+    'NamespaceKind',
+    ...(types.usesText ? ['Text'] : []),
+  ];
   return `${HEADER}import type { ${imported.join(', ')} } from '${config.runtime}';
 
 ${types.code}

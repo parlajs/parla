@@ -225,7 +225,9 @@ describe(build, () => {
 
   it('generates types that catch wrong calls, strings and namespaces built for other locales', async () => {
     const dts = readFileSync(path.join(app, 'src/parla/namespaces/checkout.d.ts'), 'utf8');
-    expect(dts).toContain("import type { Namespace, NamespaceKind, Text } from '@parlajs/core';");
+    expect(dts).toContain(
+      "import type { Markup, Namespace, NamespaceKind, Text } from '@parlajs/core';",
+    );
     expect(dts).toContain('  /** Checkout */\n  title: Text;');
     expect(dts).toContain('items(params: { count: number }): string;');
     expect(dts).toContain('terms(params: { link: Markup<Node> }): Node;');
@@ -441,9 +443,20 @@ void useLocale().switchLocale('de');
 
 describe('types for a package on another adapter', () => {
   it.each([
-    { name: 'vue', node: 'VNodeChild', from: 'vue' },
-    { name: 'svelte', node: 'Rich', from: '@parlajs/svelte' },
-  ])('augment @parlajs/$name, so rich text is a $node', async ({ name, node, from }) => {
+    { name: 'vue', node: 'VNodeChild', from: 'vue', link: '(children) => children', tags: '' },
+    {
+      name: 'svelte',
+      node: 'Rich',
+      from: '@parlajs/svelte',
+      link: 'link',
+      tags: `import type { Snippet } from 'svelte';
+declare const link: Snippet<[Snippet]>;
+// @ts-expect-error a tag takes a snippet, not a callback
+t.widget.terms({ link: (children) => children });
+`,
+    },
+  ])('augment @parlajs/$name, so rich text is a $node', async (adapter) => {
+    const { name, node, from, link, tags } = adapter;
     const pkg = path.join(tmp, `build-test-${name}`);
     rmSync(pkg, { recursive: true, force: true });
     put(pkg, 'package.json', { name: '@acme/widget', dependencies: { [`@parlajs/${name}`]: '*' } });
@@ -471,10 +484,10 @@ import { catalog } from './parla/catalog.js';
 import { widget } from './parla/namespaces/widget.js';
 const { t } = useParla([widget]);
 export const title: string = t.widget.title();
-export const terms: ${node} = t.widget.terms({ link: (children) => children });
+export const terms: ${node} = t.widget.terms({ link: ${link} });
 // @ts-expect-error the adapter's node type reached the types
-export const wrong: string = t.widget.terms({ link: (children) => children });
-// @ts-expect-error only the listed namespaces are in \`t\`
+export const wrong: string = t.widget.terms({ link: ${link} });
+${tags}// @ts-expect-error only the listed namespaces are in \`t\`
 t.other.title();
 // @ts-expect-error always a list, even for one namespace
 useParla(widget);
@@ -960,7 +973,7 @@ describe('names', () => {
     expect(types('undefined')).toContain('export declare const _undefined: Namespace<"undefined"');
     // without it, `Text` would be the DOM's text node
     expect(types('nav')).toContain(
-      "import type { Namespace, NamespaceKind, Text } from '@parlajs/core';",
+      "import type { Markup, Namespace, NamespaceKind, Text } from '@parlajs/core';",
     );
 
     const modules = await Promise.all(

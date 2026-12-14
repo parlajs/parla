@@ -7,8 +7,15 @@ import RichComponent from './Rich.svelte';
 export type Rich =
   | string
   | ReadonlyArray<Rich>
-  | { readonly snippet: Snippet<[Rich]>; readonly children: Rich };
+  | { readonly snippet: Snippet<[Snippet]>; readonly children: Rich };
 
-/** Renders rich text: `<Rich value={t.checkout.terms({ … })} />`. */
+declare module '@parlajs/core' {
+  interface TagRegistry {
+    /** A tag takes a snippet, which renders its children from a snippet too. */
+    readonly svelte: { readonly node: Rich; readonly tag: Snippet<[Snippet]> };
+  }
+}
+
+/** Renders rich text: `<Rich value={t.checkout.terms({ link })} />`. */
 // Typed here, as a `.svelte` import has no types under `nodenext`.
 export const Rich: Component<{ readonly value: Rich }> = RichComponent;

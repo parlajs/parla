@@ -14,6 +14,7 @@ export type {
   MarkupRegistry,
 } from './catalog.ts';
 export { textDirection } from './direction.ts';
+export type { Markup } from './markup.ts';
 export { matchLocale } from './match.ts';
 export type { Namespace, NamespaceKind, Text } from './namespace.ts';
 export type { MessageFunction, MessageFunctionInput } from './runtime.ts';
