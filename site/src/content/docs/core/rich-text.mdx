@@ -56,14 +56,15 @@ markup: ['strong'],
 
 `createParla`'s `wrapRich(parts)` joins parts into one node, making a `Parla<Node>` whose `t` is a
 `Translations<typeof ns, Node>`. Core joins strings; [framework adapters](/adapters/writing-an-adapter)
-pass their own.
+pass their own. A tag's param is a `Markup<Node>`: a callback, unless the adapter's `wrapTag` takes
+something else.
 
-| `createParla` from                                       | `Node`                       |
-| -------------------------------------------------------- | ---------------------------- |
-| `@parlajs/core`                                          | `string`                     |
-| [`@parlajs/react`](/adapters/react/overview#rich-text)   | `ReactNode`                  |
-| [`@parlajs/solid`](/adapters/solid/overview#rich-text)   | `Element`                    |
-| [`@parlajs/svelte`](/adapters/svelte/overview#rich-text) | `Rich`, rendered by `<Rich>` |
-| [`@parlajs/vue`](/adapters/vue/overview#rich-text)       | `VNodeChild`                 |
+| `createParla` from                                       | `Node`                       | A tag takes |
+| -------------------------------------------------------- | ---------------------------- | ----------- |
+| `@parlajs/core`                                          | `string`                     | A callback  |
+| [`@parlajs/react`](/adapters/react/overview#rich-text)   | `ReactNode`                  | A callback  |
+| [`@parlajs/solid`](/adapters/solid/overview#rich-text)   | `Element`                    | A callback  |
+| [`@parlajs/svelte`](/adapters/svelte/overview#rich-text) | `Rich`, rendered by `<Rich>` | A snippet   |
+| [`@parlajs/vue`](/adapters/vue/overview#rich-text)       | `VNodeChild`                 | A callback  |
 
 Messages without markup return `string` in all, so one namespace serves an app and, say, emails.

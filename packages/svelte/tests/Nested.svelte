@@ -4,19 +4,10 @@
   let { t } = $props();
 </script>
 
-{#snippet b(children)}<b><Rich value={children} /></b>{/snippet}
-{#snippet link(children)}<a href="/x"><Rich value={children} /></a>{/snippet}
-{#snippet i(children)}<i><Rich value={children} /></i>{/snippet}
+{#snippet b(children)}<b>{@render children()}</b>{/snippet}
+{#snippet link(children)}<a href="/x">{@render children()}</a>{/snippet}
+{#snippet i(children)}<i>{@render children()}</i>{/snippet}
+{#snippet bare(children)}{@render children()}{/snippet}
 
-<p><Rich value={t.nested.hi({
-  name: 'Ann',
-  b: (children) => ({ snippet: b, children }),
-  link: (children) => ({ snippet: link, children }),
-  i: (children) => ({ snippet: i, children }),
-})} /></p>
-<p><Rich value={t.nested.hi({
-  name: 'Ann',
-  b: (children) => children,
-  link: (children) => ({ snippet: link, children }),
-  i: (children) => ({ snippet: i, children }),
-})} /></p>
+<p><Rich value={t.nested.hi({ name: 'Ann', b, link, i })} /></p>
+<p><Rich value={t.nested.hi({ name: 'Ann', b: bare, link, i })} /></p>

@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createParla } from '../src/index.ts';
 import type { Catalog, Namespace } from '../src/index.ts';
 
+import Defaults from './Defaults.svelte';
 import Gate from './Gate.svelte';
 import Held from './Held.svelte';
 import Listed from './Listed.svelte';
@@ -383,8 +384,15 @@ describe('@parlajs/svelte', () => {
     expect(text('p')).toBe('Hi bold here and Ann!');
     expect(text('p > b > a[href="/x"]')).toBe('here');
     expect(text('p > b > i')).toBe('Ann');
-    // A callback that hands its children back leaves a list inside the list.
+    // A snippet that only renders its children leaves a list inside the list.
     expect(text('p + p')).toBe('Hi bold here and Ann!');
     expect(text('p + p > a[href="/x"]')).toBe('here');
+  });
+
+  it('renders default markup from a snippet', async () => {
+    mounted.push(mount(Defaults, { target: document.body, props: { catalog } }));
+    await vi.waitFor(() => {
+      expect(text('p > b')).toBe('bold here and Ann');
+    });
   });
 });

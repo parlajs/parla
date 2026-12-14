@@ -6,8 +6,8 @@
   const { t } = useParla([shop]);
 </script>
 
-{#snippet link(children)}<a href="/terms"><Rich value={children} /></a>{/snippet}
+{#snippet link(children)}<a href="/terms">{@render children()}</a>{/snippet}
 
 <h1>{t.shop.title()}</h1>
-<p><Rich value={t.shop.terms({ name: '<b>', link: (children) => ({ snippet: link, children }) })} /></p>
+<p><Rich value={t.shop.terms({ name: '<b>', link })} /></p>
 <button onclick={() => locales.switchLocale(locales.locale === 'en' ? 'it' : 'en')}>{locales.locale}</button>

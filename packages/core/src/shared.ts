@@ -13,7 +13,14 @@ export interface Shared {
   readonly values: WeakMap<Loader, unknown>;
 }
 
-const RUNTIME_OPTIONS = ['wrapRich', 'functions', 'markup', 'timeZone', 'escape'] as const;
+const RUNTIME_OPTIONS = [
+  'wrapRich',
+  'wrapTag',
+  'functions',
+  'markup',
+  'timeZone',
+  'escape',
+] as const;
 
 /** The options a runtime is built from, so instances with the same ones share it. */
 export type SharedOptions = { readonly catalog: Catalog } & Readonly<

@@ -22,6 +22,8 @@ interface Adapter {
   readonly from: string;
   /** What only this adapter exports. */
   readonly usage: string;
+  /** What a tag takes, where not a callback from children to a node, and a value of it. */
+  readonly tag?: { readonly type: string; readonly value: string };
 }
 
 const ADAPTERS: Readonly<Record<string, Adapter>> = {
@@ -59,9 +61,11 @@ export function App(): Array<Element> {
     peers: ['svelte'],
     node: 'Rich',
     from: '@parlajs/svelte',
+    tag: { type: 'Snippet<[Snippet]>', value: 'snippet' },
     usage: `import { ParlaLoad, ParlaProvider, Rich as RichText, useLocale, useParla } from '@parlajs/svelte';
 export const Load = ParlaLoad;
-import type { Component } from 'svelte';
+import type { Component, Snippet } from 'svelte';
+declare const snippet: Snippet<[Snippet]>;
 export const rich: Component<{ readonly value: Rich }> = RichText;
 export const Provider = ParlaProvider;
 export function App(): Array<Rich> {
@@ -130,7 +134,13 @@ const messages = {
 
 /** What an app installs: parla, the adapter, and the peers their types name. */
 function writeApp(app: string, name: string): void {
-  const { peers, node, from, usage } = ADAPTERS[name] as Adapter;
+  const {
+    peers,
+    node,
+    from,
+    usage,
+    tag = { type: `(children: ${node}) => ${node}`, value: '(children) => children' },
+  } = ADAPTERS[name] as Adapter;
   for (const p of [...SHARED, name]) {
     link(path.join(app, 'node_modules/@parlajs', p), path.join(repo, 'packages', p));
   }
@@ -179,7 +189,7 @@ import { catalog } from './parla/catalog.js';
 import { app } from './parla/namespaces/app.js';
 
 const functions: Record<FunctionName, MessageFunction> = { capitalize: (value) => String(value) };
-const markup: Record<MarkupName, (children: ${node}) => ${node}> = { strong: (children) => children };
+const markup: Record<MarkupName, ${tag.type}> = { strong: ${tag.value} };
 export const parla = createParla({ catalog, functions, markup });
 export const locale: Locale = 'it';
 export const namespace: Namespace = app;
@@ -187,7 +197,7 @@ function use(t: Translations<typeof app>): Array<${node}> {
   return [
     t.app.hi({ name: 'ada' }),
     t.app.bold(),
-    t.app.link({ link: (children) => children }),
+    t.app.link({ link: ${tag.value} }),
     t.app.items({ count: 2 }),
     t.app.when({ d: new Date() }),
     t.app.pick({ g: 'a' }),

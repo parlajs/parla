@@ -39,6 +39,18 @@ const amountChunk: Loader = async () =>
     default: (rt: MessageRuntime): object => ({ n: (): string => rt.str(12_345.5) }),
   });
 
+// A chunk with a tag, as `Read the <link>terms</link>` compiles.
+const legalChunk: Loader = async () =>
+  Promise.resolve({
+    default: (rt: MessageRuntime): object => ({
+      terms: (p: Record<string, unknown>): unknown =>
+        rt.rich(['Read the ', rt.tag(p, 'link', ['terms'])]),
+    }),
+  });
+interface Legal {
+  terms: (p: { link: (children: string) => string }) => string;
+}
+
 const unreachable: Loader = async () => Promise.reject(new Error('offline'));
 
 const hung: Loader = async () => new Promise(() => {});
@@ -240,6 +252,21 @@ describe(createParla, () => {
     await expect(hi(createParla(options))).resolves.not.toBe(first);
     const escaped = await hi(createParla({ catalog: own, escape: (text) => `[${text}]` }));
     expect(escaped.hi()).toBe('[1]');
+  });
+
+  it('renders tags through wrapTag, sharing no runtime with an instance without it', async () => {
+    const own: Catalog = { locales: ['en', 'it'], sourceLocale: 'en', format: 1 };
+    const ns = { name: 'legal', load: { en: legalChunk, it: legalChunk } };
+    const terms = async (parla: Parla): Promise<string> => {
+      const t = await parla.load([ns]);
+      return (t['legal'] as unknown as Legal).terms({ link: (c) => `[${c}]` });
+    };
+    await expect(terms(createParla({ catalog: own }))).resolves.toBe('Read the [terms]');
+    const upper = createParla({
+      catalog: own,
+      wrapTag: (tag, children) => tag(children.toUpperCase()),
+    });
+    await expect(terms(upper)).resolves.toBe('Read the [TERMS]');
   });
 
   it('hands a new instance what another loaded, without a tick', async () => {

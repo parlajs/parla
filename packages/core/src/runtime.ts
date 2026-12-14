@@ -29,7 +29,7 @@ export interface MessageRuntime {
     selectors: Array<SelectorValue>,
     variants: ReadonlyArray<ReadonlyArray<string | null>>,
   ) => number;
-  /** Calls the markup callback `name` from params with its children. */
+  /** Renders markup `name` with its children, from the call's value or the instance's default. */
   readonly tag: (
     params: Record<string, unknown>,
     name: string,
@@ -53,13 +53,13 @@ export interface MessageFunctionInput {
   readonly locales: ReadonlyArray<string>;
 }
 
-/** Renders markup that a call does not pass a callback for, declared in the config's `markup`. */
-type MarkupRenderer = (children: unknown) => unknown;
-
 export interface RuntimeOptions {
   readonly wrapRich?: WrapRich<unknown> | undefined;
+  /** Renders a tag from its value, which is a callback unless this says otherwise. */
+  readonly wrapTag?: ((tag: unknown, children: unknown) => unknown) | undefined;
   readonly functions?: Readonly<Record<string, MessageFunction>> | undefined;
-  readonly markup?: Readonly<Record<string, MarkupRenderer>> | undefined;
+  /** What a call may leave out, declared in the config's `markup`. */
+  readonly markup?: Readonly<Record<string, unknown>> | undefined;
   /** Locales `Intl` tries when it has no data for `locale`, such as `fur` in browsers. */
   readonly fallbacks?: ReadonlyArray<string> | undefined;
   /** Dates' zone unless a message sets its own; the host's when omitted. */
@@ -90,6 +90,8 @@ const NUMBER_STYLE = new Map<string, Intl.NumberFormatOptions>([
 const NO_OPTIONS: Readonly<Record<string, unknown>> = Object.freeze({});
 
 const asParts: WrapRich<unknown> = (parts) => parts;
+const callTag = (tag: unknown, children: unknown): unknown =>
+  (tag as (children: unknown) => unknown)(children);
 
 // A bigint option would make `JSON.stringify` throw.
 const keyOf = (options: Readonly<Record<string, unknown>>): string =>
@@ -101,6 +103,7 @@ export function createRuntime(
   locale: string,
   {
     wrapRich = asParts,
+    wrapTag = callTag,
     fallbacks = [],
     timeZone,
     plainDigits = false,
@@ -252,10 +255,9 @@ export function createRuntime(
     pick,
     tag(params, name, children) {
       // The compiler hands an inherited name `{ __proto__: null, ...p }`: a check here costs 30%.
-      const own = params[name];
-      const cb = typeof own === 'function' ? (own as MarkupRenderer) : markup.get(name);
+      const value = params[name] ?? markup.get(name);
       const inner = rt.rich(children);
-      return cb ? cb(inner) : inner;
+      return value === undefined ? inner : wrapTag(value, inner);
     },
     rich(parts) {
       let joined = '';

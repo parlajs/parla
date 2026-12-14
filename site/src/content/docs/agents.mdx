@@ -109,5 +109,5 @@ await parla.switchLocale('de');
 ```
 
 In an adapter, a tag's callback returns its nodes: `(c) => <a href="/terms">{c}</a>` in React and Solid,
-`h('a', …)` in Vue, a snippet with its children in Svelte.
+`h('a', …)` in Vue. In Svelte a tag takes a snippet, which renders its children with `{@render children()}`.
 There is no `setLocale`, no `t('key')`, no `ready` flag and no barrel of namespaces.

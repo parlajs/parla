@@ -1,7 +1,7 @@
 ---
 title: '@parlajs/svelte'
 badge: Framework adapter
-description: Svelte bindings, with rich text as data that `<Rich>` renders.
+description: Svelte bindings, with each tag a snippet and rich text as data that `<Rich>` renders.
 ---
 
 import PackageManagers from '../../../../components/PackageManagers.astro';
@@ -44,7 +44,7 @@ The root component:
 
 | Export                    |                                                                                                  |
 | ------------------------- | ------------------------------------------------------------------------------------------------ |
-| `createParla(options)`    | Core's, with rich text as `Rich`                                                                 |
+| `createParla(options)`    | Core's, with rich text as `Rich` and each tag a snippet                                          |
 | `<ParlaProvider {parla}>` | Puts the instance in context, the same for life                                                  |
 | `useParla(list)`          | `{ t }`, following the locale. Throws unless loaded                                              |
 | `<ParlaLoad namespaces>`  | Loads its namespaces, rendering its `pending` snippet meanwhile                                  |
@@ -144,18 +144,10 @@ loads; `error` holds why the last switch failed, until the next starts.
 
 ## Rich text
 
-Svelte has no element values, so a tag's callback returns a snippet and its children, and `<Rich>`
-renders the message:
+A tag takes a snippet, which renders its children from a snippet too; `<Rich>` renders the message:
 
-```svelte
-<script lang="ts">
-  import { Rich, useParla } from '@parlajs/svelte';
-  import { checkout } from './parla/namespaces/checkout.js';
+```svelte title="Terms.svelte" reference="packages/svelte/tests/app/src/Terms.svelte"
 
-  const { t } = useParla([checkout]);
-</script>
-
-{#snippet link(children: Rich)}<a href="/terms"><Rich value={children} /></a>{/snippet}
-
-<p><Rich value={t.checkout.terms({ link: (children) => ({ snippet: link, children }) })} /></p>
 ```
+
+`createParla`'s [`markup`](/core/rich-text) takes snippets too, exported from a `<script module>`.
