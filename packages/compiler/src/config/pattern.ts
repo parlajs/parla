@@ -147,7 +147,7 @@ export function rescan(
         if (!isIdentifier(name)) {
           const file = scanPattern(pattern, root).get(name) ?? '';
           throw new ConfigError(
-            `${path.relative(root, file)}: "${name}" is no identifier, so it cannot name a namespace: list the file by hand under another name`,
+            `${posix(path.relative(root, file))}: "${name}" is no identifier, so it cannot name a namespace: list the file by hand under another name`,
           );
         }
         found.push([name, ns]);
