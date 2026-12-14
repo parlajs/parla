@@ -20,8 +20,7 @@ export interface ErrorDiagnostic extends Located {
     | 'invalid-resource'
     | 'missing-file'
     | 'param-mismatch'
-    | 'key-conflict'
-    | 'unknown-format';
+    | 'key-conflict';
 }
 
 /** Fails only `--strict`. */
@@ -33,7 +32,6 @@ export interface WarningDiagnostic extends Located {
     | 'missing-param'
     | 'missing-plural'
     | 'unknown-key'
-    | 'namespace-name'
     | 'then-key'
     | 'unused-key'
     | 'empty-include'

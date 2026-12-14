@@ -35,7 +35,7 @@ function config(usage: object): void {
   put(
     'parla.config.ts',
     `import { counted } from '${pathToFileURL(format).href}';
-export default { formats: { counted }, locales: ['en', 'it'], namespaces: { a: { format: 'counted', path: '{locale}/a.json' }, b: { format: 'counted', path: '{locale}/b.json' } }, usage: ${JSON.stringify(usage)} };\n`,
+export default { locales: ['en', 'it'], namespaces: { a: { format: counted, path: '{locale}/a.json' }, b: { format: counted, path: '{locale}/b.json' } }, usage: ${JSON.stringify(usage)} };\n`,
   );
 }
 

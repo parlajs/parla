@@ -3,6 +3,7 @@ import path from 'node:path';
 import type { MessageInfo } from '../compile/info.ts';
 import type { FormatAdapter, ResolvedConfig, ResolvedNamespace } from '../config/config.ts';
 import type { Diagnostic } from '../diagnostics.ts';
+import { interfaceName } from '../types/names.ts';
 
 import { allowsGaps } from './checks.ts';
 import { compileLocale } from './locale.ts';
@@ -70,38 +71,18 @@ export function buildNamespace(
   ns: ResolvedNamespace,
   {
     config,
-    names: { iface, exported },
     texts,
     out,
     gaps,
   }: {
     config: ResolvedConfig;
-    names: { readonly iface: string; readonly exported: string };
     texts: ReadonlyArray<CatalogText>;
     out: Output;
     gaps: boolean;
   },
 ): ReadonlyArray<string> {
   const { diagnostics, files } = out;
-  if (exported !== ns.name) {
-    // two names for one namespace is what tools like codemods and x18n trip over
-    diagnostics.push({
-      level: 'warning',
-      code: 'namespace-name',
-      namespace: ns.name,
-      message: `exports as ${exported} while t keeps "${ns.name}": name it as an identifier and map the file in path`,
-    });
-  }
-  const adapter = config.formats[ns.format];
-  if (!adapter) {
-    diagnostics.push({
-      level: 'error',
-      code: 'unknown-format',
-      namespace: ns.name,
-      message: `format "${ns.format}" is not in formats (${Object.keys(config.formats).join(', ') || 'empty'})`,
-    });
-    return [];
-  }
+  const adapter = ns.format;
   const read = readCatalogs(ns, { config, adapter, texts, diagnostics, gaps });
   for (const key of read.catalogs.get(config.sourceLocale)?.keys() ?? []) {
     if (key === 'then' || key.endsWith('.then')) {
@@ -128,11 +109,16 @@ export function buildNamespace(
   }
   files.set(
     path.join('namespaces', `${ns.name}.js`),
-    namespaceModule(ns.name, { exported, locales: config.locales }),
+    namespaceModule(ns.name, { exported: ns.name, locales: config.locales }),
   );
   files.set(
     path.join('namespaces', `${ns.name}.d.ts`),
-    namespaceDeclaration(config, { namespace: ns.name, iface, exported, messages: sourceInfo }),
+    namespaceDeclaration(config, {
+      namespace: ns.name,
+      iface: interfaceName(ns.name),
+      exported: ns.name,
+      messages: sourceInfo,
+    }),
   );
   return [...(read.catalogs.get(config.sourceLocale)?.keys() ?? [])];
 }

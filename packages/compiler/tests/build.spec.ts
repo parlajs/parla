@@ -21,7 +21,7 @@ import { formatDiagnostic, formatDiagnostics, unreported } from '../src/diagnost
 import type { Diagnostic } from '../src/diagnostics.ts';
 import { groupSeparator } from '../src/generate/digits.ts';
 
-import { configModule, FORMATS } from './fixture-config.ts';
+import { configModule } from './fixture-config.ts';
 import { typecheck } from './typecheck.ts';
 
 /** A file an earlier build wrote. */
@@ -923,19 +923,9 @@ t.heading({ context: 'part_two', part: 2, title: 'Dune' });
 describe('names', () => {
   const dir = path.join(tmp, 'build-test-names');
 
-  it('are numbered when two namespaces would share one, and never shadow an import or a keyword', async () => {
+  it("are each namespace's own export, and never shadow an import", async () => {
     rmSync(dir, { recursive: true, force: true });
-    const files = {
-      'foo-bar': {},
-      foo_bar: {},
-      '-': {},
-      namespace: {},
-      default: {},
-      undefined: {},
-      scope_audit: {},
-      fooBar: {},
-      nav: {},
-    };
+    const files = { foo_bar: {}, fooBar: {}, namespace: {}, $x: {}, _y: {}, nav: {} };
     put(
       dir,
       'parla.config.ts',
@@ -949,43 +939,24 @@ describe('names', () => {
         ),
       }),
     );
-    put(dir, 'locales/en/-.json', { go: 'Go', b: '<b>B</b>' });
-    put(dir, 'locales/en/foo-bar.json', { dash: 'Dash' });
     put(dir, 'locales/en/foo_bar.json', { under: 'Under' });
-    put(dir, 'locales/en/namespace.json', { ns: 'Namespace' });
-    put(dir, 'locales/en/default.json', { def: 'Default' });
-    put(dir, 'locales/en/undefined.json', { undef: 'Undefined' });
-    put(dir, 'locales/en/scope_audit.json', { scope: 'Scope' });
     put(dir, 'locales/en/fooBar.json', { camel: 'Camel' });
+    put(dir, 'locales/en/namespace.json', { ns: 'Namespace' });
+    put(dir, 'locales/en/$x.json', { x: 'X' });
+    put(dir, 'locales/en/_y.json', { y: 'Y' });
     // `Text` only inside a group with markup still needs its import.
     put(dir, 'locales/en/nav.json', { nav: { home: 'Home', help: '<b>Help</b>' } });
     const built = await build({ cwd: dir });
-    // two names for one namespace: the export and `t`'s key
-    expect(
-      built.diagnostics.filter((d) => d.code === 'namespace-name').map((d) => d.namespace),
-    ).toStrictEqual(['foo-bar', '-', 'default', 'undefined']);
+    expect(built.diagnostics).toStrictEqual([]);
     const types = (ns: string): string =>
       readFileSync(path.join(dir, `src/parla/namespaces/${ns}.d.ts`), 'utf8');
-    expect(types('foo-bar')).toContain(
-      'export interface FooBarMessages {\n  /** Dash */\n  dash: Text;',
-    );
-    // `fooBar` is taken by the namespace of that name, which every module can export at once
-    expect(types('foo-bar')).toContain('export declare const fooBar2: Namespace<"foo-bar"');
-    expect(types('fooBar')).toContain('export declare const fooBar: Namespace<"fooBar"');
     expect(types('foo_bar')).toContain(
-      'export interface FooBar2Messages {\n  /** Under */\n  under: Text;',
+      'export interface Foo_barMessages {\n  /** Under */\n  under: Text;',
     );
-    // the name itself where it is an identifier, matching `t.foo_bar`
     expect(types('foo_bar')).toContain('export declare const foo_bar: Namespace<"foo_bar"');
-    expect(types('scope_audit')).toContain(
-      'export declare const scope_audit: Namespace<"scope_audit"',
-    );
-    // not `Text`, which would shadow the imported one
-    expect(types('-')).toContain('export interface _Messages<Node> extends _Text {');
+    expect(types('fooBar')).toContain('export declare const fooBar: Namespace<"fooBar"');
     // not `NamespaceKind`, which would shadow the imported one
-    expect(types('namespace')).toContain('export interface Namespace2Kind extends NamespaceKind');
-    expect(types('default')).toContain('export declare const _default: Namespace<"default"');
-    expect(types('undefined')).toContain('export declare const _undefined: Namespace<"undefined"');
+    expect(types('namespace')).toContain('export interface _NamespaceKind extends NamespaceKind');
     // without it, `Text` would be the DOM's text node
     expect(types('nav')).toContain(
       "import type { Markup, Namespace, NamespaceKind, Text } from '@parlajs/core';",
@@ -1153,7 +1124,7 @@ export const fr: Locale = 'fr';
 describe('formats', () => {
   const dir = path.join(tmp, 'build-test-formats');
 
-  it("come from the config, which a namespace's format names", async () => {
+  it("come from the config, each namespace's format imported", async () => {
     rmSync(dir, { recursive: true, force: true });
     put(
       dir,
@@ -1165,8 +1136,7 @@ describe('formats', () => {
 });
 export default {
   locales: ['en'],
-  formats: { shout: { name: 'shout', parse: shout } },
-  namespaces: { app: { format: 'shout', path: 'locales/{locale}/app.json' } },
+  namespaces: { app: { format: { name: 'shout', parse: shout }, path: 'locales/{locale}/app.json' } },
 };
 `,
     );
@@ -1197,8 +1167,7 @@ const parseFile = (text: string) =>
   );
 export default {
   locales: ['en', 'it'],
-  formats: { props: { ...plain, parseFile } },
-  namespaces: { app: { format: 'props', path: 'locales/{locale}/app.properties' } },
+  namespaces: { app: { format: { ...plain, parseFile }, path: 'locales/{locale}/app.properties' } },
 };
 `,
     );
@@ -1253,7 +1222,6 @@ describe('diagnostics', () => {
           twice: { format: 'icu', path: 'locales/{locale}/twice.json' },
           root: { format: 'icu', path: 'locales/{locale}/root.json' },
           empty: { format: 'icu', path: 'locales/{locale}/empty.json' },
-          weird: { format: 'yaml', path: 'locales/{locale}/weird.json' },
         },
       }),
     );
@@ -1293,7 +1261,6 @@ describe('diagnostics', () => {
       'key-conflict:twice:a',
       'key-conflict:twice:g',
       'invalid-resource:root:',
-      'unknown-format:weird:',
     ]);
     expect(diagnostics.map((d) => formatDiagnostic(d, config.root))).toContainEqual(
       'error   [invalid-resource] shape › en › list: expected a string or an object, got array (locales/en/shape.json:2:3)',
@@ -1305,21 +1272,6 @@ describe('diagnostics', () => {
     expect(formatDiagnostic({ level: 'warning', code: 'unknown-key', message: 'm' })).toBe(
       'warning [unknown-key] m',
     );
-  });
-
-  it('names the formats the config lists, for one it does not', async () => {
-    const unlisted = path.join(tmp, 'build-test', 'unlisted');
-    rmSync(unlisted, { recursive: true, force: true });
-    put(
-      unlisted,
-      'parla.config.ts',
-      `${FORMATS}export default { formats: { icu }, namespaces: { a: { format: 'mf2', path: '{locale}.json' } } };`,
-    );
-    put(unlisted, 'en.json', { hi: 'Hi' });
-    const { diagnostics } = await build({ cwd: unlisted, write: false });
-    expect(diagnostics.map((d) => d.message)).toStrictEqual([
-      'format "mf2" is not in formats (icu)',
-    ]);
   });
 });
 
@@ -1467,12 +1419,12 @@ describe(formatDiagnostics, () => {
     ]);
     expect(
       formatDiagnostics([
-        { level: 'warning', code: 'namespace-name', namespace: 'my-app', message: 'm' },
-        { level: 'error', code: 'unknown-format', namespace: 'x', message: 'n' },
+        { level: 'warning', code: 'missing-file', namespace: 'my_app', message: 'm' },
+        { level: 'error', code: 'invalid-syntax', namespace: 'x', message: 'n' },
       ]),
     ).toStrictEqual([
-      { level: 'warning', line: 'warning [namespace-name] my-app: m' },
-      { level: 'error', line: 'error   [unknown-format] x: n' },
+      { level: 'warning', line: 'warning [missing-file] my_app: m' },
+      { level: 'error', line: 'error   [invalid-syntax] x: n' },
     ]);
   });
 });

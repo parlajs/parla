@@ -22,14 +22,14 @@ function* leaves(catalog: unknown, prefix = ''): Generator<[string, string]> {
 /** A catalog's messages, read as its format reads them; an unreadable one counts as empty. */
 async function readCatalog(
   readFile: ReadFile,
-  { path, adapter }: { path: string; adapter: FormatAdapter | undefined },
+  { path, adapter }: { path: string; adapter: FormatAdapter },
 ): Promise<Catalog> {
   try {
     const text = await readFile(path);
     if (text === undefined) {
       return {};
     }
-    return (adapter?.parseFile ? adapter.parseFile(text) : JSON.parse(text)) as Catalog;
+    return (adapter.parseFile ? adapter.parseFile(text) : JSON.parse(text)) as Catalog;
   } catch {
     return {};
   }
@@ -38,12 +38,10 @@ async function readCatalog(
 /** Whether a message selects on keys that need different params. */
 function hasBranches(
   value: string,
-  { adapter, functions }: { adapter: FormatAdapter | undefined; functions: CustomFunctions },
+  { adapter, functions }: { adapter: FormatAdapter; functions: CustomFunctions },
 ): boolean {
   try {
-    return Boolean(
-      adapter && compileMessage(adapter.parse(value), { custom: functions }).info.branches,
-    );
+    return Boolean(compileMessage(adapter.parse(value), { custom: functions }).info.branches);
   } catch {
     // Reported by `validate`.
     return false;
@@ -57,9 +55,9 @@ export async function declare(
 ): Promise<void> {
   for (const config of configs) {
     Object.assign(declared.functions, config.functions);
-    for (const [name, adapter] of Object.entries(config.formats)) {
-      if (!declared.formats.has(name)) {
-        declared.formats.set(name, adapter);
+    for (const { format } of config.namespaces) {
+      if (!declared.formats.has(format.name)) {
+        declared.formats.set(format.name, format);
       }
     }
     declared.markup.push(...config.markup.filter((tag) => !declared.markup.includes(tag)));
@@ -69,8 +67,8 @@ export async function declare(
   // `placeholders` tells ICU from MF2 by name, so they read only the source locale.
   const sources = configs.flatMap((config) =>
     config.namespaces.flatMap((ns) => {
-      const adapter = config.formats[ns.format];
-      const own = ns.format !== 'icu' && ns.format !== 'mf2';
+      const adapter = ns.format;
+      const own = adapter.name !== 'icu' && adapter.name !== 'mf2';
       const locales = own ? config.locales : [config.sourceLocale];
       return locales.map((locale) => ({ config, ns, adapter, own, locale }));
     }),
@@ -84,7 +82,7 @@ export async function declare(
     const keys = declared.keys.get(ns.name) ?? new Set();
     declared.keys.set(ns.name, keys);
     for (const [key, value] of leaves(catalogs[index] ?? {})) {
-      if (own && adapter) {
+      if (own) {
         declared.syntaxes.set(value, adapter);
       }
       if (locale !== config.sourceLocale) {

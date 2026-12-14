@@ -21,6 +21,7 @@ export {
   type UsageConfig,
 } from './config/config.ts';
 export { loadConfig } from './config/load.ts';
+export { fromPattern } from './config/pattern.ts';
 export {
   formatDiagnostic,
   type Diagnostic,

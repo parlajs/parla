@@ -22,7 +22,12 @@ export function configFinder(
           ignore: ['**/node_modules/**'],
           gitignore: true,
         }));
-      const all = await Promise.all(files.map(async (file) => loadConfig(host.root, file)));
+      const all: Array<ResolvedConfig> = [];
+      // One at a time, as `fromPattern` reads the folder of the config being loaded.
+      for (const file of files) {
+        // oxlint-disable-next-line no-await-in-loop -- configs load one at a time
+        all.push(await loadConfig(host.root, file));
+      }
       for (const config of all) {
         const names = config.namespaces.map(({ name }) => name);
         declared.configs.set(relative(host.root, config.configFile), names);

@@ -29,7 +29,7 @@ async function setUp(): Promise<void> {
   };
   writeFileSync(
     path.join(root, 'parla.config.ts'),
-    `import { icu } from '${icu.href}';\nexport default { formats: { icu }, locales: ['en'], namespaces: ${JSON.stringify(namespaces)} };\n`,
+    `import { icu } from '${icu.href}';\nexport default { locales: ['en'], namespaces: ${JSON.stringify(namespaces).replaceAll('"icu"', 'icu')} };\n`,
   );
   writeFileSync(path.join(root, 'locales/en/a.json'), '{ "title": "T", "other": "O" }');
   writeFileSync(path.join(root, 'locales/en/b.json'), '{ "hello": "H" }');

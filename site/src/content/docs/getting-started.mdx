@@ -41,19 +41,19 @@ One catalog per locale and namespace, `locales/en/checkout.json`:
 `parla.config.ts`, next to `package.json`:
 
 ```ts
-import { defineConfig } from '@parlajs/compiler';
+import { defineConfig, fromPattern } from '@parlajs/compiler';
 import { mf2 } from '@parlajs/format-mf2';
 
 export default defineConfig({
   locales: ['en'], // add each language as its catalogs arrive
   sourceLocale: 'en',
   outDir: 'src/parla',
-  formats: { mf2 },
-  namespaces: { checkout: { format: 'mf2', path: 'locales/{locale}/checkout.json' } },
+  // a namespace per file: locales/en/checkout.json is `checkout`
+  namespaces: { ...fromPattern('locales/{locale}/{namespace}.json', mf2) },
 });
 ```
 
-`formats` lists the syntaxes the catalogs use: [MF2](/formats/mf2), [ICU](/formats/icu) from
+A namespace's format is the syntax its catalogs use: [MF2](/formats/mf2), [ICU](/formats/icu) from
 `@parlajs/format-icu`, or [your own](/formats/writing-an-adapter).
 
 `vite.config.ts`: add the plugin beside your framework's. It rebuilds on every catalog change; without

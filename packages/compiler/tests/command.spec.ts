@@ -9,7 +9,7 @@ import { runCommand } from '../src/command.ts';
 import type { CommandRun } from '../src/command.ts';
 import type { Diagnostic } from '../src/diagnostics.ts';
 
-import { configModule, FORMATS } from './fixture-config.ts';
+import { configModule, fromPatternModule } from './fixture-config.ts';
 
 const tmp = fileURLToPath(new URL('../../../.tmp/command-test', import.meta.url));
 const cli = fileURLToPath(new URL('../src/cli.ts', import.meta.url));
@@ -447,23 +447,12 @@ describe('parla build --watch', { timeout: 20_000 }, () => {
   });
 });
 
-/** A config that makes a namespace of each file in `locales/en`. */
-const FROM_DISK = `import { readdirSync } from 'node:fs';
-${FORMATS}const files = readdirSync(new URL('locales/en', import.meta.url)).filter((f) => f.endsWith('.json'));
-if (files.includes('bad.json')) throw new Error('bad');
-export default {
-  locales: ['en', 'it'],
-  formats: { icu },
-  namespaces: Object.fromEntries(
-    files.map((f) => [f.slice(0, -5), { format: 'icu', path: 'locales/{locale}/' + f }]),
-  ),
-};
-`;
+const FROM_DISK = fromPatternModule(['en', 'it']);
 
 /** What the config of 'is not loaded again' counts. */
 const loads = (): number => (globalThis as unknown as { parlaLoads: number }).parlaLoads;
 
-describe('a config that lists its catalogs from disk', { timeout: 20_000 }, () => {
+describe('a config with a pattern', { timeout: 20_000 }, () => {
   let watching: CommandRun | undefined;
 
   afterEach(() => {
@@ -471,7 +460,7 @@ describe('a config that lists its catalogs from disk', { timeout: 20_000 }, () =
     watching = undefined;
   });
 
-  it('is loaded again when a catalog is added or removed', async () => {
+  it('finds a catalog added or removed', async () => {
     fixture();
     put('locales/it/app.json', { a: 'A', b: 'B', c: 'C' });
     put('parla.config.ts', FROM_DISK);
@@ -495,23 +484,24 @@ describe('a config that lists its catalogs from disk', { timeout: 20_000 }, () =
     expect(edited.lines).toStrictEqual([
       'warning [missing-translation] more › it › hi: untranslated, using "en" (locales/it/more.json)',
     ]);
-    // one it cannot load, then another set of files: not the failure Node keeps
-    put('locales/en/bad.json', {});
+    // one whose name is no identifier fails, until it is gone
+    put('locales/en/bad-name.json', {});
     await vi.waitFor(
       () => {
-        expect(err).toHaveLength(1);
+        expect(err).toStrictEqual([expect.stringContaining('"bad-name" is no identifier')]);
       },
       { timeout: 5000 },
     );
-    rmSync(path.join(tmp, 'locales/en/bad.json'));
+    rmSync(path.join(tmp, 'locales/en/bad-name.json'));
     put('locales/en/third.json', { x: 'X' });
     await prints(/3 namespaces/);
     rmSync(path.join(tmp, 'locales/en/third.json'));
     rmSync(path.join(tmp, 'locales/en/more.json'));
+    rmSync(path.join(tmp, 'locales/it/more.json'));
     await prints(/1 namespace × 2 locales · 0 errors · 0 warnings/);
   });
 
-  it('is not loaded again for other changes', async () => {
+  it('is not loaded again for a catalog, added or edited', async () => {
     fixture();
     put(
       'parla.config.ts',
@@ -522,7 +512,8 @@ describe('a config that lists its catalogs from disk', { timeout: 20_000 }, () =
     const before = loads();
     await edit(out, { 'locales/en/app.json': { a: 'One' } });
     put('locales/en/notes.txt', 'not a catalog');
-    await edit(out, { 'locales/en/app.json': { a: 'Two' } });
+    const { last } = await edit(out, { 'locales/en/more.json': { hi: 'Hi' } });
+    expect(last).toMatch(/2 namespaces/);
     expect(loads()).toBe(before);
   });
 });

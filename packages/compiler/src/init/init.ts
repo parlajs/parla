@@ -60,15 +60,14 @@ function choose(
 }
 
 const configModule = ({ format, locales, catalogs }: Choices): string =>
-  `import { defineConfig } from '@parlajs/compiler';
+  `import { defineConfig, fromPattern } from '@parlajs/compiler';
 import { ${format} } from '${FORMATS[format]?.package}';
 
 export default defineConfig({
   locales: [${locales.map((l) => `'${l}'`).join(', ')}],
   sourceLocale: '${locales[0]}',
   outDir: '${OUT_DIR}',
-  formats: { ${format} },
-  namespaces: { common: { format: '${format}', path: '${catalogs}/{locale}/common.json' } },
+  namespaces: { ...fromPattern('${catalogs}/{locale}/{namespace}.json', ${format}) },
 });
 `;
 

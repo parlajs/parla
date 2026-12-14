@@ -4,7 +4,8 @@ import path from 'node:path';
 import { checkFallbacks, checkFunctions, checkLocales, resolveNamespaces } from './checks.ts';
 import { ConfigError } from './config.ts';
 import type { ResolvedConfig, UsageConfig } from './config.ts';
-import { importConfig, nextLoad, watching } from './import.ts';
+import { importConfig, watching } from './import.ts';
+import { rescan } from './pattern.ts';
 import { checkShape } from './shape.ts';
 
 interface PackageJson {
@@ -39,8 +40,7 @@ export async function loadConfig(cwd: string, configFile?: string): Promise<Reso
   if (!existsSync(file)) {
     throw new ConfigError(`No ${path.relative(cwd, file)} in ${cwd}`);
   }
-  const load = nextLoad(file);
-  const imported = await importConfig(file, load);
+  const imported = await importConfig(file);
   const { imports } = imported;
   const config = checkShape(imported.config as Record<string, unknown>);
   const root = path.dirname(file);
@@ -50,14 +50,15 @@ export async function loadConfig(cwd: string, configFile?: string): Promise<Reso
   checkLocales({ locales, sourceLocale, fallbacks });
 
   const outDir = path.resolve(root, config.outDir ?? 'src/parla');
-  const namespaces = resolveNamespaces(config.namespaces ?? {}, { root, outDir, locales });
+  const scanned = rescan(config.namespaces ?? {}, root);
+  const namespaces = resolveNamespaces(scanned.namespaces, { root, outDir, locales });
   checkFallbacks(fallbacks, {
     locales,
     hasCatalog: (locale) => namespaces.some((ns) => existsSync(ns.file(locale))),
   });
 
   const catalogs = namespaces.flatMap((ns) => locales.map((l) => ns.file(l)));
-  const watched = watching(file, { load, catalogs, imports });
+  const watched = watching(file, { catalogs, imports, patterns: scanned.patterns });
   return {
     root,
     configFile: file,
@@ -67,7 +68,7 @@ export async function loadConfig(cwd: string, configFile?: string): Promise<Reso
     outDir,
     functions: checkFunctions(config.functions ?? {}),
     markup: config.markup ?? [],
-    formats: config.formats ?? {},
+    patterns: scanned.patterns,
     usage: config.usage && resolveUsage(config.usage),
     namespaces,
     ...watched,
