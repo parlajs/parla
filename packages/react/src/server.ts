@@ -3,15 +3,15 @@
  * get `createParla` and the types without the hooks.
  */
 
-import { createParla as createCoreParla } from '@parlajs/core';
 import type {
   Loaded as CoreLoaded,
   Namespace,
   Parla as CoreParla,
   ParlaOptions as CoreParlaOptions,
   Translations as CoreTranslations,
-  WrapRich as CoreWrapRich,
 } from '@parlajs/core';
+import { createParlaWith } from '@parlajs/core/adapter';
+import type { WrapRich as CoreWrapRich } from '@parlajs/core/adapter';
 import { createElement, Fragment } from 'react';
 import type { ReactNode } from 'react';
 
@@ -27,5 +27,5 @@ const wrapRich: WrapRich = (parts) => createElement(Fragment, null, ...parts);
 
 /** `createParla` from `@parlajs/core`, with rich text rendered as React nodes. */
 export function createParla(options: ParlaOptions): Parla {
-  return createCoreParla<ReactNode>({ wrapRich, ...options });
+  return createParlaWith<ReactNode>(options, { wrapRich });
 }

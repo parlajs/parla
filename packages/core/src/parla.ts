@@ -1,7 +1,7 @@
 import type { Locale } from './catalog.ts';
 import { namespaceIds } from './ids.ts';
-import type { Parla, ParlaOptions } from './instance.ts';
-import { screen, shown } from './instances.ts';
+import type { Parla, ParlaOptions, Render } from './instance.ts';
+import { peek, screen, shown } from './instances.ts';
 import type { Screen } from './instances.ts';
 import { parlaMessage } from './message.ts';
 import type { Namespace } from './namespace.ts';
@@ -16,8 +16,8 @@ type Resolved = ReadonlyArray<[name: string, id: number]>;
 type Mutable<Node> = { -readonly [K in keyof Parla<Node>]: Parla<Node>[K] };
 type Status = Partial<Pick<Parla, 'locale' | 'pending' | 'error'>>;
 
-/** Rich text is a `string` unless `wrapRich` says otherwise: every part is then text. */
-export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<Node> {
+/** An instance of either kind: `createParla` and `createParlaWith` type what it takes. */
+export function createInstance<Node>(options: ParlaOptions<Node> & Render<Node>): Parla<Node> {
   const { locales, sourceLocale, format } = options.catalog;
   if (format !== FORMAT) {
     throw new Error(
@@ -148,15 +148,22 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
   // Not a getter: V8 keeps an object that has one, and all it closes over, until a full collection.
   const parla: Mutable<Node> & {
     readonly [shown]: typeof readOrLoad;
+    readonly [peek]: (list: ReadonlyArray<Namespace>, locale: Locale) => object | undefined;
     [screen]?: Screen;
   } = {
     [shown]: readOrLoad,
+    [peek](list, locale) {
+      const promise =
+        again(reads.get(locale), list) ??
+        (settled(resolveList(list), known(locale)) ? readOrLoad(list, locale) : undefined);
+      return promise?.value;
+    },
     locale: known(options.locale ?? sourceLocale),
     locales,
     pending: false,
     error: undefined,
-    load(list, locale) {
-      const target = known(locale ?? parla.locale);
+    load(list) {
+      const target = parla.locale;
       const read = readOrLoad(list, target);
       // Kept for switches until a later `retain` of them is released: a route's loader loads for a component.
       for (const [, id] of fresh ?? resolveList(list)) {
@@ -165,7 +172,7 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
       fresh = undefined;
       let promise: Promise<object> = read;
       // A route's page may mount in a locale an adapter still shows, holding a switch back.
-      for (const [onScreen] of locale ? [] : (parla[screen] ?? [])) {
+      for (const [onScreen] of parla[screen] ?? []) {
         if (onScreen !== target) {
           // oxlint-disable-next-line promise/prefer-await-to-then -- shorter than an async function
           promise = Promise.all([promise, readOrLoad(list, onScreen)]).then(([t]) => t);
@@ -173,12 +180,7 @@ export function createParla<Node = string>(options: ParlaOptions<Node>): Parla<N
       }
       return promise as never;
     },
-    loaded(list, locale = parla.locale) {
-      const promise =
-        again(reads.get(locale), list) ??
-        (settled(resolveList(list), known(locale)) ? readOrLoad(list, locale) : undefined);
-      return promise?.value as never;
-    },
+    loaded: (list) => parla[peek](list, parla.locale) as never,
     retain(list) {
       const ids = resolveList(list).map(([, id]) => id);
       for (const id of ids) {

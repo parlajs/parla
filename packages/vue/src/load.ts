@@ -39,11 +39,7 @@ export const ParlaLoad = defineComponent({
     // One promise per list and locale: settled already where another instance downloaded them.
     const loading = computed(
       // oxlint-disable-next-line typescript/promise-function-async -- `async` would hide `status`
-      () =>
-        loadShown(instance, {
-          namespaces: namespaces.value,
-          locale: locale.value,
-        }) as Promise<unknown> & { status?: string },
+      () => loadShown(instance, { namespaces: namespaces.value, locale: locale.value }),
     );
     const settled = shallowRef<Promise<unknown>>();
     const ready = computed(

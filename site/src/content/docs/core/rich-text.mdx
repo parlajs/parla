@@ -54,9 +54,9 @@ markup: ['strong'],
 
 ## The node follows the instance
 
-`createParla`'s `wrapRich(parts)` joins parts into one node, making a `Parla<Node>` whose `t` is a
-`Translations<typeof ns, Node>`. Core joins strings; [framework adapters](/adapters/writing-an-adapter)
-pass their own. A tag's param is a `Markup<Node>`: a callback, unless the adapter's `wrapTag` takes
+Core's `createParla` joins strings. An [adapter](/adapters/writing-an-adapter)'s `wrapRich(parts)`
+joins parts into one node, making a `Parla<Node>` whose `t` is a `Translations<typeof ns, Node>`. A
+tag's param is a `Markup<Node>`: a callback, unless the adapter's `wrapTag` takes
 something else.
 
 | `createParla` from                                       | `Node`                       | A tag takes               |

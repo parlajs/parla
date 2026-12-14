@@ -1,12 +1,12 @@
-import { createParla as createCoreParla } from '@parlajs/core';
 import type {
   Loaded as CoreLoaded,
   Namespace,
   Parla as CoreParla,
   ParlaOptions as CoreParlaOptions,
   Translations as CoreTranslations,
-  WrapTag,
 } from '@parlajs/core';
+import { createParlaWith } from '@parlajs/core/adapter';
+import type { WrapTag } from '@parlajs/core/adapter';
 import { h } from 'vue';
 import type { App, Component, VNodeChild } from 'vue';
 
@@ -40,7 +40,7 @@ const wrapTag: WrapTag<VNodeChild> = (tag, children) =>
 /** `createParla` from `@parlajs/core`, with rich text as Vue vnodes, and a Vue plugin. */
 export function createParla(options: ParlaOptions): Parla {
   // No `wrapRich`: core's array of parts is a `VNodeChild` already.
-  const parla: Parla = Object.assign(createCoreParla<VNodeChild>({ wrapTag, ...options }), {
+  const parla: Parla = Object.assign(createParlaWith<VNodeChild>(options, { wrapTag }), {
     install: (app: App): void => {
       install(app, parla);
     },

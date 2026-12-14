@@ -1,12 +1,12 @@
-import { createParla as createCoreParla } from '@parlajs/core';
 import type {
   Loaded as CoreLoaded,
   Namespace,
   Parla as CoreParla,
   ParlaOptions as CoreParlaOptions,
   Translations as CoreTranslations,
-  WrapTag,
 } from '@parlajs/core';
+import { createParlaWith } from '@parlajs/core/adapter';
+import type { WrapTag } from '@parlajs/core/adapter';
 
 import type { Rich } from './rich.ts';
 
@@ -21,4 +21,4 @@ const wrapTag: WrapTag<Rich> = (snippet, children) => ({ snippet, children });
 
 /** `createParla` from `@parlajs/core`, with rich text as `Rich` and each tag a snippet. */
 export const createParla = (options: ParlaOptions): Parla =>
-  createCoreParla<Rich>({ wrapTag, ...options });
+  createParlaWith<Rich>(options, { wrapTag });

@@ -251,7 +251,7 @@ describe('@parlajs/solid', () => {
     });
     await parla.switchLocale('it');
     // The switch loaded what is shown now, and only that.
-    expect(parla.loaded([shop], 'it')).toBeDefined();
+    expect(parla.loaded([shop])).toBeDefined();
     expect(before.load.it).not.toHaveBeenCalled();
   });
 

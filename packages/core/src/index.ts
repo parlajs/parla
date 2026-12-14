@@ -10,8 +10,8 @@ export type {
 export { textDirection } from './direction.ts';
 export { escapeHtml } from './escape.ts';
 export type { Parla, ParlaOptions } from './instance.ts';
-export type { Markup, TagRegistry, WrapTag } from './markup.ts';
+export type { Markup, TagRegistry } from './markup.ts';
 export { matchLocale } from './match.ts';
 export type { Loaded, Namespace, NamespaceKind, Text, Translations } from './namespace.ts';
-export { createParla } from './parla.ts';
-export type { MessageFunction, MessageFunctionInput, WrapRich } from './runtime.ts';
+export { createParla } from './create.ts';
+export type { MessageFunction, MessageFunctionInput } from './runtime.ts';
