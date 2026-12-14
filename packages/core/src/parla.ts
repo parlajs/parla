@@ -162,8 +162,8 @@ export function createInstance<Node>(options: ParlaOptions<Node> & Render<Node>)
     locales,
     pending: false,
     error: undefined,
-    load(list) {
-      const target = parla.locale;
+    load(list, locale) {
+      const target = known(locale ?? parla.locale);
       const read = readOrLoad(list, target);
       // Kept for switches until a later `retain` of them is released: a route's loader loads for a component.
       for (const [, id] of fresh ?? resolveList(list)) {
@@ -172,7 +172,7 @@ export function createInstance<Node>(options: ParlaOptions<Node> & Render<Node>)
       fresh = undefined;
       let promise: Promise<object> = read;
       // A route's page may mount in a locale an adapter still shows, holding a switch back.
-      for (const [onScreen] of parla[screen] ?? []) {
+      for (const [onScreen] of locale ? [] : (parla[screen] ?? [])) {
         if (onScreen !== target) {
           // oxlint-disable-next-line promise/prefer-await-to-then -- shorter than an async function
           promise = Promise.all([promise, readOrLoad(list, onScreen)]).then(([t]) => t);
@@ -180,7 +180,7 @@ export function createInstance<Node>(options: ParlaOptions<Node> & Render<Node>)
       }
       return promise as never;
     },
-    loaded: (list) => parla[peek](list, parla.locale) as never,
+    loaded: (list, locale = parla.locale) => parla[peek](list, locale) as never,
     retain(list) {
       const ids = resolveList(list).map(([, id]) => id);
       for (const id of ids) {

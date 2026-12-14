@@ -51,19 +51,22 @@ export interface Parla<Node = string> {
    */
   readonly switchLocale: (locale: Locale) => Promise<boolean>;
   /**
-   * Loads the namespaces in the current locale, and in the one on screen while an adapter holds a
-   * switch back. A failure is forgotten, so the next call tries again. Throws at once for a namespace
-   * missing a locale. Switches load them too, until a `retain` of them is released.
+   * Loads the namespaces in `locale`, by default the current one and the one on screen while an
+   * adapter holds a switch back: another locale preloads it. A failure is forgotten, so the next call
+   * tries again. Throws at once for a namespace missing a locale. Switches load them too, until a
+   * `retain` of them is released.
    */
   readonly load: <const L extends ReadonlyArray<Namespace>>(
     namespaces: L,
+    locale?: Locale,
   ) => Promise<Loaded<L, Node>>;
   /**
-   * `t`, if the namespaces are loaded in the current locale; never downloads. The same list returns
-   * the same `t` as `load`.
+   * `t`, if the namespaces are loaded in `locale`, by default the current one; never downloads. The
+   * same list returns the same `t` as `load`.
    */
   readonly loaded: <const L extends ReadonlyArray<Namespace>>(
     namespaces: L,
+    locale?: Locale,
   ) => Loaded<L, Node> | undefined;
   /**
    * Has switches load the namespaces until the returned function is called: what is on screen, so a
