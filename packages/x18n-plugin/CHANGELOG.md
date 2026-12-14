@@ -1,5 +1,72 @@
 # @parlajs/x18n-plugin
 
+## 0.4.0
+
+### 💥 Breaking changes
+
+- Generated types import and augment `@parlajs/core`, and adapters re-export nothing of it ([#273](https://github.com/parlajs/parla/pull/273) by [@marcalexiei](https://github.com/marcalexiei))
+
+  List `@parlajs/core` in the app's dependencies, import its names from it, and delete `runtime` from `parla.config.ts`.
+
+  ```diff
+    // parla.config.ts
+    export default defineConfig({
+  -   runtime: '@parlajs/react',
+      …
+    });
+  ```
+
+  ```diff
+  - import { matchLocale, textDirection, type Locale } from '@parlajs/react';
+  + import { matchLocale, textDirection, type Locale } from '@parlajs/core';
+    import { useParla } from '@parlajs/react';
+  ```
+
+- Generated types import `Markup` from the runtime, so a tag's param follows the adapter ([#271](https://github.com/parlajs/parla/pull/271) by [@marcalexiei](https://github.com/marcalexiei))
+
+  Upgrade `@parlajs/core` with the compiler, then run `parla build`: generated namespaces need the new core.
+
+  ```diff
+  - type Markup<Node> = (children: Node) => Node;
+  + import type { Markup } from '@parlajs/core';
+  ```
+
+- A namespace imports its format, and `fromPattern` finds namespaces from a path pattern ([#274](https://github.com/parlajs/parla/pull/274) by [@marcalexiei](https://github.com/marcalexiei))
+
+  Delete `formats` and pass the format itself. A namespace's name must be an identifier: list a file whose name is not one by hand, under another. `fromPattern` replaces listing catalogs from disk, and a watcher follows it without importing the config again.
+
+  ```diff
+    import { icu } from '@parlajs/format-icu';
+
+    export default defineConfig({
+  -   formats: { icu },
+      namespaces: {
+  -     checkout: { format: 'icu', path: 'locales/{locale}/checkout.json' },
+  -     'scope-audit': { format: 'icu', path: 'locales/{locale}/scope-audit.json' },
+  +     checkout: { format: icu, path: 'locales/{locale}/checkout.json' },
+  +     scopeAudit: { format: icu, path: 'locales/{locale}/scope-audit.json' },
+      },
+    });
+  ```
+
+  ```diff
+  - import { readdirSync } from 'node:fs';
+  - import { defineConfig } from '@parlajs/compiler';
+  + import { defineConfig, fromPattern } from '@parlajs/compiler';
+
+    export default defineConfig({
+  -   formats: { icu },
+  -   namespaces: Object.fromEntries(
+  -     readdirSync('locales/en').map((f) => [f.slice(0, -5), { format: 'icu', path: `locales/{locale}/${f}` }]),
+  -   ),
+  +   namespaces: fromPattern('locales/{locale}/{namespace}.json', icu),
+    });
+  ```
+
+### 📦 Dependencies
+
+- [`@parlajs/compiler@0.5.0`](https://github.com/parlajs/parla/releases/tag/%40parlajs%2Fcompiler%400.5.0)
+
 ## 0.3.0
 
 ### 💥 Breaking changes

@@ -1,5 +1,58 @@
 # @parlajs/core
 
+## 0.4.0
+
+### 💥 Breaking changes
+
+- What only adapters use moves to `@parlajs/core/adapter` ([#276](https://github.com/parlajs/parla/pull/276) by [@marcalexiei](https://github.com/marcalexiei))
+
+  An adapter builds its instance with `createParlaWith`, and reads the locale on screen with `loadShown` and `loadedShown`. Apps change nothing.
+
+  ```diff
+  - import { createParla, type WrapRich } from '@parlajs/core';
+  - const parla = createParla({ ...options, wrapRich, wrapTag });
+  + import { createParlaWith, type WrapRich } from '@parlajs/core/adapter';
+  + const parla = createParlaWith(options, { wrapRich, wrapTag });
+  ```
+
+- Generated types import and augment `@parlajs/core`, and adapters re-export nothing of it ([#273](https://github.com/parlajs/parla/pull/273) by [@marcalexiei](https://github.com/marcalexiei))
+
+  List `@parlajs/core` in the app's dependencies, import its names from it, and delete `runtime` from `parla.config.ts`.
+
+  ```diff
+    // parla.config.ts
+    export default defineConfig({
+  -   runtime: '@parlajs/react',
+      …
+    });
+  ```
+
+  ```diff
+  - import { matchLocale, textDirection, type Locale } from '@parlajs/react';
+  + import { matchLocale, textDirection, type Locale } from '@parlajs/core';
+    import { useParla } from '@parlajs/react';
+  ```
+
+- `matchLocale(catalog, requested)` takes a list or an `Accept-Language` header, and `parseAcceptLanguage` is internal ([#275](https://github.com/parlajs/parla/pull/275) by [@marcalexiei](https://github.com/marcalexiei))
+
+  Pass the catalog first, and a header as it is: a missing one gives the source locale.
+
+  ```diff
+  - matchLocale(navigator.languages, catalog.locales, catalog.sourceLocale);
+  + matchLocale(catalog, navigator.languages);
+
+  - matchLocale(parseAcceptLanguage(request.headers.get('accept-language')), catalog.locales, catalog.sourceLocale);
+  + matchLocale(catalog, request.headers.get('accept-language'));
+  ```
+
+### ✨ Features
+
+- An adapter's `wrapTag` lets a tag take more than a callback, typed by `Markup<Node>` ([#271](https://github.com/parlajs/parla/pull/271) by [@marcalexiei](https://github.com/marcalexiei))
+
+### ⚡️ Performance
+
+- An instance is as quick to create as in 0.3.0, without a second symbol-keyed method ([#279](https://github.com/parlajs/parla/pull/279) by [@marcalexiei](https://github.com/marcalexiei))
+
 ## 0.3.0
 
 ### 💥 Breaking changes

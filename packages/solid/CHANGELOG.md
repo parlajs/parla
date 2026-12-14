@@ -1,5 +1,54 @@
 # @parlajs/solid
 
+## 0.4.0
+
+### 💥 Breaking changes
+
+- What only adapters use moves to `@parlajs/core/adapter` ([#276](https://github.com/parlajs/parla/pull/276) by [@marcalexiei](https://github.com/marcalexiei))
+
+  An adapter builds its instance with `createParlaWith`, and reads the locale on screen with `loadShown` and `loadedShown`. Apps change nothing.
+
+  ```diff
+  - import { createParla, type WrapRich } from '@parlajs/core';
+  - const parla = createParla({ ...options, wrapRich, wrapTag });
+  + import { createParlaWith, type WrapRich } from '@parlajs/core/adapter';
+  + const parla = createParlaWith(options, { wrapRich, wrapTag });
+  ```
+
+- Generated types import and augment `@parlajs/core`, and adapters re-export nothing of it ([#273](https://github.com/parlajs/parla/pull/273) by [@marcalexiei](https://github.com/marcalexiei))
+
+  List `@parlajs/core` in the app's dependencies, import its names from it, and delete `runtime` from `parla.config.ts`.
+
+  ```diff
+    // parla.config.ts
+    export default defineConfig({
+  -   runtime: '@parlajs/react',
+      …
+    });
+  ```
+
+  ```diff
+  - import { matchLocale, textDirection, type Locale } from '@parlajs/react';
+  + import { matchLocale, textDirection, type Locale } from '@parlajs/core';
+    import { useParla } from '@parlajs/react';
+  ```
+
+- `matchLocale(catalog, requested)` takes a list or an `Accept-Language` header, and `parseAcceptLanguage` is internal ([#275](https://github.com/parlajs/parla/pull/275) by [@marcalexiei](https://github.com/marcalexiei))
+
+  Pass the catalog first, and a header as it is: a missing one gives the source locale.
+
+  ```diff
+  - matchLocale(navigator.languages, catalog.locales, catalog.sourceLocale);
+  + matchLocale(catalog, navigator.languages);
+
+  - matchLocale(parseAcceptLanguage(request.headers.get('accept-language')), catalog.locales, catalog.sourceLocale);
+  + matchLocale(catalog, request.headers.get('accept-language'));
+  ```
+
+### 📦 Dependencies
+
+- [`@parlajs/core@0.4.0`](https://github.com/parlajs/parla/releases/tag/%40parlajs%2Fcore%400.4.0)
+
 ## 0.3.0
 
 ### 💥 Breaking changes
