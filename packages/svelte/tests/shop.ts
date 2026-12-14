@@ -1,4 +1,4 @@
-import type { Markup, Namespace, NamespaceKind } from '../src/index.ts';
+import type { Markup, Namespace, NamespaceKind } from '@parlajs/core';
 
 type Loader = Namespace['load'][string];
 

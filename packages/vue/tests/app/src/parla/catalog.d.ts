@@ -1,3 +1,3 @@
-import type { Catalog } from '@parlajs/vue';
+import type { Catalog } from '@parlajs/core';
 
 export declare const catalog: Catalog;

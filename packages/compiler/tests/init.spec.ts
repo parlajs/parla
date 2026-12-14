@@ -104,9 +104,8 @@ export default defineConfig({
     // No `"type": "module"`: Node would read a `.ts` config as CommonJS.
     expect(out).toContain('  created  parla.config.mts');
     put('parla.config.mts', bySource(read('parla.config.mts')));
-    const { diagnostics, config } = await build({ cwd: tmp, write: true });
+    const { diagnostics } = await build({ cwd: tmp, write: true });
     expect(diagnostics).toStrictEqual([]);
-    expect(config.runtime).toBe('@parlajs/react');
     expect(read('src/parla/namespaces/common.d.ts')).toContain('hello(params: { name: ');
   });
 

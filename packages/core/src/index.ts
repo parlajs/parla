@@ -1,8 +1,18 @@
-// What adapters re-export, then what an app without one needs.
-export * from './app.ts';
+export { parseAcceptLanguage } from './acceptLanguage.ts';
+export type {
+  Catalog,
+  FunctionName,
+  FunctionRegistry,
+  Locale,
+  LocaleRegistry,
+  MarkupName,
+  MarkupRegistry,
+} from './catalog.ts';
+export { textDirection } from './direction.ts';
 export { escapeHtml } from './escape.ts';
 export type { Parla, ParlaOptions } from './instance.ts';
-export type { TagRegistry, WrapTag } from './markup.ts';
-export type { Loaded, Translations } from './namespace.ts';
+export type { Markup, TagRegistry, WrapTag } from './markup.ts';
+export { matchLocale } from './match.ts';
+export type { Loaded, Namespace, NamespaceKind, Text, Translations } from './namespace.ts';
 export { createParla } from './parla.ts';
-export type { WrapRich } from './runtime.ts';
+export type { MessageFunction, MessageFunctionInput, WrapRich } from './runtime.ts';

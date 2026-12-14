@@ -1,8 +1,9 @@
+import type { Catalog, Namespace, NamespaceKind } from '@parlajs/core';
 import { createComponent, createMemo, Loading } from 'solid-js';
 import type { Element } from 'solid-js';
 
 import { ParlaProvider, useParla } from '../src/index.ts';
-import type { Catalog, Namespace, NamespaceKind, Parla } from '../src/index.ts';
+import type { Parla } from '../src/index.ts';
 
 // No JSX: Node runs this file as it is, and the browser hydrates it.
 interface NotesMessages<Node> {

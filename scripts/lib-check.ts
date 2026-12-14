@@ -155,7 +155,7 @@ function writeApp(app: string, name: string): void {
     name: `lib-check-${name}`,
     private: true,
     type: 'module',
-    dependencies: { [`@parlajs/${name}`]: '*' },
+    dependencies: { '@parlajs/core': '*', [`@parlajs/${name}`]: '*' },
   });
   write(
     path.join(app, 'parla.config.ts'),
@@ -183,8 +183,9 @@ export const tools = [build, compileMessage, icu, mf2];
   );
   write(
     path.join(app, 'src/usage.ts'),
-    `import { createParla } from '@parlajs/${name}';
-import type { FunctionName, Locale, MarkupName, MessageFunction, Namespace, Translations } from '@parlajs/${name}';
+    `import type { FunctionName, Locale, MarkupName, MessageFunction, Namespace } from '@parlajs/core';
+import { createParla } from '@parlajs/${name}';
+import type { Translations } from '@parlajs/${name}';
 import type { ${node} } from '${from}';
 
 import { catalog } from './parla/catalog.js';

@@ -15,9 +15,6 @@ import type {
 import { createElement, Fragment } from 'react';
 import type { ReactNode } from 'react';
 
-// What apps and generated catalogs import of core.
-export * from '@parlajs/core/app';
-
 /* Core's types with rich text as a `ReactNode`. */
 export type Parla = CoreParla<ReactNode>;
 export type ParlaOptions = CoreParlaOptions<ReactNode>;

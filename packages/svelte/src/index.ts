@@ -1,5 +1,3 @@
-// What apps and generated catalogs import of core.
-export * from '@parlajs/core/app';
 export {
   createParla,
   type Loaded,

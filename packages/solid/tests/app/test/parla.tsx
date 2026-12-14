@@ -1,5 +1,5 @@
+import type { Namespace } from '@parlajs/core';
 import { createParla, ParlaProvider } from '@parlajs/solid';
-import type { Namespace } from '@parlajs/solid';
 import type { Component, Element } from 'solid-js';
 
 import { catalog } from '../src/parla/catalog.js';

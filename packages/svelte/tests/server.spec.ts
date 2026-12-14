@@ -1,9 +1,9 @@
+import type { Catalog } from '@parlajs/core';
 // @vitest-environment node
 import { render } from 'svelte/server';
 import { describe, expect, it, onTestFinished } from 'vitest';
 
 import { createParla } from '../src/index.ts';
-import type { Catalog } from '../src/index.ts';
 
 import Bare from './Bare.svelte';
 import { broken } from './shop.ts';

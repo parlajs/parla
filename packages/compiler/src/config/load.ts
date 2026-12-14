@@ -23,21 +23,6 @@ export function readPackageJson(dir: string): PackageJson | undefined {
   return existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as PackageJson) : undefined;
 }
 
-// The adapters first: an app on one may list core too.
-const RUNTIMES = [
-  '@parlajs/react',
-  '@parlajs/solid',
-  '@parlajs/svelte',
-  '@parlajs/vue',
-  '@parlajs/core',
-];
-
-function detectRuntime(dir: string): string {
-  const pkg = readPackageJson(dir);
-  const deps = { ...pkg?.peerDependencies, ...pkg?.devDependencies, ...pkg?.dependencies };
-  return RUNTIMES.find((name) => name in deps) ?? '@parlajs/core';
-}
-
 /** Each field on its own: a spread would let an `undefined` one replace its default. */
 const resolveUsage = (usage: UsageConfig): Required<UsageConfig> => ({
   include: usage.include,
@@ -80,7 +65,6 @@ export async function loadConfig(cwd: string, configFile?: string): Promise<Reso
     sourceLocale,
     fallbacks,
     outDir,
-    runtime: config.runtime ?? detectRuntime(root),
     functions: checkFunctions(config.functions ?? {}),
     markup: config.markup ?? [],
     formats: config.formats ?? {},

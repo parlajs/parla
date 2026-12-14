@@ -1,4 +1,4 @@
-import type { Namespace, NamespaceKind } from '@parlajs/vue';
+import type { Namespace, NamespaceKind } from '@parlajs/core';
 
 export interface CheckoutKind extends NamespaceKind {
   readonly messages: { cart: { items: (params: { count: number }) => string } };

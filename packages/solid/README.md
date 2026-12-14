@@ -7,8 +7,8 @@
 
 See it run in the [showcase](https://parlajs.github.io/parla-showcase/solid/).
 
-Solid bindings for [Parla](https://github.com/parlajs/parla). Re-exports what an app needs from
-[`@parlajs/core`](../core), with rich text as Solid's `Element`.
+Solid bindings for [Parla](https://github.com/parlajs/parla), with rich text as Solid's `Element`. An
+app imports the rest, such as `matchLocale` and `Locale`, from [`@parlajs/core`](../core).
 
 ```tsx
 import { useParla } from '@parlajs/solid';

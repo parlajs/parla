@@ -1,5 +1,5 @@
+import type { Namespace } from '@parlajs/core';
 import { createParla, ParlaProvider } from '@parlajs/react';
-import type { Namespace } from '@parlajs/react';
 import { render as rtlRender, renderHook as rtlRenderHook } from '@testing-library/react';
 import type {
   RenderHookOptions,

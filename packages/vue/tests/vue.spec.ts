@@ -1,3 +1,4 @@
+import type { Catalog, Markup, Namespace, NamespaceKind } from '@parlajs/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
 import {
@@ -13,14 +14,7 @@ import type { App, Component, PropType, VNode } from 'vue';
 import { renderToString } from 'vue/server-renderer';
 
 import { createParla, ParlaLoad, useLocale, useParla } from '../src/index.ts';
-import type {
-  Catalog,
-  Markup,
-  Namespace,
-  NamespaceKind,
-  Parla,
-  Translations,
-} from '../src/index.ts';
+import type { Parla, Translations } from '../src/index.ts';
 import { install } from '../src/install.ts';
 
 type Loader = Namespace['load'][string];

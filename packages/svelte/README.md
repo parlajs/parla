@@ -7,8 +7,9 @@
 
 See it run in the [showcase](https://parlajs.github.io/parla-showcase/svelte/).
 
-Svelte bindings for [Parla](https://github.com/parlajs/parla). Re-exports what an app needs from
-[`@parlajs/core`](../core), with each tag a snippet and rich text as data that `<Rich>` renders.
+Svelte bindings for [Parla](https://github.com/parlajs/parla), with each tag a snippet and rich text
+as data that `<Rich>` renders. An app imports the rest, such as `matchLocale` and `Locale`, from
+[`@parlajs/core`](../core).
 
 ```svelte
 <script lang="ts">

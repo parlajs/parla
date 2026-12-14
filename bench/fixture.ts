@@ -71,7 +71,7 @@ export function writeFixture(dir: string, root: string): void {
   }
   put(
     path.join(dir, 'parla.config.ts'),
-    `${['icu', 'mf2'].map((f) => `import { ${f} } from '${pathToFileURL(path.join(root, `packages/format-${f}/src/index.ts`)).href}';\n`).join('')}export default { formats: { icu, mf2 }, ...${JSON.stringify({ locales: LOCALES, sourceLocale: 'en', namespaces, runtime: '@parlajs/core', usage: { include: ['src/**/*.{ts,vue,svelte,astro}'], exclude: ['src/parla/**'] } })} };\n`,
+    `${['icu', 'mf2'].map((f) => `import { ${f} } from '${pathToFileURL(path.join(root, `packages/format-${f}/src/index.ts`)).href}';\n`).join('')}export default { formats: { icu, mf2 }, ...${JSON.stringify({ locales: LOCALES, sourceLocale: 'en', namespaces, usage: { include: ['src/**/*.{ts,vue,svelte,astro}'], exclude: ['src/parla/**'] } })} };\n`,
   );
   put(path.join(dir, 'package.json'), '{ "type": "module" }\n');
   writeSources(dir, FILLER_NAMESPACES);

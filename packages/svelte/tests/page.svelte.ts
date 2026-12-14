@@ -1,4 +1,4 @@
-import type { Namespace } from '../src/index.ts';
+import type { Namespace } from '@parlajs/core';
 
 interface Page {
   count: number;
