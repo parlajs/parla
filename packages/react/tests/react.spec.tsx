@@ -1,3 +1,4 @@
+import type { Catalog, Namespace, NamespaceKind } from '@parlajs/core';
 import { act, cleanup, render, renderHook, screen } from '@testing-library/react';
 import { Component, startTransition, StrictMode, Suspense, useLayoutEffect, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -7,7 +8,7 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { Mock } from 'vitest';
 
 import { createParla, ParlaLoad, ParlaProvider, useLocale, useParla } from '../src/index.ts';
-import type { Catalog, Namespace, NamespaceKind, Parla, Translations } from '../src/index.ts';
+import type { Parla, Translations } from '../src/index.ts';
 
 type Loader = Namespace['load'][string];
 

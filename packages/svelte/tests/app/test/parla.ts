@@ -1,5 +1,5 @@
+import type { Namespace } from '@parlajs/core';
 import { createParla } from '@parlajs/svelte';
-import type { Namespace } from '@parlajs/svelte';
 
 import { catalog } from '../src/parla/catalog.js';
 

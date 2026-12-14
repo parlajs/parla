@@ -1,4 +1,4 @@
-import type { Markup, Namespace, NamespaceKind } from '@parlajs/svelte';
+import type { Markup, Namespace, NamespaceKind } from '@parlajs/core';
 
 export interface CheckoutText {
   cart: { items: (params: { count: number }) => string };

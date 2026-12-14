@@ -45,11 +45,6 @@ export interface ParlaConfig<Formats extends string = string> {
   markup?: Array<string>;
   /** Message syntaxes by the name a namespace's `format` gives: `{ icu }` from `@parlajs/format-icu`. */
   formats?: Record<Formats, FormatAdapter>;
-  /**
-   * Module the generated types import and augment: the adapter this package depends on.
-   * Default: the first of `@parlajs/react`, `solid`, `svelte`, `vue` and `core` in `package.json`.
-   */
-  runtime?: string;
   /** Sources whose `t.ns.key` reads `parla check --unused` compares with the catalogs. */
   usage?: UsageConfig;
 }
@@ -77,8 +72,6 @@ export interface ResolvedConfig {
   fallbacks: Record<string, Array<string>>;
   outDir: string;
   namespaces: Array<ResolvedNamespace>;
-  /** Module the generated types import and augment. */
-  runtime: string;
   functions: Record<string, FunctionKind>;
   markup: Array<string>;
   formats: Record<string, FormatAdapter>;

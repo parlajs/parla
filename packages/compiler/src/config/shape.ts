@@ -30,7 +30,6 @@ const CONFIG: Record<string, readonly [Check, string]> = {
   ],
   markup: [arrayOf(isString), 'an array of tag names'],
   formats: [recordOf((f) => isObject(f) && typeof f['parse'] === 'function'), 'imported formats'],
-  runtime: [isString, 'a package name'],
   usage: [isObject, 'an object of { include, exclude, callees }'],
 };
 

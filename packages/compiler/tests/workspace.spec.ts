@@ -46,7 +46,6 @@ async function owner(dir: string, version: string): Promise<void> {
     `${dir}/parla.config.ts`,
     configModule({
       locales: catalog.locales,
-      runtime: '@parlajs/core',
       functions: { shout: 'string' },
       markup: ['strong'],
       namespaces: Object.fromEntries(
@@ -228,7 +227,6 @@ void parla.switchLocale('fr');
       `${app}/parla.config.ts`,
       configModule({
         locales: ['en'],
-        runtime: '@parlajs/core',
         functions: { shout: 'string' },
         markup: ['strong'],
         namespaces: { home: { format: 'icu', path: 'locales/{locale}/home.json' } },

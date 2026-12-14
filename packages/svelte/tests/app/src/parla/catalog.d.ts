@@ -1,3 +1,3 @@
-import type { Catalog } from '@parlajs/svelte';
+import type { Catalog } from '@parlajs/core';
 
 export declare const catalog: Catalog;

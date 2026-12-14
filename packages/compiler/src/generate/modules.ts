@@ -48,7 +48,7 @@ export function namespaceDeclaration(
     'NamespaceKind',
     ...(types.usesText ? ['Text'] : []),
   ];
-  return `${HEADER}import type { ${imported.join(', ')} } from '${config.runtime}';
+  return `${HEADER}import type { ${imported.join(', ')} } from '@parlajs/core';
 
 ${types.code}
 
@@ -92,12 +92,12 @@ export function catalogModule(config: ResolvedConfig): string {
   return `${HEADER}export const catalog = {\n${members.join('')}};\n`;
 }
 
-/** `catalog.d.ts`: the locales, and the registries it adds to the runtime. */
+/** `catalog.d.ts`: the locales, and the registries it adds to core, whichever adapter reads them. */
 export function catalogDeclaration(config: ResolvedConfig): string {
   const registries = [
     registry('LocaleRegistry', config.locales),
     registry('FunctionRegistry', Object.keys(config.functions)),
     registry('MarkupRegistry', config.markup),
   ].join('');
-  return `${HEADER}import type { Catalog } from '${config.runtime}';\n\nexport type Locale = ${localeType(config)};\n\nexport declare const catalog: Catalog & { readonly locales: readonly Locale[]; readonly sourceLocale: ${JSON.stringify(config.sourceLocale)} };\n\ndeclare module '${config.runtime}' {\n${registries}}\n`;
+  return `${HEADER}import type { Catalog } from '@parlajs/core';\n\nexport type Locale = ${localeType(config)};\n\nexport declare const catalog: Catalog & { readonly locales: readonly Locale[]; readonly sourceLocale: ${JSON.stringify(config.sourceLocale)} };\n\ndeclare module '@parlajs/core' {\n${registries}}\n`;
 }

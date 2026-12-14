@@ -469,6 +469,9 @@ importers:
       '@parlajs/compiler':
         specifier: workspace:^
         version: link:../packages/compiler
+      '@parlajs/core':
+        specifier: workspace:^
+        version: link:../packages/core
       '@parlajs/format-icu':
         specifier: workspace:^
         version: link:../packages/format-icu

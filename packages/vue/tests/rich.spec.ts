@@ -1,10 +1,11 @@
+import type { Catalog, Markup, Namespace, NamespaceKind } from '@parlajs/core';
 import { enableAutoUnmount, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it } from 'vitest';
 import { defineComponent, h } from 'vue';
 import type { VNodeChild } from 'vue';
 
 import { createParla, useParla } from '../src/index.ts';
-import type { Catalog, Markup, Namespace, NamespaceKind, ParlaOptions } from '../src/index.ts';
+import type { ParlaOptions } from '../src/index.ts';
 
 interface LegalMessages<Node> {
   terms: (params: { link: Markup<Node> }) => Node;

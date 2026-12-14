@@ -1,8 +1,8 @@
+import type { Catalog, Namespace } from '@parlajs/core';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createParla } from '../src/index.ts';
-import type { Catalog, Namespace } from '../src/index.ts';
 
 import Defaults from './Defaults.svelte';
 import Gate from './Gate.svelte';

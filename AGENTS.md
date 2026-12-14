@@ -56,8 +56,9 @@ Comparisons with other libraries live in `parla-benchmark`, keeping their depend
 - **Each adapter follows its framework's guides**, though the adapters then differ: Vue's instance is a
   plugin, `app.use(parla)`, as Pinia's is; the others take a `ParlaProvider`, Svelte's too, as a
   `setContext` from SvelteKit's `data` warns (`state_referenced_locally`). Each exports `createParla`,
-  `ParlaLoad`, `useParla`, `useLocale`, and of core only what apps and generated catalogs import
-  (`@parlajs/core/app`). What adapters share is in `@parlajs/core/adapter`, which apps never import.
+  `ParlaLoad`, `useParla`, `useLocale` and the types its `Node` changes, and nothing of core's: apps
+  import the rest from `@parlajs/core`. What adapters share is in `@parlajs/core/adapter`, which apps
+  never import.
 - **A route's loader or `<ParlaLoad>` loads; `useParla` reads**: Vue's and Svelte's throws, naming what
   to load, as waiting needs `<Suspense>` or `experimental.async`; React's suspends and Solid's waits.
 - **React's `useParla` throws its promise, never `use`s it**: after a `use` suspends, React warns unless
@@ -103,9 +104,9 @@ Comparisons with other libraries live in `parla-benchmark`, keeping their depend
 - **What the runtime throws or warns goes through `parlaMessage`**, which marks it as Parla's.
 - **`Intl` constructors go through `intl(name)`** in `intl.ts`: Hermes lacks `PluralRules`, and
   the error names the polyfill.
-- **Registries carry what is global**: `catalog.d.ts` augments the runtime the package depends on
-  (an adapter before `@parlajs/core`, or `runtime`), one member per locale, function or tag,
-  so two catalogs in one program add up instead of clashing.
+- **Registries carry what is global**: generated types import and augment `@parlajs/core`, never an
+  adapter, one member per locale, function or tag, so two catalogs in one program add up instead of
+  clashing. An adapter whose tags take more than a callback adds itself to core's `TagRegistry`.
 - **Rich text's type follows the instance**: a namespace's kind reads `this['node']`, and
   `Parla<Node>` picks `Node` (`string` in core, `ReactNode` in `@parlajs/react`). Only markup takes
   `Node` (`XMessages<Node> extends XText`), and a namespace without it has a non-generic kind, so

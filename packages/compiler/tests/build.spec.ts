@@ -318,12 +318,15 @@ parla.loaded([flag ? checkout : common])?.checkout.title();
   });
 });
 
-describe('types for a package that depends on an adapter only', () => {
+describe('types for a package on the React adapter', () => {
   const pkg = path.join(tmp, 'build-test-react');
 
-  it('use the adapter, so rich text is a ReactNode', async () => {
+  it('augment core, and rich text is a ReactNode', async () => {
     rmSync(pkg, { recursive: true, force: true });
-    put(pkg, 'package.json', { name: '@acme/widget', peerDependencies: { '@parlajs/react': '*' } });
+    put(pkg, 'package.json', {
+      name: '@acme/widget',
+      peerDependencies: { '@parlajs/core': '*', '@parlajs/react': '*' },
+    });
     put(
       pkg,
       'parla.config.ts',
@@ -332,13 +335,12 @@ describe('types for a package that depends on an adapter only', () => {
       }),
     );
     put(pkg, 'locales/en/widget.json', { title: 'Widget', terms: 'Read the <link>terms</link>' });
-    const built = await build({ cwd: pkg });
-    expect(built.config.runtime).toBe('@parlajs/react');
+    await build({ cwd: pkg });
     expect(readFileSync(path.join(pkg, 'src/parla/catalog.d.ts'), 'utf8')).toContain(
-      "declare module '@parlajs/react'",
+      "declare module '@parlajs/core'",
     );
     expect(readFileSync(path.join(pkg, 'src/parla/namespaces/widget.d.ts'), 'utf8')).toContain(
-      "from '@parlajs/react';",
+      "from '@parlajs/core';",
     );
 
     put(
@@ -376,7 +378,7 @@ useParla(some).t.widget.title();
 describe('types for a package on the Solid adapter', () => {
   const pkg = path.join(tmp, 'build-test-solid');
 
-  it('augment it, so rich text is a Solid Element and `t()` proves its namespaces loaded', async () => {
+  it('augment core, and rich text is a Solid Element and `t()` proves its namespaces loaded', async () => {
     rmSync(pkg, { recursive: true, force: true });
     put(pkg, 'package.json', {
       name: '@acme/widget',
@@ -397,7 +399,7 @@ describe('types for a package on the Solid adapter', () => {
     const built = await build({ cwd: pkg });
     expect(built.diagnostics).toStrictEqual([]);
     expect(readFileSync(path.join(pkg, 'src/parla/catalog.d.ts'), 'utf8')).toContain(
-      "declare module '@parlajs/solid'",
+      "declare module '@parlajs/core'",
     );
 
     put(
@@ -406,7 +408,8 @@ describe('types for a package on the Solid adapter', () => {
       `import type { Element } from 'solid-js';
 import { createParla as createReact } from '@parlajs/react';
 import { createParla, useLocale, useParla } from '@parlajs/solid';
-import type { Locale, Parla, Translations } from '@parlajs/solid';
+import type { Parla, Translations } from '@parlajs/solid';
+import type { Locale } from '@parlajs/core';
 import { catalog } from './parla/catalog.js';
 import { widget } from './parla/namespaces/widget.js';
 const { t } = useParla([widget]);
@@ -465,11 +468,14 @@ declare const link: Snippet<[Snippet]>;
 t.widget.terms({ link: (children) => children });
 `,
     },
-  ])('augment @parlajs/$name, so rich text is a $node', async (adapter) => {
+  ])('augment core, and on @parlajs/$name rich text is a $node', async (adapter) => {
     const { name, node, from, link, tags } = adapter;
     const pkg = path.join(tmp, `build-test-${name}`);
     rmSync(pkg, { recursive: true, force: true });
-    put(pkg, 'package.json', { name: '@acme/widget', dependencies: { [`@parlajs/${name}`]: '*' } });
+    put(pkg, 'package.json', {
+      name: '@acme/widget',
+      dependencies: { '@parlajs/core': '*', [`@parlajs/${name}`]: '*' },
+    });
     put(
       pkg,
       'parla.config.ts',
@@ -483,7 +489,6 @@ t.widget.terms({ link: (children) => children });
     put(pkg, 'locales/it/widget.json', messages);
     const built = await build({ cwd: pkg });
     expect(built.diagnostics).toStrictEqual([]);
-    expect(built.config.runtime).toBe(`@parlajs/${name}`);
     put(
       pkg,
       'src/usage.ts',

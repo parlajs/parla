@@ -1,3 +1,4 @@
+import type { Catalog, Namespace, NamespaceKind } from '@parlajs/core';
 import { render } from '@solidjs/web';
 import type { JSX } from '@solidjs/web';
 import { createMemo, createSignal, Errored, flush, Loading, Show } from 'solid-js';
@@ -5,7 +6,7 @@ import type { Element } from 'solid-js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createParla, ParlaLoad, ParlaProvider, useLocale, useParla } from '../src/index.ts';
-import type { Catalog, Namespace, NamespaceKind, Parla, Translations } from '../src/index.ts';
+import type { Parla, Translations } from '../src/index.ts';
 
 type Loader = Namespace['load'][string];
 

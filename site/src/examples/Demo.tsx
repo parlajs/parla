@@ -1,6 +1,6 @@
 'use client';
+import type { Locale } from '@parlajs/core';
 import { ParlaProvider, useLocale } from '@parlajs/react';
-import type { Locale } from '@parlajs/react';
 import { Suspense, useState } from 'react';
 import type { ReactNode } from 'react';
 

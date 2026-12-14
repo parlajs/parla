@@ -9,8 +9,8 @@ import MinVersion from '../../../../components/MinVersion.astro';
 
 <PackageManagers add="@parlajs/svelte @parlajs/core" />
 
-Requires <MinVersion of="svelte" /> or later. Re-exports what an app needs from [`@parlajs/core`](/core/api), with rich text
-typed as data that `<Rich>` renders.
+Requires <MinVersion of="svelte" /> or later. Rich text is typed as data that `<Rich>` renders. An
+app imports the rest, such as `matchLocale` and `Locale`, from [`@parlajs/core`](/core/api).
 
 ## Setup
 
