@@ -6,10 +6,15 @@ description: Catalogs, the compiler and core; then your framework's adapter.
 import PackageManagers from '../../components/PackageManagers.astro';
 import MinVersion from '../../components/MinVersion.astro';
 
+_Parla_ (/ˈparla/, "PAR-lah") is Italian for "speaks". The [launch post](/blog/2026-12-03-introducing-parla)
+tells why it exists and what it borrows from other libraries.
+
 An app needs <MinVersion of="typescript" /> or later. The compiler runs on <MinVersion of="node" /> or later.
 
+:::caution
 Parla is `0.x`: a minor release may break, and its changelog says what to change. Upgrade
 the `@parlajs/*` packages together, then run `parla build` again.
+:::
 
 ## `parla init`
 

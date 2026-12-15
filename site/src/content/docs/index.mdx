@@ -8,7 +8,7 @@ editUrl: false
 lastUpdated: false
 ---
 
-import { Aside } from '@astrojs/starlight/components';
+import { Aside, Icon } from '@astrojs/starlight/components';
 
 import FeatureCard from '../../components/FeatureCard.astro';
 import HomeLogo from '../../components/HomeLogo.astro';
@@ -34,7 +34,18 @@ One API, per-locale lazy loading, ICU and MessageFormat 2.
 
 <div className="home-buttons">
 
-[Getting started](/getting-started) [Overview](/overview) <a href={showcase}>Showcase</a>
+<a href="/getting-started">
+  <Icon name="rocket" />
+  <span>Getting started</span>
+</a>
+<a href={showcase}>
+  <Icon name="laptop" />
+  <span>Showcase</span>
+</a>
+<a href="/comparison">
+  <Icon name="analytics" />
+  <span>Comparison</span>
+</a>
 
 </div>
 
@@ -43,10 +54,6 @@ One API, per-locale lazy loading, ICU and MessageFormat 2.
 <HeroArt />
 
 </div>
-
-<Aside type="caution">
-  Experimental (`0.x`). New: [Introducing Parla](/blog/2026-12-03-introducing-parla).
-</Aside>
 
 <div className="home-cards">
   <FeatureCard icon="pencil" title="Typed rich text" href="/core/rich-text">
@@ -69,28 +76,66 @@ One API, per-locale lazy loading, ICU and MessageFormat 2.
   </FeatureCard>
 </div>
 
-## Try it
+<Aside type="caution">
+  Experimental (`0.x`). New: [Introducing Parla](/blog/2026-12-03-introducing-parla).
+</Aside>
 
-<div className="home-try">
+## Write it, call it, see it
 
-```ts
-import { createParla } from '@parlajs/core';
+<div className="home-steps">
 
-import { catalog } from './parla/catalog.js';
-import { home } from './parla/namespaces/home.js';
+<div>
 
-const parla = createParla({
-  catalog,
-  markup: { strong: (c) => `<b>${c}</b>` },
-});
-const t = await parla.load([home]);
+<div className="home-step-head">
 
-t.home.greeting({ name: 'Ada' });
-t.home.cart.items({ count: 3 }); // count: number
-t.home.terms({ link: (c) => `<a href="/terms">${c}</a>` });
+### Write it
+
+An ICU message here; MF2 works too.
+
+</div>
+
+```json title="locales/en/home.json" reference="site/locales/en/home.json" wrap
+
 ```
 
+</div>
+
+<div>
+
+<div className="home-step-head">
+
+### Call it
+
+Its params, typed from the message.
+
+</div>
+
+```tsx title="Cart.tsx" wrap
+const { t } = useParla([home]);
+
+t.home.greeting({ name: 'Ada' });
+t.home.cart.items({ count }); // count: number
+t.home.terms({ link: (c) => <a href="/terms">{c}</a> });
+
+t.home.terms(); // type error: link is required
+t.shop.title(); // type error: shop is not loaded
+```
+
+</div>
+
+<div>
+
+<div className="home-step-head">
+
+### See it
+
+In each locale, switched live.
+
+</div>
+
 <HomeDemo client:visible />
+
+</div>
 
 </div>
 

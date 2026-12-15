@@ -1,12 +1,15 @@
 .home {
-  --parla-accent: light-dark(#2563eb, #60a5fa);
-
   max-width: 68rem;
   margin-inline: auto;
 }
 
 .home > * + * {
   margin-top: 1.5rem;
+}
+
+/* Room for the last row's tails. */
+.home > .home-cards + * {
+  margin-top: 2.5rem;
 }
 
 .home h2 {
@@ -40,13 +43,16 @@
   text-wrap: balance;
 }
 
-.home-buttons p {
+.home-buttons {
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem;
 }
 
 .home-buttons a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
   padding: 0.5rem 1.125rem;
   border: 1px solid color-mix(in oklab, currentColor 20%, transparent);
   border-radius: 0.5rem;
@@ -93,18 +99,78 @@
   }
 }
 
-.home-try {
+.home-steps {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
-  gap: 1.5rem;
+  gap: 2rem 1.5rem;
+  counter-reset: step;
 }
 
-.home-try > * {
+@media (width >= 60rem) {
+  .home-steps {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  /* The line from one step's badge to the next one's. */
+  .home-steps > :not(:last-child)::after {
+    content: '';
+    position: absolute;
+    top: 1rem;
+    left: calc(50% + 1.5rem);
+    right: -50%;
+    border-top: 1px solid var(--sl-color-gray-5);
+  }
+}
+
+/* One gap under each heading: Starlight's margins differ between a code block and the demo. */
+.home-steps > * {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 1rem;
   min-width: 0;
+  margin: 0;
+  counter-increment: step;
 }
 
-.home-try .parla-demo {
+.home-steps > * > *,
+.home-steps .parla-demo,
+.home-step-head > * {
   margin: 0;
+}
+
+.home-step-head {
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+  text-align: center;
+}
+
+.home-step-head::before {
+  content: counter(step);
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  margin-bottom: 0.5rem;
+  border: 1px solid var(--parla-accent);
+  border-radius: 50%;
+  font-weight: 600;
+  color: var(--parla-accent);
+  background: color-mix(in oklab, var(--parla-accent) 12%, transparent);
+}
+
+/* Starlight pads a heading for its anchor link, which pulled the centred title off the badge. */
+.home-step-head h3 {
+  padding-inline-end: 0;
+  font-size: var(--sl-text-lg);
+}
+
+.home-step-head .sl-anchor-link {
+  display: none;
+}
+
+.home-step-head p {
+  color: var(--sl-color-gray-3);
 }
 
 .home-frameworks {
@@ -131,7 +197,7 @@
 }
 
 /* The logo's bubble: a layer for the tail's edge, one for its slope over the border it opens. */
-.home-frameworks li::after {
+:is(.home-frameworks li, .feature-card)::after {
   content: '';
   position: absolute;
   top: 100%;
@@ -142,7 +208,7 @@
     linear-gradient(var(--card-tail), var(--card-tail)) left / 1px 100% no-repeat,
     linear-gradient(
       to bottom right,
-      var(--sl-color-bg) calc(50% - 1.5px),
+      var(--card-fill, var(--sl-color-bg)) calc(50% - 1.5px),
       var(--card-tail) calc(50% - 1px) 50%,
       transparent calc(50% + 0.5px)
     );
@@ -167,6 +233,7 @@
   font-weight: 600;
   line-height: 1;
   text-decoration: none;
+  color: var(--icon-color);
 }
 
 /* The whole tile is the link. */

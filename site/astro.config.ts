@@ -42,8 +42,9 @@ export default defineConfig({
     ),
     '/adapters/react-testing': `${base}/adapters/react/testing/`,
     '/adapters/nextjs': `${base}/adapters/react/nextjs/`,
-    '/why': `${base}/overview/`,
     '/migrating': `${base}/migrating/i18next/`,
+    // The docs' first page: the showcase links here, so it can change without a showcase release
+    '/land': `${base}/getting-started/`,
   },
   markdown: {
     processor: unified({

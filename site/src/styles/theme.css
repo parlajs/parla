@@ -27,6 +27,7 @@
 
   /* The showcase's sky, which marks the section in both sites' header links. */
   --parla-sky: #38bdf8;
+  --parla-accent: light-dark(#2563eb, #60a5fa);
 }
 
 :root[data-theme='light'] {
@@ -57,4 +58,15 @@
 .sl-markdown-content :is(h1, h2, h3, h4),
 h1#_top {
   font-weight: 500;
+}
+
+/* The accent is black or white, so links take the home's blue to stand out from text. */
+.sl-markdown-content a:not(:where(.not-content *, .feature-card, .home-frameworks *)) {
+  color: var(--parla-accent);
+  text-decoration-color: color-mix(in oklab, var(--parla-accent) 40%, transparent);
+  text-underline-offset: 0.2em;
+}
+
+.sl-markdown-content a:not(:where(.not-content *, .feature-card, .home-frameworks *)):hover {
+  text-decoration-color: currentColor;
 }

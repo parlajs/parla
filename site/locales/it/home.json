@@ -1,7 +1,7 @@
 {
-  "greeting": "Ciao, {$name}!",
+  "greeting": "Ciao, {name}!",
   "cart": {
-    "items": ".input {$count :number}\n.match $count\n0 {{Il carrello è vuoto}}\none {{{$count} articolo}}\n* {{{$count} articoli}}"
+    "items": "{count, plural, =0 {Il carrello è vuoto} one {# articolo} other {# articoli}}"
   },
-  "terms": "Accetta i {#link}termini{/link}, {#strong}oggi{/strong}."
+  "terms": "Accetta i <link>termini</link>, <strong>oggi</strong>."
 }

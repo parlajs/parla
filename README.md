@@ -88,7 +88,7 @@ pnpm parla init   # config, catalogs, .gitignore; prints what is left
 pnpm install && pnpm validate
 ```
 
-Parla is built with the help of AI coding tools.
+Parla is built with love and the help of AI coding tools.
 
 ## License
 
