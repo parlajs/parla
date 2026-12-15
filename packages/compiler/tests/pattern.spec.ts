@@ -97,6 +97,19 @@ console.log(JSON.stringify([
     ]);
   });
 
+  it('reads each config’s folder while another config loads', () => {
+    put('parla.config.ts', config(`fromPattern('locales/{locale}/{namespace}.json', icu)`));
+    put('other/parla.config.ts', config(`fromPattern('{locale}/{namespace}.json', icu)`));
+    put('other/en/other.json', {});
+    // `other` is cached: its second load sets and clears the folder while the first config loads.
+    expect(
+      run(`const load = async (dir: string): Promise<Array<string>> =>
+  (await loadConfig(dir)).namespaces.map((ns) => ns.name);
+await load(at('other'));
+console.log(JSON.stringify(await Promise.all([load(import.meta.dirname), load(at('other'))])));`),
+    ).toStrictEqual([['app', 'extra', 'scope_audit'], ['other']]);
+  });
+
   it('names the file whose name is no identifier, unless an entry of its own lists it', async () => {
     put('locales/en/scope-audit.json', {});
     put('parla.config.ts', config(`fromPattern('locales/{locale}/{namespace}.json', icu)`));
