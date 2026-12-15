@@ -8,15 +8,22 @@ import type { FormatAdapter, NamespaceConfig } from './config.ts';
 
 // On `globalThis`: a config may import another copy of this package than the one loading it.
 const ROOT = Symbol.for('@parlajs/compiler/config-root');
-const scope = globalThis as { [ROOT]?: string | undefined };
+/** Settles once the last config import queued has ended. */
+const QUEUE = Symbol.for('@parlajs/compiler/config-queue');
+const scope = globalThis as { [ROOT]?: string | undefined; [QUEUE]?: Promise<undefined> };
 
-/** Has `fromPattern` read patterns from `root` while `load` imports a config. */
+/** Has `fromPattern` read patterns from `root` while `load` imports a config, one at a time. */
 export async function inConfigRoot<T>(root: string, load: () => Promise<T>): Promise<T> {
+  const previous = scope[QUEUE];
+  const done = Promise.withResolvers<undefined>();
+  scope[QUEUE] = done.promise;
+  await previous;
   scope[ROOT] = root;
   try {
     return await load();
   } finally {
     scope[ROOT] = undefined;
+    done.resolve(undefined);
   }
 }
 
