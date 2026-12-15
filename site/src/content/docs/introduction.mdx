@@ -1,0 +1,31 @@
+---
+title: What is Parla?
+description: Where the name comes from, why Parla exists, and what it does.
+---
+
+import { showcase } from '../../site.ts';
+
+_Parla_ (/ˈparla/, "PAR-lah") is Italian for "speaks". It is type-safe i18n for TypeScript, with one
+API for React, Solid, Svelte and Vue: TypeScript checks the keys, the params and what has loaded.
+
+The [launch post](/blog/2026-12-03-introducing-parla) tells why Parla exists and what it borrows
+from other libraries.
+
+## Features
+
+- **[Typed loading](/core/loading)**: `t` has only the namespaces that loaded; reading another is a
+  type error.
+- **[Params from the message](/core/plurals-and-selects)**: a plural's number, a select's params per
+  branch.
+- **[Typed rich text](/core/rich-text)**: each tag is a typed param, and the message returns your
+  framework's nodes.
+- **[Lazy per locale](/core/namespaces)**: one chunk per locale and namespace; an app ships what it
+  imports.
+- **[No flash on switch](/core/switching-locale)**: `switchLocale` loads first, then switches.
+- **[ICU](/formats/icu) and [MF2](/formats/mf2)**: the syntax is picked per namespace.
+- **[Monorepos](/core/monorepos)**: one package owns each namespace; the others import it.
+
+## Learn more
+
+- [Comparison](/comparison): Parla next to other i18n libraries.
+- <a href={showcase}>Showcase</a>: every feature running, in each framework.
