@@ -427,7 +427,7 @@ importers:
         specifier: 3.5.47
         version: 3.5.47(typescript@7.0.2)
 
-  packages/x18n-plugin:
+  packages/x18n-plugin-parla:
     dependencies:
       '@parlajs/compiler':
         specifier: workspace:^

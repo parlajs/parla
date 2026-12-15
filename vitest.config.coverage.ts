@@ -26,7 +26,7 @@ export default mergeConfig(
             functions: 100,
             branches: 97,
           },
-          'packages/x18n-plugin/src/**': {
+          'packages/x18n-plugin-parla/src/**': {
             lines: 98,
             statements: 98,
             functions: 100,

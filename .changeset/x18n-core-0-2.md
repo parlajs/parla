@@ -1,5 +1,5 @@
 ---
-'@parlajs/x18n-plugin': minor
+'x18n-plugin-parla': minor
 ---
 
 feat!: the plugin needs `@x18n/core` ^0.2.0

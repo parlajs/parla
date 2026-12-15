@@ -78,9 +78,9 @@ pnpm parla init   # config, catalogs, .gitignore; prints what is left
 
 ### Tooling
 
-| Package                                        | Version                                        |                                 |
-| ---------------------------------------------- | ---------------------------------------------- | ------------------------------- |
-| [`@parlajs/x18n-plugin`](packages/x18n-plugin) | [![npm][npmX18nPluginBadge]][npmX18nPluginURL] | [x18n](https://x18n.dev) plugin |
+| Package                                           | Version                                        |                                 |
+| ------------------------------------------------- | ---------------------------------------------- | ------------------------------- |
+| [`x18n-plugin-parla`](packages/x18n-plugin-parla) | [![npm][npmX18nPluginBadge]][npmX18nPluginURL] | [x18n](https://x18n.dev) plugin |
 
 ## Development
 
@@ -114,5 +114,5 @@ Parla is built with the help of AI coding tools.
 [npmSvelteURL]: https://npmx.dev/package/@parlajs/svelte
 [npmVueBadge]: https://npmx.dev/api/registry/badge/version/@parlajs/vue
 [npmVueURL]: https://npmx.dev/package/@parlajs/vue
-[npmX18nPluginBadge]: https://npmx.dev/api/registry/badge/version/@parlajs/x18n-plugin
-[npmX18nPluginURL]: https://npmx.dev/package/@parlajs/x18n-plugin
+[npmX18nPluginBadge]: https://npmx.dev/api/registry/badge/version/x18n-plugin-parla
+[npmX18nPluginURL]: https://npmx.dev/package/x18n-plugin-parla

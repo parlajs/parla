@@ -13,20 +13,20 @@ Rules for agents in this repo. Pending work lives in `.claude/scratch/` (untrack
 
 ## Layout
 
-| Path                   |                                                            |
-| ---------------------- | ---------------------------------------------------------- |
-| `packages/core`        | Runtime: locale state, lazy loading, `Intl`                |
-| `packages/react`       | `ParlaProvider`, `useParla`, `useLocale`                   |
-| `packages/solid`       | Solid 2 adapter                                            |
-| `packages/svelte`      | Svelte 5 adapter                                           |
-| `packages/vue`         | Vue 3 adapter                                              |
-| `packages/compiler`    | `parla` CLI and Vite plugin: catalogs → typed namespaces   |
-| `packages/format-icu`  | ICU → MF2 data model                                       |
-| `packages/format-mf2`  | MF2 → MF2 data model                                       |
-| `packages/x18n-plugin` | x18n plugin: catalogs, `t.ns.key()` usages, params, checks |
-| `scripts/`             | Repo tooling (`validate.ts`), via `tsconfig.scripts.json`  |
-| `bench/`               | Benchmarks against `main`, via `vitest.config.bench.ts`    |
-| `site/`                | Docs (Starlight), deployed by a release or by `site.yml`   |
+| Path                         |                                                            |
+| ---------------------------- | ---------------------------------------------------------- |
+| `packages/core`              | Runtime: locale state, lazy loading, `Intl`                |
+| `packages/react`             | `ParlaProvider`, `useParla`, `useLocale`                   |
+| `packages/solid`             | Solid 2 adapter                                            |
+| `packages/svelte`            | Svelte 5 adapter                                           |
+| `packages/vue`               | Vue 3 adapter                                              |
+| `packages/compiler`          | `parla` CLI and Vite plugin: catalogs → typed namespaces   |
+| `packages/format-icu`        | ICU → MF2 data model                                       |
+| `packages/format-mf2`        | MF2 → MF2 data model                                       |
+| `packages/x18n-plugin-parla` | x18n plugin: catalogs, `t.ns.key()` usages, params, checks |
+| `scripts/`                   | Repo tooling (`validate.ts`), via `tsconfig.scripts.json`  |
+| `bench/`                     | Benchmarks against `main`, via `vitest.config.bench.ts`    |
+| `site/`                      | Docs (Starlight), deployed by a release or by `site.yml`   |
 
 Comparisons with other libraries live in `parla-benchmark`, keeping their dependencies out of here.
 
@@ -185,7 +185,7 @@ pnpm site:dev         # docs site; `site:build` builds it
   under its type's section.
 - **Pre-1.0, breaking is `minor`.** Each package releases on its own version, so an entry names only
   the packages it changes, but a breaking one names its dependents as `minor` too (core's the
-  adapters, the compiler's `@parlajs/x18n-plugin`): Changesets gives them only a `patch`, which
+  adapters, the compiler's `x18n-plugin-parla`): Changesets gives them only a `patch`, which
   reaches apps still on the old version.
 - **A tooling-only change may skip one**: ask the owner.
 
@@ -199,7 +199,7 @@ TypeScript **7.x**, `oxlint-tsgolint` on the same major; strict flags in `tsconf
 - **Never widen a signature for a test; adapt the test.**
 - **Consumers may keep `skipLibCheck: false`**: so does this repo, every type test, and
   `lint:lib-check`, which type-checks the built packages and a generated catalog as an app per adapter would.
-- **Named exports only**, but `@parlajs/x18n-plugin` default-exports its plugin: x18n's JSON and
+- **Named exports only**, but `x18n-plugin-parla` default-exports its plugin: x18n's JSON and
   YAML configs load a plugin by name.
 - **Build configs set `noCheck`**: a green build proves nothing.
 

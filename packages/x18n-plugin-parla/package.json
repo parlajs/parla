@@ -1,5 +1,5 @@
 {
-  "name": "@parlajs/x18n-plugin",
+  "name": "x18n-plugin-parla",
   "version": "0.4.0",
   "description": "x18n plugin for Parla: catalogs from parla.config.ts, t.ns.key usages, ICU and MF2 params.",
   "keywords": [
@@ -26,7 +26,7 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/parlajs/parla.git",
-    "directory": "packages/x18n-plugin"
+    "directory": "packages/x18n-plugin-parla"
   },
   "files": [
     "build",
