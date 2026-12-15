@@ -24,7 +24,6 @@ export const sidebar = [
   {
     label: 'Introduction',
     items: [
-      { label: 'Overview', slug: 'overview' },
       {
         label: 'Getting started',
         slug: 'getting-started',
