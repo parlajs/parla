@@ -8,10 +8,10 @@ allowBuilds:
   lefthook: true
 
 catalog:
-  '@vitest/coverage-v8': 5.1.1
+  '@vitest/coverage-v8': 5.1.2
   happy-dom: 21.0.4
-  oxfmt: 0.78.0
-  vitest: 5.1.1
+  oxfmt: 0.82.0
+  vitest: 5.1.2
 
 # Deliberately stricter than pnpm's 1440 default (3 days vs 1)
 minimumReleaseAge: 4320
@@ -21,8 +21,6 @@ minimumReleaseAgeExclude:
   - '@marcalexiei/oxfmt-config'
   - '@marcalexiei/oxlint-config'
   - changesets-changelog-github-conventional
-  # Fixes #194's warnings; remove once it is three days old
-  - '@astrojs/starlight@0.43.3'
 
 # Reject a version with weaker publish trust evidence than an earlier one.
 trustPolicy: no-downgrade
