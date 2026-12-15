@@ -24,6 +24,7 @@ export const sidebar = [
   {
     label: 'Introduction',
     items: [
+      { label: 'What is Parla?', slug: 'introduction' },
       {
         label: 'Getting started',
         slug: 'getting-started',

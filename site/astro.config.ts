@@ -44,7 +44,7 @@ export default defineConfig({
     '/adapters/nextjs': `${base}/adapters/react/nextjs/`,
     '/migrating': `${base}/migrating/i18next/`,
     // The docs' first page: the showcase links here, so it can change without a showcase release
-    '/land': `${base}/getting-started/`,
+    '/land': `${base}/introduction/`,
   },
   markdown: {
     processor: unified({
