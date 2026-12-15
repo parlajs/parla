@@ -1,5 +1,13 @@
 # @parlajs/compiler
 
+## 0.5.1
+
+### 🐛 Fixes
+
+- `fromPattern` reads its own config's folder when two config loads overlap, as two rebuilds of the Vite plugin may ([#290](https://github.com/parlajs/parla/pull/290) by [@marcalexiei](https://github.com/marcalexiei))
+
+- **deps:** Update oxc-parser to ^0.162.0 ([#288](https://github.com/parlajs/parla/pull/288) by [@marcalexiei](https://github.com/marcalexiei))
+
 ## 0.5.0
 
 ### 💥 Breaking changes

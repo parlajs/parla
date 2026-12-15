@@ -1,0 +1,11 @@
+# x18n-plugin-parla
+
+## 0.1.0
+
+### ✨ Features
+
+- First release, replacing `@parlajs/x18n-plugin` ([#291](https://github.com/parlajs/parla/pull/291) by [@marcalexiei](https://github.com/marcalexiei))
+
+### 📦 Dependencies
+
+- [`@parlajs/compiler@0.5.1`](https://github.com/parlajs/parla/releases/tag/%40parlajs%2Fcompiler%400.5.1)
