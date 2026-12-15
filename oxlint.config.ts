@@ -164,7 +164,7 @@ export default defineConfig({
         'scripts/**',
         'bench/**',
         'packages/compiler/src/**',
-        'packages/x18n-plugin/src/**',
+        'packages/x18n-plugin-parla/src/**',
       ],
       ...nodeConfig,
     },

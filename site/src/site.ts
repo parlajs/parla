@@ -112,7 +112,7 @@ export const sidebar = [
   {
     label: 'Tooling',
     items: [
-      { label: '@parlajs/x18n-plugin', slug: 'tooling/x18n' },
+      { label: 'x18n-plugin-parla', slug: 'tooling/x18n' },
       { label: 'knip', slug: 'tooling/knip' },
     ],
   },

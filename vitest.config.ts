@@ -12,7 +12,7 @@ export default defineConfig({
       'packages/solid/vitest.config.ts',
       'packages/svelte/vitest.config.ts',
       'packages/vue/vitest.config.ts',
-      'packages/x18n-plugin/vitest.config.ts',
+      'packages/x18n-plugin-parla/vitest.config.ts',
     ],
   },
 });
