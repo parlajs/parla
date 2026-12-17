@@ -25,8 +25,7 @@
     "validate": "node scripts/validate.ts",
     "pack:all": "pnpm run build:packages && rm -rf .packs && pnpm -r --filter \"./packages/*\" exec pnpm pack --pack-destination ../../.packs",
     "release": "pnpm run build:packages && changeset publish",
-    "release:version": "changeset version && changesets-changelog-github-conventional format",
-    "release:tag": "node scripts/check-published.ts && changeset git-tag"
+    "release:version": "changeset version && changesets-changelog-github-conventional format"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "0.18.5",

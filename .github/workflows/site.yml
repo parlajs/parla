@@ -2,7 +2,7 @@ name: Site
 
 on:
   workflow_dispatch:
-  # by release.yml, so the site documents what is on npm
+  # by release-tags.yml, so the site documents what is on npm
   workflow_call:
   pull_request:
     branches:
