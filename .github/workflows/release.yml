@@ -23,8 +23,8 @@ env:
 
 jobs:
   # No app token and no `id-token`: everything the packages are built with runs here.
-  build:
-    name: Build
+  prepare:
+    name: Prepare
     runs-on: ubuntu-26.04
     timeout-minutes: 10
 
@@ -67,8 +67,8 @@ jobs:
 
   version:
     name: Version
-    needs: build
-    if: ${{ needs.build.outputs.mode == 'version' }}
+    needs: prepare
+    if: ${{ needs.prepare.outputs.mode == 'version' }}
 
     environment: release-npm # where the release helper's credentials live
 
@@ -115,8 +115,8 @@ jobs:
   # No app token: release-tags.yml creates the tags later.
   publish:
     name: Publish
-    needs: build
-    if: ${{ needs.build.outputs.mode == 'publish' }}
+    needs: prepare
+    if: ${{ needs.prepare.outputs.mode == 'publish' }}
 
     environment: release-npm
 
@@ -139,10 +139,10 @@ jobs:
           cache: false
           ignore-scripts: true
 
-      # The tarballs as `build` packed them: nothing is built here.
+      # The tarballs as `prepare` packed them: nothing is built here.
       - name: Stage on npm
         uses: changesets/action/publish@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
         with:
-          pack-dir-artifact-id: ${{ needs.build.outputs.tarballs }}
+          pack-dir-artifact-id: ${{ needs.prepare.outputs.tarballs }}
           create-github-releases: false
           push-git-tags: false
