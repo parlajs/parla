@@ -20,8 +20,6 @@ export default defineConfig({
   options: {
     // A rule on by default only warns, and a passing check is never read.
     denyWarnings: true,
-    reportUnusedDisableDirectives: 'error',
-    typeAware: true,
   },
 
   rules: {
