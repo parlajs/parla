@@ -75,9 +75,6 @@ export default defineConfig({
     // A module exports next to what it defines, so its shape reads top to bottom.
     'import/exports-last': 'off',
 
-    // oxfmt writes hex digits in lowercase.
-    'unicorn/number-literal-case': 'off',
-
     // The code generator builds JS source line by line, which reads better skipping than nesting.
     'no-continue': 'off',
 
@@ -201,13 +198,6 @@ export default defineConfig({
       // The adapter specs render into happy-dom.
       files: ['packages/*/tests/**'],
       ...domConfig,
-    },
-    {
-      // An ambient declaration file states a module's shape; it imports nothing itself.
-      files: ['**/*.d.ts'],
-      rules: {
-        'import/unambiguous': 'off',
-      },
     },
   ],
 });
