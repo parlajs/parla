@@ -32,9 +32,9 @@ export function createInstance<Node>(options: ParlaOptions<Node> & Render<Node>)
   const reads = new Map<string, Reads>();
   // What `loaded` may return: what this instance loaded or retained.
   const asked = new Set<number>();
-  // What switches load: each retain's list, and what `load` loaded since its last retain.
+  // What switches load: each retain's list, and what `load` loaded since its last retain, with its locales.
   let held: Set<ReadonlyArray<number>> | undefined;
-  const loose = new Map<number, Locale>();
+  const loose = new Map<number, ReadonlyArray<Locale>>();
   let switches = 0;
   // Ends the running switch's wait, so it stops or recomputes what is missing.
   let wake: (() => void) | undefined;
@@ -159,8 +159,10 @@ export function createInstance<Node>(options: ParlaOptions<Node> & Render<Node>)
       const target = known(locale ?? parla.locale);
       const read = readOrLoad(list, target);
       // Kept for switches until a later `retain` of them is released: a route's loader loads for a component.
+      const only = [target];
       for (const [, id] of fresh ?? resolveList(list)) {
-        loose.set(id, target);
+        const asking = loose.get(id) ?? only;
+        loose.set(id, asking.includes(target) ? asking : [...asking, target]);
       }
       fresh = undefined;
       let promise: Promise<object> = read;
@@ -183,9 +185,13 @@ export function createInstance<Node>(options: ParlaOptions<Node> & Render<Node>)
       const ids = resolveList(list).map(([, id]) => id);
       for (const id of ids) {
         asked.add(id);
-        const locale = loose.get(id) as Locale;
         // Its release ends what an earlier `load` kept, once downloaded: a route's may not be yet.
-        if (isLoaded(id, locale) || !started(id, locale)) {
+        const loading = (loose.get(id) ?? []).filter(
+          (locale) => !isLoaded(id, locale) && started(id, locale),
+        );
+        if (loading.length > 0) {
+          loose.set(id, loading);
+        } else {
           loose.delete(id);
         }
       }
