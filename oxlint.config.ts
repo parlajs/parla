@@ -72,9 +72,6 @@ export default defineConfig({
     // Off, each for a reason this repository owns
     // ---------------------------------------------------------------------------
 
-    // A module exports next to what it defines, so its shape reads top to bottom.
-    'import/exports-last': 'off',
-
     // The code generator builds JS source line by line, which reads better skipping than nesting.
     'no-continue': 'off',
 
