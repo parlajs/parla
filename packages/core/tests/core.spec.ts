@@ -491,6 +491,32 @@ describe(createParla, () => {
     expect(parla.loaded([slow])).toBeDefined();
   });
 
+  it('keeps what a load still downloads when a later one in another locale failed', async () => {
+    const { common } = makeNamespaces();
+    let attempts = 0;
+    const [slow, download] = heldIn(
+      {
+        ...common,
+        load: {
+          ...common.load,
+          it: async (): Promise<MessageModule> => {
+            attempts += 1;
+            return attempts === 1 ? Promise.reject(new Error('offline')) : common.load.it();
+          },
+        },
+      },
+      'en',
+    );
+    const parla = createParla({ catalog });
+    const route = parla.load([slow]);
+    await expect(parla.load([slow], 'it')).rejects.toThrow('offline');
+    parla.retain([slow])();
+    download.resolve(undefined);
+    await route;
+    await expect(parla.switchLocale('it')).resolves.toBe(true);
+    expect(parla.loaded([slow])).toBeDefined();
+  });
+
   it('keeps a namespace while one retain of it holds, however often another is released', async () => {
     const { common, calls } = makeNamespaces();
     const parla = createParla({ catalog });
