@@ -70,7 +70,9 @@ jobs:
     needs: prepare
     if: ${{ needs.prepare.outputs.mode == 'version' }}
 
-    environment: release-npm # where the release helper's credentials live
+    environment:
+      name: release-npm # where the release helper's credentials live
+      deployment: false
 
     runs-on: ubuntu-26.04
     timeout-minutes: 10
