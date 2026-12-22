@@ -229,7 +229,7 @@ describe(build, () => {
       "import type { Markup, Namespace, NamespaceKind, Text } from '@parlajs/core';",
     );
     expect(dts).toContain('  /** Checkout */\n  title: Text;');
-    expect(dts).toContain('items(params: { count: number }): string;');
+    expect(dts).toContain('items(params: { count: number | bigint }): string;');
     expect(dts).toContain('terms(params: { link: Markup<Node> }): Node;');
     expect(dts).toContain(
       "export interface CheckoutKind extends NamespaceKind {\n  readonly messages: CheckoutMessages<this['node']>;\n}",
@@ -264,7 +264,7 @@ import { german } from '../../other/src/parla/namespaces/german.js';
 declare const parla: Parla;
 const t = await parla.load([checkout, common]);
 export const title: Text = t.checkout.title;
-export const ok: string[] = [t.checkout.title(), t.checkout.cart.items({ count: 2 }), t.checkout.total({ amount: 3 }), t.common.greeting({ name: 'Ada' })];
+export const ok: string[] = [t.checkout.title(), t.checkout.cart.items({ count: 2 }), t.checkout.cart.items({ count: 2n }), t.checkout.total({ amount: 3 }), t.common.greeting({ name: 'Ada' })];
 // @ts-expect-error a plain message takes no params
 t.checkout.title({});
 // @ts-expect-error count must be a number
@@ -1365,7 +1365,7 @@ describe('a translation against its source', () => {
       diagnostics.map((d) => `${d.code}:${d.namespace}:${d.locale}:${d.key}:${d.message}`),
     ).toStrictEqual([
       'invalid-resource:app:en:size:expected a string or an object, got number',
-      'param-mismatch:app:it:count:$n is Date | number here but number in the source',
+      'param-mismatch:app:it:count:$n is Date | number here but number | bigint in the source',
       'param-mismatch:app:it:hi:uses markup "b", which the source message does not have',
       'param-mismatch:app:it:plain:uses $name, which the source message does not have',
       'param-mismatch:app:it:part:needs $part when $kind is another value, but the source does not',

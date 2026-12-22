@@ -8,7 +8,7 @@ export function paramType(kinds: ReadonlyArray<ParamKind>): string {
     return 'ReadonlyArray<string>';
   }
   if (kinds.some((k) => k.kind === 'number')) {
-    return 'number';
+    return 'number | bigint';
   }
   if (kinds.some((k) => k.kind === 'date')) {
     return 'Date | number';
