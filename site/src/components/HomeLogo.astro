@@ -13,7 +13,7 @@ const cutout = icon.slice(outline.length);
 
 <div class="home-brand">
   <button type="button" class="home-babble">
-    <svg viewBox="0 -8 318.5 126" role="img" aria-label="Parla" class="home-logo">
+    <svg viewBox="0 -8 362 126" role="img" aria-label="Parla" class="home-logo">
       <defs>
         <clipPath id="home-head"><path d="M0 0H120V120H75V63H53V55H39V35H0Z" /></clipPath>
         <clipPath id="home-upper-lip"><path d="M0 35H39.5V55H0Z" /></clipPath>
@@ -27,7 +27,8 @@ const cutout = icon.slice(outline.length);
       </defs>
       <g class="home-bubble"><path d={outline} mask="url(#home-mouth)" /></g>
       <path d={wordmark} class="home-wordmark" />
-      <text x="130" y="79" class="home-word" aria-hidden="true"></text>
+      <g transform="translate(130)" class="home-letters" aria-hidden="true"></g>
+      <text x="130" y="82" class="home-script" aria-hidden="true"></text>
     </svg>
   </button>
 </div>
@@ -41,9 +42,8 @@ const cutout = icon.slice(outline.length);
     watchBrand(brand);
   }
   const logo = document.querySelector<HTMLElement>('.home-babble');
-  const word = document.querySelector<SVGTextElement>('.home-word');
-  if (logo && word) {
-    babbleOnClick({ logo, word });
+  if (logo) {
+    babbleOnClick(logo);
   }
 </script>
 
@@ -70,7 +70,9 @@ const cutout = icon.slice(outline.length);
   }
 
   .home-logo {
-    aspect-ratio: 318.5 / 126;
+    aspect-ratio: 362 / 126;
+    /* A word may be longer than the wordmark */
+    overflow: visible;
     fill: var(--parla-accent);
   }
 
@@ -99,13 +101,26 @@ const cutout = icon.slice(outline.length);
     transform-origin: 51px 55px;
   }
 
-  .home-word {
-    font-size: 68px;
-    font-weight: 700;
+  .home-wordmark,
+  .home-letters {
+    fill: none;
+    stroke: var(--parla-accent);
+    stroke-width: 9.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  /* A light weight, its corners rounded by a stroke: a bold one fills Japanese and Arabic in */
+  .home-script {
+    font-size: 72px;
+    font-weight: 300;
+    stroke: var(--parla-accent);
+    stroke-width: 3.5;
+    stroke-linejoin: round;
   }
 
   .home-babble[data-speaking] .home-wordmark,
-  .home-babble:not([data-speaking]) .home-word {
+  .home-babble:not([data-speaking]) :is(.home-letters, .home-script) {
     visibility: hidden;
   }
 

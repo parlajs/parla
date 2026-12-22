@@ -1,19 +1,19 @@
+import { drawWord } from './letters.ts';
 import { SAY, speaks } from './speaks.ts';
 
 interface Word {
   readonly lang: string;
   readonly text: string;
+  /** What is written, where not all that is said. */
+  readonly written?: string;
   readonly pitch?: number;
 }
 
-const scream: Word = { lang: 'it', text: 'aaaaaaaaaaaaa', pitch: 2 };
+const scream: Word = { lang: 'it', text: 'aaaaaaaaaaaaa', written: 'aaaaaaa', pitch: 2 };
 
 /** Clicks within `RAGE` ms that make the logo scream. */
 const SCREAM_AT = 5;
 const RAGE = 1500;
-
-/** The wordmark's width in the logo's units: a word is narrowed as the wordmark is, and squeezed into it. */
-const WORDMARK = 182.5;
 
 const SHOW = 2000;
 
@@ -63,20 +63,18 @@ function say(
   speechSynthesis.speak(utterance);
 }
 
-function write(word: SVGTextElement, { lang, text }: Word): void {
-  word.removeAttribute('textLength');
-  // The wordmark is narrower than Geist: its own name sets the ratio
-  word.textContent = 'PARLA';
-  const narrow = WORDMARK / word.getComputedTextLength();
-  word.setAttribute('lang', lang);
-  word.textContent = text.toLocaleUpperCase(lang);
-  const width = Math.min(word.getComputedTextLength() * narrow, WORDMARK);
-  word.setAttribute('textLength', String(width));
-  word.setAttribute('lengthAdjust', 'spacingAndGlyphs');
+/** Writes the word as the wordmark is drawn, or in a font for a script without drawn letters. */
+function write(logo: HTMLElement, { lang, text, written = text }: Word): void {
+  const shout = written.toLocaleUpperCase(lang);
+  const drawn = drawWord(shout);
+  logo.querySelector('.home-letters')?.replaceChildren(...drawn);
+  const word = logo.querySelector('.home-script');
+  word?.setAttribute('lang', lang);
+  word?.replaceChildren(drawn.length > 0 ? '' : shout);
 }
 
 /** The logo's easter egg: "parla" is Italian for "speaks", so a click says it in the bubble's language. */
-export function babbleOnClick({ logo, word }: { logo: HTMLElement; word: SVGTextElement }): void {
+export function babbleOnClick(logo: HTMLElement): void {
   const bubble = logo.querySelector('.home-bubble');
   const lips = {
     upper: logo.querySelector('.home-upper-lip'),
@@ -96,7 +94,7 @@ export function babbleOnClick({ logo, word }: { logo: HTMLElement; word: SVGText
     const [lang, text, syllables] = speaks[last];
     const screaming = recent.length >= SCREAM_AT;
     const spoken = screaming ? scream : { lang, text };
-    write(word, spoken);
+    write(logo, spoken);
     logo.dataset.speaking = '';
 
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
