@@ -1,5 +1,27 @@
 # @parlajs/compiler
 
+## 0.6.0
+
+### ✨ Features
+
+- Locales whose chunks are the same share one ([#315](https://github.com/parlajs/parla/pull/315) by [@marcalexiei](https://github.com/marcalexiei))
+
+  A namespace a locale has no message of no longer ships a copy of its fallback's. A borrowed plural names its language only where the two languages' rules pick another variant, so English text in an Italian page needs no code of its own. Run `parla build` again.
+
+### 🐛 Fixes
+
+- A number param takes a `bigint`, which the runtime already formats ([#312](https://github.com/parlajs/parla/pull/312) by [@marcalexiei](https://github.com/marcalexiei))
+
+  A custom `'number'` function may get one too: `Number(value)` where `Intl` takes numbers only. Run `parla build` again.
+
+- `:time` and `:date` keep the `numberingSystem` and `hourCycle` of the variable they format ([#311](https://github.com/parlajs/parla/pull/311) by [@marcalexiei](https://github.com/marcalexiei))
+
+  `.input {$d :datetime hourCycle=h23} {{{$d :time}}}` dropped them. Run `parla build` again.
+
+- A plural selects by the number `scale` writes ([#310](https://github.com/parlajs/parla/pull/310) by [@marcalexiei](https://github.com/marcalexiei))
+
+  `{$n :number scale=100}` with `n: 0.01` wrote "1 points". Run `parla build` again.
+
 ## 0.5.1
 
 ### 🐛 Fixes

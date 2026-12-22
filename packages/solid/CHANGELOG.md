@@ -1,5 +1,11 @@
 # @parlajs/solid
 
+## 0.4.1
+
+### 📦 Dependencies
+
+- [`@parlajs/core@0.5.0`](https://github.com/parlajs/parla/releases/tag/%40parlajs%2Fcore%400.5.0)
+
 ## 0.4.0
 
 ### 💥 Breaking changes
