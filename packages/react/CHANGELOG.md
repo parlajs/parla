@@ -1,5 +1,17 @@
 # @parlajs/react
 
+## 0.4.1
+
+### 🐛 Fixes
+
+- `<ParlaLoad>` shows its children as soon as they load ([#314](https://github.com/parlajs/parla/pull/314) by [@marcalexiei](https://github.com/marcalexiei))
+
+  It suspended, and React holds what a `<Suspense>` reveals until its fallback has shown for 300 ms. A reset error boundary also loads again at once.
+
+### 📦 Dependencies
+
+- [`@parlajs/core@0.5.0`](https://github.com/parlajs/parla/releases/tag/%40parlajs%2Fcore%400.5.0)
+
 ## 0.4.0
 
 ### 💥 Breaking changes

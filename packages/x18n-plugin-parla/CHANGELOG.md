@@ -1,5 +1,11 @@
 # x18n-plugin-parla
 
+## 0.1.1
+
+### 📦 Dependencies
+
+- [`@parlajs/compiler@0.6.0`](https://github.com/parlajs/parla/releases/tag/%40parlajs%2Fcompiler%400.6.0)
+
 ## 0.1.0
 
 ### ✨ Features

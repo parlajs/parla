@@ -1,5 +1,11 @@
 # @parlajs/vue
 
+## 0.5.1
+
+### 📦 Dependencies
+
+- [`@parlajs/core@0.5.0`](https://github.com/parlajs/parla/releases/tag/%40parlajs%2Fcore%400.5.0)
+
 ## 0.5.0
 
 ### 💥 Breaking changes
