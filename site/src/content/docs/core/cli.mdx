@@ -42,11 +42,11 @@ parla --version         the compiler's version
 
 ## What `build` writes
 
-| `outDir/`                     |                                                        |
-| ----------------------------- | ------------------------------------------------------ |
-| `catalog.js`, `.d.ts`         | Locales and source locale; types the app's locales     |
-| `namespaces/{ns}.js`, `.d.ts` | The namespace object to import, and its message types  |
-| `messages/{locale}/{ns}.js`   | One chunk per locale × namespace, loaded by `import()` |
+| `outDir/`                     |                                                                                                     |
+| ----------------------------- | --------------------------------------------------------------------------------------------------- |
+| `catalog.js`, `.d.ts`         | Locales and source locale; types the app's locales                                                  |
+| `namespaces/{ns}.js`, `.d.ts` | The namespace object to import, and its message types                                               |
+| `messages/{locale}/{ns}.js`   | One chunk per locale × namespace, loaded by `import()`; locales whose chunks are the same share one |
 
 ## Without Vite
 

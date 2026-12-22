@@ -83,6 +83,8 @@ Comparisons with other libraries live in `parla-benchmark`, keeping their depend
   compares ICU with `intl-messageformat` and MF2 with `messageformat`.
 - **Borrowed text keeps its language's plural rules** (`locale` in a selector's options), and the
   page's numbers and dates.
+- **Locales whose code is the same share a chunk**, so a partial locale ships only what it changes. A
+  borrowed plural names its language only where the two languages' rules pick apart.
 - **A chunk exports `(($) => accessor)`**, one object literal; `$`'s members are short because every
   chunk repeats them. The parentheses make V8 compile it once: lazily it parses the chunk twice.
 - **A group past 127 keys is one literal**, which V8 builds as a dictionary ~20× faster than as 200

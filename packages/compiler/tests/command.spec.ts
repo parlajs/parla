@@ -272,19 +272,20 @@ describe('parla', () => {
     fixture();
     const built = await parla('build');
     expect(built.run.code).toBe(0);
-    expect(summary(built.out.at(-1))).toMatch(/^parla build: .* · 2 warnings · 6 files written$/);
+    expect(summary(built.out.at(-1))).toMatch(/^parla build: .* · 2 warnings · 5 files written$/);
     put('locales/en/app.json', { a: 'A', b: 'B', c: '{oops' });
     const broken = await parla('build');
     expect(broken.run.code).toBe(1);
     expect(broken.out[0]).toMatch(/^error {3}\[invalid-syntax\] app › en › c:/);
-    expect(summary(broken.out.at(-1))).toMatch(/· 1 error · 2 warnings · 3 files written$/);
+    expect(summary(broken.out.at(-1))).toMatch(/· 1 error · 2 warnings · 2 files written$/);
   });
 
   it('counts the files a build removed', async () => {
     fixture();
+    put('locales/it/app.json', { a: 'A it', b: 'B it', c: 'C it' });
     await parla('build');
     put('parla.config.ts', CONFIG.replace(`"it"`, `"en-GB"`));
-    put('locales/en-GB/app.json', { a: 'A', b: 'B', c: 'C' });
+    put('locales/en-GB/app.json', { a: 'A', b: 'B', c: 'Sea' });
     const { out } = await parla('build');
     expect(summary(out.at(-1))).toMatch(/ · \d+ files written · 1 removed$/);
   });

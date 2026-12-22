@@ -41,3 +41,6 @@ comes from, but not of a base's child that borrows only from its bases and the s
 
 A borrowed message keeps its own language's plural rules: English in a Japanese page says "1 item".
 Its numbers and dates are the page's.
+
+A locale with no message of a namespace loads its fallback's chunk, unless a borrowed plural needs
+another rule than the page's.
