@@ -4,24 +4,36 @@ description: The App Router, with the request's locale on the server and in the 
 ---
 
 import PackageManagers from '../../../../components/PackageManagers.astro';
+import MinVersion from '../../../../components/MinVersion.astro';
 
 <PackageManagers
-  add="@parlajs/react @parlajs/core"
-  dev="@parlajs/compiler @parlajs/format-mf2 concurrently"
+  add="@parlajs/react @parlajs/core @parlajs/next"
+  dev="@parlajs/compiler @parlajs/format-mf2"
 />
 
-[`parla init`](/getting-started#parla-init) sees `next` and prints these steps. Next.js has no Vite,
-so the CLI builds the catalogs, before Next does, and `concurrently` runs the watcher beside it on any
-system:
+[`parla init`](/getting-started#parla-init) sees `next` and prints these steps. `withParla` builds the
+catalogs before `next dev`, `next build` and `next typegen`, and in dev again on every change:
 
-```json
-{
-  "scripts": {
-    "dev": "parla build && concurrently -k \"parla build --watch\" \"next dev\"",
-    "build": "parla build && next build"
-  }
-}
+```ts
+// next.config.ts
+import { withParla } from '@parlajs/next/plugin';
+
+export default withParla({ reactStrictMode: true });
 ```
+
+It takes a config object or function and returns a function, so it goes outside plugins that take an
+object: `withParla(withMDX(config))`. A catalog error fails `next build`, and is only logged in dev.
+It needs <MinVersion of="next" /> or later.
+
+`next start` loads `next.config.ts` too: `@parlajs/next` is a dependency, and the compiler, which only
+builds need, a dev one.
+
+| Option   |                                                                                                                |
+| -------- | -------------------------------------------------------------------------------------------------------------- |
+| `root`   | Folder holding the config; default the working directory. An owner package's, in a [monorepo](/core/monorepos) |
+| `config` | Config file, relative to `root`                                                                                |
+
+Where the command names the app's folder, as `next dev web` does, set `root: import.meta.dirname`.
 
 A package without `"type": "module"`, as `create-next-app` makes, names the config
 `parla.config.mts`. Add `src/parla/` to `.gitignore`.

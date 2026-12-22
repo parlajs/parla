@@ -50,8 +50,8 @@ parla --version         the compiler's version
 
 ## Without Vite
 
-Any bundler with `import()` works. Run the compiler beside it, with `concurrently` on any system, and
-`parla check --strict` in CI:
+Next.js has [its own plugin](/adapters/react/nextjs). Any other bundler with `import()` works: run the
+compiler beside it, with `concurrently` on any system, and `parla check --strict` in CI:
 
 ```json
 {
@@ -138,7 +138,7 @@ before `tsc`, which a clean checkout fails until something writes `outDir`:
 
 ## From code
 
-`@parlajs/compiler` exports `build`, `loadConfig`, `compileMessage`, `defineConfig` and the
+`@parlajs/compiler` exports `build`, `runBuild`, `loadConfig`, `compileMessage`, `defineConfig` and the
 `FormatAdapter` type:
 
 ```ts
@@ -148,3 +148,12 @@ const { diagnostics, written } = await build({ cwd: 'packages/i18n', write: fals
 ```
 
 `unused: true` is `check --unused`, and `gaps: true` is `check --gaps`.
+
+`runBuild` is for a bundler's plugin: it also logs the diagnostics, and rejects on a catalog error.
+With `watch: true` it only logs them, and rebuilds on every change until `close()`:
+
+```ts
+import { runBuild } from '@parlajs/compiler';
+
+const { close } = await runBuild({ cwd: 'packages/i18n', watch: true, logger: console });
+```

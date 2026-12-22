@@ -5,6 +5,7 @@
 
 import root from '../../package.json' with { type: 'json' };
 import compiler from '../../packages/compiler/package.json' with { type: 'json' };
+import next from '../../packages/next/package.json' with { type: 'json' };
 import react from '../../packages/react/package.json' with { type: 'json' };
 import solid from '../../packages/solid/package.json' with { type: 'json' };
 import svelte from '../../packages/svelte/package.json' with { type: 'json' };
@@ -26,6 +27,7 @@ const typescript = Object.keys(root.devDependencies)
 
 const MIN_VERSIONS = {
   astro: `Astro ${floor(compiler.peerDependencies.astro)}`,
+  next: `Next.js ${floor(next.peerDependencies.next)}`,
   node: `Node ${floor(compiler.engines.node)}`,
   react: `React ${floor(react.peerDependencies.react)}`,
   solid: `Solid ${floor(solid.peerDependencies['solid-js'])}`,

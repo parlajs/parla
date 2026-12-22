@@ -21,7 +21,7 @@ In the app's folder:
 
 It writes `parla.config.ts`, a `locales/{locale}/common.json` per locale, the `src/parla/` line of
 `.gitignore` and the [rules for AI agents](/agents), never over a file that exists. Then it prints the packages to install, for the framework in
-`package.json`, the Vite plugin to add, and `parla build` before a `tsc` in the `build` script. `--locales` lists the locales, `en` if left out; `--format icu` picks ICU over MF2; `--catalogs` another folder.
+`package.json`, the Vite or Next.js plugin to add, and `parla build` before a `tsc` in the `build` script. `--locales` lists the locales, `en` if left out; `--format icu` picks ICU over MF2; `--catalogs` another folder.
 
 ## By hand
 
@@ -58,8 +58,8 @@ export default defineConfig({
 A namespace's format is the syntax its catalogs use: [MF2](/formats/mf2), [ICU](/formats/icu) from
 `@parlajs/format-icu`, or [your own](/formats/writing-an-adapter).
 
-`vite.config.ts`: add the plugin beside your framework's. It rebuilds on every catalog change; without
-Vite, run [`parla build`](/core/cli#without-vite):
+`vite.config.ts`: add the plugin beside your framework's. It rebuilds on every catalog change; Next.js has
+[its own](/adapters/react/nextjs); without either, run [`parla build`](/core/cli#without-vite):
 
 ```ts
 import { parla } from '@parlajs/compiler/vite';
