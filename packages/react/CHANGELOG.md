@@ -1,5 +1,11 @@
 # @parlajs/react
 
+## 0.4.2
+
+### 📦 Dependencies
+
+- [`@parlajs/core@0.6.0`](https://github.com/parlajs/parla/releases/tag/%40parlajs%2Fcore%400.6.0)
+
 ## 0.4.1
 
 ### 🐛 Fixes
