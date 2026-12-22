@@ -677,6 +677,35 @@ describe('MF2, against messageformat', () => {
     expect(run(mf2, { source, params: { n: 0.29 } })).toBe('exact');
   });
 
+  it.each([
+    [
+      '.input {$n :number scale=100} .match $n one {{{$n} point}} * {{{$n} points}}',
+      0.01,
+      '1 point',
+    ],
+    [
+      '.input {$n :number scale=100} .match $n one {{{$n} point}} * {{{$n} points}}',
+      1,
+      '100 points',
+    ],
+    // 0.29 * 100 is 28.999999999999996.
+    ['.input {$n :number scale=100} .match $n 29 {{exact}} * {{{$n}}}', 0.29, 'exact'],
+    ['.input {$n :integer scale=100} .match $n 1 {{exact}} * {{{$n}}}', 0.014, 'exact'],
+    ['.input {$n :percent scale=0.01} .match $n 29 {{exact}} * {{{$n}}}', 29, 'exact'],
+    [
+      '.input {$n :number scale=$by} .match $n one {{{$n} point}} * {{{$n} points}}',
+      0.1,
+      '1 point',
+    ],
+    [
+      '.input {$n :number scale=10} .input {$by :number} .match $n $by 1 10 {{both}} * * {{{$n}}}',
+      0.1,
+      'both',
+    ],
+  ])('selects by the scaled number: %s of %d', (source, n, expected) => {
+    expect(run(mf2, { source, params: { n, by: 10 } })).toBe(expected);
+  });
+
   it('keeps :date styles, and hour12 on a styled time', () => {
     expect(dated('{$d :date style=full}')).toBe('Sunday, November 29, 2026');
     expect(dated('{$d :time style=medium hour12=false}')).toBe('13:05:09');
