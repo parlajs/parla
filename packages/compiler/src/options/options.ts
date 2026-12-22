@@ -2,7 +2,7 @@ import type { Model } from 'messageformat';
 
 import { dateOptions } from './date.ts';
 import type { Options } from './literal.ts';
-import { DATES, NUMBERS } from './names.ts';
+import { DATES, NUMBERS, SETTINGS } from './names.ts';
 import { numberOptions } from './number.ts';
 
 // An `Intl` object per message made a build 7 times slower.
@@ -46,9 +46,7 @@ export function inheritedOptions(from: Model.FunctionRef, to: string): Options {
     return Object.fromEntries(entries);
   }
   return Object.hasOwn(DATES, to) && Object.hasOwn(DATES, from.name)
-    ? Object.fromEntries(
-        entries.filter(([k]) => k === 'calendar' || k === 'timeZone' || k === 'hour12'),
-      )
+    ? Object.fromEntries(entries.filter(([k]) => SETTINGS.includes(k)))
     : {};
 }
 

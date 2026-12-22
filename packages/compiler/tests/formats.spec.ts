@@ -718,6 +718,15 @@ describe('MF2, against messageformat', () => {
     expect(dated('{$d :date timeZone=|Asia/Tokyo|}')).toBe('Nov 29, 2026');
   });
 
+  it('hands a date its numbering system and hour cycle under another function', () => {
+    const settings = 'numberingSystem=arab hourCycle=h23';
+    expect(dated(`.input {$d :datetime ${settings}} {{{$d :time}}}`)).toBe('١٣:٠٥');
+    expect(dated(`.input {$d :datetime ${settings}} {{{$d :date}}}`)).toBe('Nov ٢٩, ٢٠٢٦');
+    expect(dated(`.input {$d :datetime ${settings}} {{{$d :time numberingSystem=latn}}}`)).toBe(
+      '13:05',
+    );
+  });
+
   it.each([
     ['{$n :number sparkle=1}', ':number has no option "sparkle"'],
     ['{$n :number minimumFractionDigits=999}', ':number: minimumFractionDigits'],
