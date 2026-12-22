@@ -107,5 +107,5 @@ await parla.switchLocale('de');
 In an adapter, a tag's callback returns its nodes: `(c) => <a href="/terms">{c}</a>` in React and Solid,
 `h('a', …)` in Vue, where a component with a `<slot />` also does. In Svelte a tag takes a snippet,
 which renders its children with `{@render children()}`.
-A key from data: `at(t.orders.status, code)?.() ?? code`, with `at` from `@parlajs/core`.
+A key from data: `lookup(t.orders.status, code)?.() ?? code`, with `lookup` from `@parlajs/core`.
 There is no `setLocale`, no `t('key')`, no `ready` flag and no barrel of namespaces.

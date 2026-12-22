@@ -87,15 +87,15 @@ declare const status: 'open' | 'closed';
 t.orders.status[status]();
 ```
 
-For any string, `at` returns the message, or `undefined` when the catalog has none:
+For any string, `lookup` returns the message, or `undefined` when the catalog has none:
 
 ```ts
-import { at } from '@parlajs/core';
+import { lookup } from '@parlajs/core';
 
-const label = at(t.orders.status, code)?.() ?? code;
+const label = lookup(t.orders.status, code)?.() ?? code;
 ```
 
-It reads a group too, so a path is one `at` per level: `at(at(t.form.field, name), 'label')?.()`.
+It reads a group too, so a path is one `lookup` per level: `lookup(lookup(t.form.field, name), 'label')?.()`.
 Keys are strings: pass a number as `String(n)`.
 
 A catalog has no arrays: a list is a group keyed `0`, `1`, …, which `Object.values` reads in numeric

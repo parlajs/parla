@@ -1,6 +1,6 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
 
-import { at } from '../src/index.ts';
+import { lookup } from '../src/index.ts';
 import type { Text } from '../src/index.ts';
 
 const orders = {
@@ -18,20 +18,18 @@ const orders = {
 };
 
 const text = (field: string, key: string): string | undefined =>
-  at(at(orders.field, field), key)?.();
+  lookup(lookup(orders.field, field), key)?.();
 
-describe(at, () => {
+describe(lookup, () => {
   it('reads the message under a key from data, or falls back', () => {
-    expect(['open', 'lost', ''].map((code) => at(orders.status, code)?.() ?? code)).toStrictEqual([
-      'Open',
-      'lost',
-      '',
-    ]);
+    expect(
+      ['open', 'lost', ''].map((code) => lookup(orders.status, code)?.() ?? code),
+    ).toStrictEqual(['Open', 'lost', '']);
   });
 
   it('reads own keys only: an API may send any string', () => {
     for (const key of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
-      expect(at(orders.status, key)).toBeUndefined();
+      expect(lookup(orders.status, key)).toBeUndefined();
     }
   });
 
@@ -45,15 +43,15 @@ describe(at, () => {
 
   it('types what a key may hold: groups are walked, messages called', () => {
     const [key = ''] = Object.keys(orders.status);
-    expectTypeOf(at(orders.status, key)).toEqualTypeOf<Text | undefined>();
-    expectTypeOf(at(at(orders.field, key), key)).toEqualTypeOf<Text | undefined>();
+    expectTypeOf(lookup(orders.status, key)).toEqualTypeOf<Text | undefined>();
+    expectTypeOf(lookup(lookup(orders.field, key), key)).toEqualTypeOf<Text | undefined>();
     // oxlint-disable-next-line typescript/no-confusing-void-expression -- the type is what is tested
-    expectTypeOf(at(orders.status.open, key)).toEqualTypeOf<undefined>();
+    expectTypeOf(lookup(orders.status.open, key)).toEqualTypeOf<undefined>();
     // Any of them may be the one, so the call passes the params of all.
-    expect(at(orders.summary, key)?.({ count: 2, days: 3 })).toBe('2 open');
+    expect(lookup(orders.summary, key)?.({ count: 2, days: 3 })).toBe('2 open');
     // @ts-expect-error -- `late` needs its days
-    at(orders.summary, key)?.({ count: 2 });
+    lookup(orders.summary, key)?.({ count: 2 });
     // @ts-expect-error -- the catalog may have none
-    expect(() => at(orders.status, 'lost')()).toThrow(TypeError);
+    expect(() => lookup(orders.status, 'lost')()).toThrow(TypeError);
   });
 });
