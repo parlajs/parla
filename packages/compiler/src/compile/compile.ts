@@ -95,6 +95,10 @@ class MessageCompiler {
     return raw;
   }
 
+  private scale(value: Model.Literal | Model.VariableRef): string {
+    return value.type === 'literal' ? literalValue(value.value) : `Number(${this.variable(value)})`;
+  }
+
   private resolved(fn: Model.FunctionRef): Model.Options {
     if (this.custom.has(fn.name)) {
       return fn.options ?? {};
@@ -216,7 +220,8 @@ class MessageCompiler {
         if (b.param) {
           this.record(b.param, { kind: 'number' });
         }
-        const raw = selected(b.fn.name, b.raw);
+        const { scale } = b.fn.options ?? {};
+        const raw = selected(b.fn.name, { raw: b.raw, scale: scale && this.scale(scale) });
         return { numeric: true, raw, options: this.plural(b.fn, { msg, at: i }) };
       }
       if (b.fn.name === 'string') {
