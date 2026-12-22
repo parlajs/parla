@@ -64,6 +64,9 @@ Comparisons with other libraries live in `parla-benchmark`, keeping their depend
   to load, as waiting needs `<Suspense>` or `experimental.async`; React's suspends and Solid's waits.
 - **React's `useParla` throws its promise, never `use`s it**: after a `use` suspends, React warns unless
   the next render calls `use` again, which stops a synchronous `act` once namespaces are loaded.
+- **React's `<ParlaLoad>` renders its fallback itself**, as React holds what a `<Suspense>` reveals until
+  its fallback has shown for 300 ms. It suspends only on a server, in hydration, and once its children
+  show, to keep their state.
 - **A switch shows no fallback**: `switchLocale` loads first, and `pending`/`error` report it.
 - **An adapter whose framework may hold an update back passes `loadShown` and `loadedShown`, from
   `@parlajs/core/adapter`, the locale on screen**, from its own state: `parla.locale` is ahead of it
