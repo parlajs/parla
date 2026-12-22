@@ -59,7 +59,7 @@ createParla({
 }
 ```
 
-Its kind types the param: `'string'`, `'number'`, `'date'` (a `Date` or a timestamp) or `'list'`
+Its kind types the param: `'string'`, `'number'` (or a `bigint`), `'date'` (a `Date` or a timestamp) or `'list'`
 (an array of strings). A function gets `{ value, options, locale, locales }`; pass `locales`, the
 locale then its fallbacks, to `Intl`. An option is the text the message writes, `digits=04` as `'04'`, or its param's value. `createParla` requires every declared function. Built-in names cannot be redefined.
 

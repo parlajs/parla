@@ -198,7 +198,7 @@ describe('ICU', () => {
 
   it('infers parameter types', () => {
     expect(compile('icu', '{count, plural, one {# item} other {# items}}').sig).toBe(
-      '(params: { count: number }): string',
+      '(params: { count: number | bigint }): string',
     );
     expect(compile('icu', '{g, select, a {A} b {B} other {C}}').sig).toBe(
       '<G extends string>(params: { g: "a" | "b" | "other" | Other<G> }): string',
@@ -290,7 +290,7 @@ describe(signature, () => {
         '{g, select, male {{n, plural, one {# {x}} other {#}}} other {{n, number} {y}}}',
       ).sig,
     ).toBe(
-      '<G extends string>(params: { g: "male"; n: number; x: string | number } | { g: "other"; n: number; y: string | number } | { g: Other<G>; n: number; x: string | number; y: string | number }): string',
+      '<G extends string>(params: { g: "male"; n: number | bigint; x: string | number } | { g: "other"; n: number | bigint; y: string | number } | { g: Other<G>; n: number | bigint; x: string | number; y: string | number }): string',
     );
     // MF2's `other` is a key like any.
     expect(compile('mf2', '.input {$g :string}\n.match $g\nother {{{$x}}}\n* {{{$y}}}').sig).toBe(
@@ -300,14 +300,16 @@ describe(signature, () => {
     const later =
       '.input {$n :number}\n.input {$g :string}\n.match $n $g\none a {{{$x}}}\n* * {{{$y}}}';
     expect(compile('mf2', later).sig).toBe(
-      '<G extends string>(params: { g: "a"; n: number; x: string | number; y: string | number } | { g: "other"; n: number; y: string | number } | { g: Other<G>; n: number; x: string | number; y: string | number }): string',
+      '<G extends string>(params: { g: "a"; n: number | bigint; x: string | number; y: string | number } | { g: "other"; n: number | bigint; y: string | number } | { g: Other<G>; n: number | bigint; x: string | number; y: string | number }): string',
     );
     // Where each `*` of the select has a twin with `a`, `a` decides alone after a plural or in one.
     for (const source of [
       '{n, plural, one {1} other {#}} {g, select, a {{x}} other {{y}}}',
       '{n, plural, one {{g, select, a {{x}} other {{y}}}} other {{g, select, a {{x}} other {#}}}}',
     ]) {
-      expect(compile('icu', source).sig).toContain('{ g: "a"; n: number; x: string | number } |');
+      expect(compile('icu', source).sig).toContain(
+        '{ g: "a"; n: number | bigint; x: string | number } |',
+      );
     }
   });
 
@@ -349,7 +351,7 @@ describe('MF2', () => {
     expect(run('mf2', src, { count: 0 })).toBe('No items');
     expect(run('mf2', src, { count: 1 })).toBe('1 item');
     expect(run('mf2', src, { count: 7 })).toBe('7 items');
-    expect(compile('mf2', src).sig).toBe('(params: { count: number }): string');
+    expect(compile('mf2', src).sig).toBe('(params: { count: number | bigint }): string');
   });
 
   it('matches on several selectors', () => {
@@ -462,7 +464,9 @@ one * {{{#i}x{$m}k2{/i}}}
     const local = '.local $d = {$digits :number}\n{{{$n :number minimumFractionDigits=$d}}}';
     expect(compile('mf2', local).info.params.has('digits')).toBe(true);
     const branch = '.input {$k :string}\n.match $k\na {{{$n :currency currency=$c}}}\n* {{x}}';
-    expect(compile('mf2', branch).sig).toContain('{ c: string | number; k: "a"; n: number }');
+    expect(compile('mf2', branch).sig).toContain(
+      '{ c: string | number; k: "a"; n: number | bigint }',
+    );
   });
 
   it('writes numeric options a module can parse', () => {
