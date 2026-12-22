@@ -23,8 +23,9 @@
 
 _Parla_ (/ˈparla/, "PAR-lah") is Italian for "speaks", from the verb _parlare_, "to speak".
 
-> **Status:** experimental (`0.x`): a minor release may break, and its changelog says what to
-> change. Upgrade every `@parlajs/*` package together, then run `parla build` again.
+> [!WARNING]
+> Experimental (`0.x`): a minor release may break, and its changelog says what to change.
+> Upgrade every `@parlajs/*` package together, then run `parla build` again.
 
 - **Typed loading**: `t` has only the namespaces you loaded.
 - **Params from the message**: plurals, selects per branch, rich text.
@@ -32,13 +33,20 @@ _Parla_ (/ˈparla/, "PAR-lah") is Italian for "speaks", from the verb _parlare_,
 - **ICU and MF2**, formatted with `Intl`: no locale data to ship.
 
 ```ts
+import { createParla } from '@parlajs/core';
+
+import { catalog } from './parla/catalog.js'; // written by `parla build`
 import { checkout } from './parla/namespaces/checkout.js';
 
+const parla = createParla({ catalog });
 const t = await parla.load([checkout]);
 
 t.checkout.title(); // "Checkout"
-t.checkout.cart.items({ count: 3 }); // "3 items"; count: number, required
+t.checkout.cart.items({ count: 3 }); // "3 items"
 t.checkout.terms({ link: (c) => `<a href="/terms">${c}</a>` });
+
+t.checkout.cart.items(); // type error: `count` is required
+t.profile.title(); // type error: `profile` is not loaded
 ```
 
 In a component, `useParla([checkout])` from the [React](packages/react), [Solid](packages/solid),
