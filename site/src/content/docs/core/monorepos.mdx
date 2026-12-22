@@ -63,6 +63,14 @@ import { checkout } from '@acme/i18n/namespaces/checkout.js';
 import { common } from '@acme/i18n/namespaces/common.js';
 ```
 
+An app that imports only `checkout`, from an owner of five namespaces in `en` and `it`, builds:
+
+```
+dist/assets/index-BTfG51xP.js      10.65 kB   ← the app, catalog.js, namespaces/checkout.js
+dist/assets/checkout-BuXIz9P4.js    0.17 kB   ← messages/en/checkout.js, on load
+dist/assets/checkout-a-w61u6p.js    0.17 kB   ← messages/it/checkout.js, on load
+```
+
 ## Rules
 
 | Rule                                                     | Because                                                                           |
