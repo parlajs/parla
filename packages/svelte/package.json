@@ -1,6 +1,6 @@
 {
   "name": "@parlajs/svelte",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "Svelte adapter for Parla.",
   "keywords": [
     "i18n",

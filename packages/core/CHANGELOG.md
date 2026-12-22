@@ -1,5 +1,13 @@
 # @parlajs/core
 
+## 0.6.0
+
+### 💥 Breaking changes
+
+- `at` is now `lookup` ([#318](https://github.com/parlajs/parla/pull/318) by [@marcalexiei](https://github.com/marcalexiei))
+
+  `lookup(t.orders.status, code)?.() ?? code`: the name says the key may not be there. Only the name changes.
+
 ## 0.5.0
 
 ### ✨ Features
