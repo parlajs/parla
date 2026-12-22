@@ -114,7 +114,7 @@ describe(build, () => {
       'namespaces/checkout.d.ts',
       'messages/en/checkout.js',
       'messages/it/common.js',
-      'messages/de/checkout.js',
+      'messages/de/common.js',
     ].filter((f) => !existsSync(path.join(out, f)));
     expect(missing).toStrictEqual([]);
     const chunk = readFileSync(path.join(out, 'messages/it/checkout.js'), 'utf8');
@@ -123,6 +123,11 @@ describe(build, () => {
     expect(chunk).not.toContain('Checkout');
     expect(readFileSync(path.join(out, 'namespaces/checkout.js'), 'utf8')).toContain(
       'export const checkout = {\n  name: "checkout",\n  load: {\n    "en": () => import("../messages/en/checkout.js"),',
+    );
+    // German has no checkout: it loads the English chunk, as its own would be the same.
+    expect(existsSync(path.join(out, 'messages/de/checkout.js'))).toBe(false);
+    expect(readFileSync(path.join(out, 'namespaces/checkout.js'), 'utf8')).toContain(
+      '"de": () => import("../messages/en/checkout.js"),',
     );
     // The catalog is the locales only: an app loads what it imports.
     expect(readFileSync(path.join(out, 'catalog.js'), 'utf8')).not.toContain('checkout');

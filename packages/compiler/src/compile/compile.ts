@@ -1,6 +1,7 @@
 import type { Model } from 'messageformat';
 
 import { inheritedOptions, intlOptions } from '../options/options.ts';
+import { samePlurals } from '../plurals.ts';
 
 import {
   checkMarkup,
@@ -34,8 +35,8 @@ interface Binding {
 export interface CompileOptions {
   readonly scope?: ModuleScope;
   readonly custom?: CustomFunctions;
-  /** The locale whose plural rules apply, when not the chunk's. */
-  readonly pluralsOf?: string | undefined;
+  /** For text a locale borrows: the locale that wrote it, whose plural rules apply, then its own. */
+  readonly borrowed?: readonly [from: string, by: string] | undefined;
 }
 
 class MessageCompiler {
@@ -47,12 +48,12 @@ class MessageCompiler {
   private readonly shared = new Set<string>();
   private reads: Set<string> | undefined;
   private quiet = false;
-  private readonly pluralsOf: string | undefined;
+  private readonly borrowed: CompileOptions['borrowed'];
 
-  constructor({ scope = new ModuleScope(), custom = {}, pluralsOf }: CompileOptions) {
+  constructor({ scope = new ModuleScope(), custom = {}, borrowed }: CompileOptions) {
     this.scope = scope;
     this.custom = new Map(Object.entries(custom));
-    this.pluralsOf = pluralsOf;
+    this.borrowed = borrowed;
   }
 
   private record(param: string, kind: ParamKind): void {
@@ -276,8 +277,11 @@ class MessageCompiler {
     }
     const type = kind === 'ordinal' ? 'ordinal' : 'cardinal';
     this.info.plurals.push({ type, keys });
-    const { pluralsOf } = this;
-    return this.options(fn, pluralsOf ? { locale: { type: 'literal', value: pluralsOf } } : {});
+    const { borrowed } = this;
+    const plain = Object.keys(this.resolved(fn)).every((name) => name === 'select');
+    return !borrowed || samePlurals(borrowed, { type, keys, plain })
+      ? this.options(fn)
+      : this.options(fn, { locale: { type: 'literal', value: borrowed[0] } });
   }
 }
 

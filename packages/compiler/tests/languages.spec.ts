@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -162,9 +162,10 @@ describe('borrowed text', () => {
     const chunk = (locale: string): string =>
       readFileSync(path.join(out, 'messages', locale, 'app.js'), 'utf8');
     expect(chunk('ja')).toContain('"locale": "en"');
-    // The same rules need no detour.
-    expect(chunk('en-GB')).not.toContain('"locale"');
-    expect(chunk('zxx')).toContain('"locale": "en"');
+    // The same rules need no detour: it is the source's chunk. `Intl` knows none for `zxx`.
+    const loaders = readFileSync(path.join(out, 'namespaces/app.js'), 'utf8');
+    expect(loaders).toContain('"en-GB": () => import("../messages/en/app.js")');
+    expect(loaders).toContain('"zxx": () => import("../messages/ja/app.js")');
     const { catalog } = await imported<{ catalog: Catalog }>(path.join(out, 'catalog.js'));
     const { app } = await imported<{ app: Namespace }>(path.join(out, 'namespaces/app.js'));
     const t = (await createParla({ catalog, locale: 'ja' }).load([app])) as unknown as {
@@ -178,5 +179,55 @@ describe('borrowed text', () => {
       '11th',
     ]);
     expect(t.app.both({ n: 1, g: 'a' })).toBe('A');
+  });
+
+  it('names its language only in plurals that pick apart by the rules of the two', async () => {
+    const { dir } = await built('picks', {
+      en: {
+        items: '{n, plural, one {# item} other {# items}}',
+        none: '{n, plural, =0 {None} one {# item} other {# items}}',
+        rank: '{n, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}',
+        many: '{n, plural, one {# item} many {# of items} other {# items}}',
+        fixed: '{n, plural, offset:1 one {# item} other {# items}}',
+      },
+      // `many` is for millions, and ordinals differ
+      it: {},
+      // `one` takes 0 too
+      fr: {},
+    });
+    const lines = (locale: string): Array<string> =>
+      readFileSync(path.join(dir, 'src/parla/messages', locale, 'app.js'), 'utf8')
+        .split('\n')
+        .filter((line) => /\$\.c\(.*, v\d/.test(line))
+        .map((line) => line.trim().split('"')[1] ?? '');
+    expect(lines('en')).toStrictEqual(['rank', 'fixed']);
+    expect(lines('it')).toStrictEqual(['rank', 'many', 'fixed']);
+    expect(lines('fr')).toStrictEqual(['items', 'none', 'rank', 'many', 'fixed']);
+  });
+
+  it('shares the chunk of a locale that has none of its own, and formats as the page', async () => {
+    const { dir } = await built('shared', {
+      en: { items: '{n, plural, one {# item} other {# items}}' },
+      it: {},
+      'it-CH': {},
+    });
+    const out = path.join(dir, 'src/parla');
+    expect(
+      ['en', 'it', 'it-CH'].filter((l) => existsSync(path.join(out, 'messages', l, 'app.js'))),
+    ).toStrictEqual(['en']);
+    const { catalog } = await imported<{ catalog: Catalog }>(path.join(out, 'catalog.js'));
+    const { app } = await imported<{ app: Namespace }>(path.join(out, 'namespaces/app.js'));
+    const parla = createParla({ catalog });
+    const read = async (): Promise<Array<string>> => {
+      const t = (await parla.load([app])) as unknown as {
+        app: { items: (params: { n: number }) => string };
+      };
+      return [1, 12_345, 1_000_000].map((n) => t.app.items({ n }));
+    };
+    await expect(read()).resolves.toStrictEqual(['1 item', '12,345 items', '1,000,000 items']);
+    await parla.switchLocale('it');
+    await expect(read()).resolves.toStrictEqual(['1 item', '12.345 items', '1.000.000 items']);
+    await parla.switchLocale('en');
+    await expect(read()).resolves.toStrictEqual(['1 item', '12,345 items', '1,000,000 items']);
   });
 });

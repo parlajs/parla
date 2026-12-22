@@ -30,10 +30,14 @@ function rulesOf(locale: string, type: Intl.PluralRuleType): Rules | undefined {
   return known.get(key);
 }
 
+// Decimals, and the millions some languages set apart, beside the everyday ones.
+const SAMPLE = [...COMMON, 0.1, 0.5, 1.5, 2.5, 1e6];
+
+// Many messages ask the same.
 const same = new Map<string, boolean>();
 
-/** Whether a message's plurals read the same under both locales' rules. */
-export function samePlurals(a: string, b: string): boolean {
+/** Whether both locales' rules put every number in the same category. */
+function sameRules(a: string, b: string): boolean {
   const key = `${a} ${b}`;
   let answer = same.get(key);
   if (answer === undefined) {
@@ -42,9 +46,46 @@ export function samePlurals(a: string, b: string): boolean {
       return (
         one !== undefined &&
         two !== undefined &&
-        [...COMMON, 0.1, 0.5, 1.5, 2.5, 1e6].every((n) => one.select(n) === two.select(n))
+        SAMPLE.every((n) => one.select(n) === two.select(n))
       );
     });
+    same.set(key, answer);
+  }
+  return answer;
+}
+
+/** A plural selector: its type, the keys its variants name, and whether options change its number. */
+export interface PluralSelector {
+  readonly type: Intl.PluralRuleType;
+  readonly keys: ReadonlySet<string>;
+  readonly plain: boolean;
+}
+
+/**
+ * Whether a selector picks the same variants under both locales' rules: Italian's `many` is no
+ * different from English where no variant names it. Not asked where options change the number, as a
+ * `1.0` has rules of its own.
+ */
+export function samePlurals(
+  [a, b]: readonly [string, string],
+  { type, keys, plain }: PluralSelector,
+): boolean {
+  if (sameRules(a, b)) {
+    return true;
+  }
+  const [one, two] = [rulesOf(a, type)?.rules, rulesOf(b, type)?.rules];
+  if (!plain || !one || !two) {
+    return false;
+  }
+  const named = [...keys].filter((key) => CATEGORIES.has(key)).toSorted();
+  const key = `${a} ${b} ${type} ${named.join(' ')}`;
+  let answer = same.get(key);
+  if (answer === undefined) {
+    const picked = (rules: Intl.PluralRules, n: number): string => {
+      const category = rules.select(n);
+      return named.includes(category) ? category : '*';
+    };
+    answer = SAMPLE.every((n) => picked(one, n) === picked(two, n));
     same.set(key, answer);
   }
   return answer;
