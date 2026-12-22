@@ -52,6 +52,8 @@ Comparisons with other libraries live in `parla-benchmark`, keeping their depend
 - **`t` is the proof of loading**: it has only the namespaces sure to be loaded, so `Loaded<L>` reads
   the list as a tuple, without its union elements; a child takes `Translations<typeof ns>` and a wider
   `t` satisfies it. No `ready` flags, no unchecked getters.
+- **A key from data goes through `at(group, key)`**, whose `undefined` the types make a caller handle:
+  own keys only, as an API may send `constructor`.
 - **Core's API works in every framework**: a change to it passes the specs of all four adapters.
 - **Each adapter follows its framework's guides**, though the adapters then differ: Vue's instance is a
   plugin, `app.use(parla)`, as Pinia's is; the others take a `ParlaProvider`, Svelte's too, as a
