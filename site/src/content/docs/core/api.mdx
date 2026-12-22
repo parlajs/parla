@@ -52,6 +52,7 @@ t.checkout.cart.items({ count: 3 }); // "3 articoli"
 | Export                                                 |                                                                                           |
 | ------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
 | `matchLocale(catalog, requested)`                      | The catalog's best locale for a list or an `Accept-Language` header, else its source      |
+| `at(group, key)`                                       | The message or group under a [key from data](/core/namespaces#keys-from-data), if any     |
 | `textDirection(locale)`                                | `'ltr'` or `'rtl'`, for `<html dir>`                                                      |
 | `escapeHtml(text)`                                     | Escapes `&`, `<`, `>`, `"` and `'`, for `escape`                                          |
 | `Translations<typeof ns>`                              | The type of `t` for `ns`, or a union of them; `Node` is `string`                          |

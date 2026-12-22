@@ -87,17 +87,15 @@ declare const status: 'open' | 'closed';
 t.orders.status[status]();
 ```
 
-For any string, narrow it first:
+For any string, `at` returns the message, or `undefined` when the catalog has none:
 
 ```ts
-function hasKey<T extends object>(group: T, key: string): key is string & keyof T {
-  return Object.hasOwn(group, key);
-}
+import { at } from '@parlajs/core';
 
-const { status } = t.orders;
-const label = hasKey(status, code) ? status[code]() : code;
+const label = at(t.orders.status, code)?.() ?? code;
 ```
 
+It reads a group too, so a path is one `at` per level: `at(at(t.form.field, name), 'label')?.()`.
 Keys are strings: pass a number as `String(n)`.
 
 A catalog has no arrays: a list is a group keyed `0`, `1`, …, which `Object.values` reads in numeric
@@ -117,9 +115,8 @@ order, as JavaScript orders integer keys. An item added later then shows without
 const steps = Object.values(t.help.steps).map((step) => step());
 ```
 
-The call needs the params of every message in the group. For a path, `cart.items`, narrow level by level:
-TypeScript cannot check the params of a message it does not know. [x18n](/tooling/x18n) counts the whole group
-as used.
+Either call needs the params of every message in the group: TypeScript cannot tell which one it is.
+[x18n](/tooling/x18n) counts the whole group as used.
 
 ## All of them, in a test
 
