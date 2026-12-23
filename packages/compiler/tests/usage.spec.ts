@@ -228,6 +228,7 @@ show(t.a);`,
         ),
       ),
     ).resolves.toStrictEqual([['c'], ['c'], ['c'], ['c'], ['c']]);
+    await expect(escaped("lazy(() => import('#ns/c.js?v=1'));")).resolves.toStrictEqual(['c']);
     await expect(
       escaped("import mod = require('./parla/namespaces/c.js');"),
     ).resolves.toStrictEqual(['c']);
@@ -279,7 +280,10 @@ show(t.a);`,
       ["import.meta.webpackContext('./parla');", ['./parla/']],
       [`import(\`\${NS}/\${name}.js\`);`, ['']],
       ["import(path.join(root, 'parla/namespaces', name));", ['']],
-      ["import('#ns/checkout');", ['']],
+      ["import('#ns/checkout');", []],
+      ["import('@/pages/About');", []],
+      [`import(\`@/\${page}\`);`, ['']],
+      ["import('#ns');", ['']],
       ["import('./pages/Home.tsx');", []],
       ["glob('./parla/namespaces/*.js');", ['./parla/namespaces/']],
     ];

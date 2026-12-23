@@ -3,11 +3,17 @@ import type { Node } from './ast.ts';
 
 // Parla writes each namespace to `namespaces/<name>.js`, so the path names it whatever the binding.
 // A bundler needs no extension, and may take another, or a query.
-const NAMESPACE_MODULE = /\/namespaces\/(?<name>[^/?#]+?)(?:\.d)?(?:\.[cm]?[jt]sx?)?(?:[?#].*)?$/;
+const FILE = String.raw`\/(?<name>[^/?#]+?)(?:\.d)?(?:\.[cm]?[jt]sx?)?(?:[?#].*)?$`;
+const NAMESPACE_MODULE = new RegExp(String.raw`\/namespaces${FILE}`);
+const MODULE = new RegExp(FILE);
 
 /** The namespace a module path names, as `…/namespaces/checkout.js`. */
 export const namespaceOfPath = (path: string): string | undefined =>
   NAMESPACE_MODULE.exec(path)?.groups?.['name'];
+
+/** The namespace a module may be by its file's name, as `#ns/checkout.js`, wherever its folder. */
+export const namespaceOfFile = (path: string): string | undefined =>
+  MODULE.exec(path)?.groups?.['name'];
 
 /** The namespace a module specifier names. */
 export const namespaceOf = (source: unknown): string | undefined =>

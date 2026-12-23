@@ -96,7 +96,9 @@ function walk(program: Node, { text, calls, imports, followed, values }: Scanned
   const loader = (node: Node): void => {
     for (const reach of loaderReach(node) ?? []) {
       const name = 'module' in reach ? namespaceOfPath(reach.module) : undefined;
-      if ('folder' in reach) {
+      if ('namespace' in reach) {
+        escapes.namespaces.add(reach.namespace);
+      } else if ('folder' in reach) {
         escapes.reaches.push(reach.folder);
       } else if (name !== undefined) {
         escapes.namespaces.add(name);
