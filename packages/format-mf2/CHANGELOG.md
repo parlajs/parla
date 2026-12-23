@@ -1,5 +1,11 @@
 # @parlajs/format-mf2
 
+## 0.2.1
+
+### 📝 Docs
+
+- The license covers 2026 to present ([#330](https://github.com/parlajs/parla/pull/330) by [@marcalexiei](https://github.com/marcalexiei))
+
 ## 0.2.0
 
 ### ✨ Features

@@ -1,5 +1,15 @@
 # @parlajs/react
 
+## 0.4.3
+
+### 📝 Docs
+
+- The license covers 2026 to present ([#330](https://github.com/parlajs/parla/pull/330) by [@marcalexiei](https://github.com/marcalexiei))
+
+### 📦 Dependencies
+
+- [`@parlajs/core@0.6.1`](https://github.com/parlajs/parla/releases/tag/%40parlajs%2Fcore%400.6.1)
+
 ## 0.4.2
 
 ### 📦 Dependencies
