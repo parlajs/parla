@@ -1,26 +1,13 @@
 ---
 import Default from '@astrojs/starlight/components/ThemeSelect.astro';
+import SiteLinks from '@parlajs/site-kit/SiteLinks.astro';
 
-import { base, blood, showcase } from '../site.ts';
+import { base } from '../site.ts';
 
-// oxlint-disable-next-line no-undef -- Astro's own global
-const { pathname } = Astro.url;
-// The showcase's bar lists the same four, so either site marks the reader's section
-const blog = `${base}/blog/`;
-const section = pathname.startsWith(blog) ? 'blog' : 'docs';
 // The home is the logo's: it marks no section.
-const home = pathname.replace(/\/$/, '') === base;
+// oxlint-disable-next-line no-undef -- Astro's own global
+const home = Astro.url.pathname.replace(/\/$/, '') === base;
 ---
 
-<nav class="site-links" aria-label="Parla">
-  <a
-    href={`${base}/introduction/`}
-    aria-current={section === 'docs' && !home ? 'true' : undefined}
-    data-label="Docs">
-    Docs
-  </a>
-  <a href={showcase} data-label="Showcase">Showcase</a>
-  <a href={blog} aria-current={section === 'blog' ? 'true' : undefined} data-label="Blog">Blog</a>
-  <a href={blood} data-label="Blood">Blood</a>
-</nav>
+<SiteLinks site="parla" section={home ? undefined : 'docs'} />
 <Default><slot /></Default>

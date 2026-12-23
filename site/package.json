@@ -18,12 +18,11 @@
     "@parlajs/format-icu": "workspace:^",
     "@parlajs/format-mf2": "workspace:^",
     "@parlajs/react": "workspace:^",
-    "@parlajs/site-kit": "github:parlajs/site-kit#875c1514baca35fde06d6cd30a88544c37354ba7",
+    "@parlajs/site-kit": "github:parlajs/site-kit#22283968a7fe58198d828ccb24a031d17ee67068",
     "astro": "7.4.13",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "remark-code-region": "0.2.0",
-    "starlight-blog": "0.31.0",
     "starlight-links-validator": "0.27.2"
   },
   "devDependencies": {

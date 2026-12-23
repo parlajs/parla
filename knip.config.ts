@@ -18,12 +18,7 @@ export default defineConfig({
     },
     'packages/*': {},
     site: {
-      entry: [
-        'parla.config.ts',
-        'src/content/docs/**/*.mdx',
-        // set by a Starlight plugin's hook, where knip does not look
-        'src/components/{MarkdownContent,ThemeSelect}.astro',
-      ],
+      entry: ['parla.config.ts', 'src/content/docs/**/*.mdx'],
     },
     'packages/compiler': {
       // imported by a specifier the scan computes, as an optional peer; Astro's compiler through `astro`

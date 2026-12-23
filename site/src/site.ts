@@ -7,8 +7,9 @@ export const description =
   'Type-safe i18n: one API, per-locale lazy loading, ICU and MessageFormat 2.';
 export const repo = 'https://github.com/parlajs/parla';
 // Node reads this file too, where `import.meta` has no `env`.
-const dev = (import.meta as { env?: { DEV?: boolean } }).env?.DEV === true;
-export const { blood, showcase } = siteLinks({ dev });
+export const dev = (import.meta as { env?: { DEV?: boolean } }).env?.DEV === true;
+const sites = siteLinks({ dev });
+export const { blog, showcase } = sites;
 
 // In dev each app has its own server, as the showcase's `adapters.ts` sets; built, a folder of the index.
 const showcasePorts = { react: 5174, solid: 5175, svelte: 5176, vue: 5177 };
@@ -142,7 +143,8 @@ export const sidebar = [
     items: [
       { label: 'GitHub', link: repo },
       { label: 'Showcase', link: showcase },
-      { label: 'Parla for Blood', link: blood },
+      { label: 'Blog', link: blog },
+      { label: 'Parla for Blood', link: sites.blood },
       {
         label: 'Benchmarks',
         link: 'https://github.com/parlajs/parla-benchmark',
