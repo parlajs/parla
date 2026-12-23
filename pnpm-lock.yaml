@@ -446,8 +446,8 @@ importers:
         specifier: 26.6.12
         version: 26.6.12
       '@x18n/core':
-        specifier: 0.2.0
-        version: 0.2.0(typescript@7.0.2)
+        specifier: 0.3.0
+        version: 0.3.0(typescript@7.0.2)
       vitest:
         specifier: catalog:default
         version: 5.1.2(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(happy-dom@21.0.4)(vite@8.4.2(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))
@@ -2584,8 +2584,8 @@ packages:
       '@vue/server-renderer':
         optional: true
 
-  '@x18n/core@0.2.0':
-    resolution: {integrity: sha512-lANUfOVORWuQfDdiJx8ZAdSPjZYiHcWKkaEXyM06paXhN5oeCbiy4Pl9GSxh4c7P1sIk6EUZUMU2FJiuJIBPTg==}
+  '@x18n/core@0.3.0':
+    resolution: {integrity: sha512-wsg4FmkCdEPduZb86DT6/M7QzXzPA6/anC7Z9/KfWyCON/361L4sUFo1neBb6gwIEQnk/3SUHnVlyN8AFQIS4Q==}
 
   abbrev@5.0.0:
     resolution: {integrity: sha512-/XrFJgzQQQHpti1raDJC6m4ws6aNktmjBlhk8Fdlk7LwCEuDoieEJJY9OFHjfiFJFFRM2tK+Ky/IsfbbmlMu1w==}
@@ -6194,7 +6194,7 @@ snapshots:
     optionalDependencies:
       '@vue/server-renderer': 3.5.47
 
-  '@x18n/core@0.2.0(typescript@7.0.2)':
+  '@x18n/core@0.3.0(typescript@7.0.2)':
     dependencies:
       nostics: 1.4.0
       valibot: 1.6.0(typescript@7.0.2)
