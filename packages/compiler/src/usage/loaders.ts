@@ -1,9 +1,13 @@
 import { isNode, segmentOf, stringValue } from './ast.ts';
 import type { Node } from './ast.ts';
-import { namespaceOfPath } from './namespaces.ts';
+import { namespaceOfFile, namespaceOfPath } from './namespaces.ts';
 
 /** What a loader may load: one module, or anything below a folder, `''` where the path is unknown. */
-export type Reach = { readonly module: string } | { readonly folder: string };
+export type Reach =
+  | { readonly module: string }
+  | { readonly folder: string }
+  // An alias's module, which may be the namespace its file is named after.
+  | { readonly namespace: string };
 
 // An alias may point anywhere: `#ns/…`, `~/…`, `@/…`.
 const ALIAS = /^(?:#|~|@\/)/;
@@ -40,7 +44,12 @@ function pathReach(arg: unknown): Reach {
   if (text === undefined) {
     return { folder: folderOf(prefixOf(arg)) };
   }
-  return ALIAS.test(text) ? { folder: '' } : { module: text };
+  if (!ALIAS.test(text)) {
+    return { module: text };
+  }
+  // An alias may point at the namespaces folder, but a whole path names one module in it.
+  const namespace = namespaceOfFile(text);
+  return namespace === undefined ? { folder: '' } : { namespace };
 }
 
 /** `import.meta.glob(patterns)`: the folder each pattern begins in, before its first wildcard. */
