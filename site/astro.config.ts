@@ -5,11 +5,11 @@ import react from '@astrojs/react';
 import starlight from '@astrojs/starlight';
 import type { StarlightPlugin } from '@astrojs/starlight/types';
 import { parla } from '@parlajs/compiler/vite';
+import { baseLinks } from '@parlajs/site-kit/baseLinks.ts';
 import { defineConfig } from 'astro/config';
 import starlightBlog from 'starlight-blog';
 import starlightLinksValidator from 'starlight-links-validator';
 
-import { baseLinks } from './src/baseLinks.ts';
 import { codeRegion } from './src/codeRegion.ts';
 import { base, description, repo, sidebar, site } from './src/site.ts';
 
@@ -72,7 +72,11 @@ export default defineConfig({
         },
       },
       components: { PageTitle: './src/components/PageTitle.astro' },
-      customCss: ['./src/styles/theme.css', './src/styles/site.css'],
+      customCss: [
+        '@parlajs/site-kit/starlight.css',
+        './src/styles/theme.css',
+        './src/styles/site.css',
+      ],
       plugins: [
         starlightLinksValidator({ components: [['FeatureCard', 'href']] }),
         starlightBlog({

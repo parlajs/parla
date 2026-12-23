@@ -8,7 +8,7 @@
 }
 
 /* Room for the last row's tails. */
-.home > .home-cards + * {
+.home > .feature-cards + * {
   margin-top: 2.5rem;
 }
 
@@ -80,17 +80,6 @@
   width: 62%;
   height: auto;
   margin: 0 auto 0.25rem;
-}
-
-/* Registered, so the tail's colour animates with the border it is drawn in. */
-@property --card-tail {
-  syntax: '<color>';
-  inherits: true;
-  initial-value: transparent;
-}
-
-.home-frameworks li:hover {
-  --card-tail: var(--parla-accent);
 }
 
 @media (width < 40rem) {
@@ -174,44 +163,13 @@
 }
 
 .home-frameworks {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
-  /* Room for the tails under a row. */
-  gap: 1.75rem 1rem;
-  padding: 0;
-  list-style: none;
+  --feature-card-min: 9.5rem;
 }
 
 .home-frameworks li {
-  --card-tail: var(--sl-color-gray-5);
-
-  position: relative;
-  display: grid;
   justify-items: center;
   gap: 0.25rem;
-  margin: 0;
   padding: 1.25rem 1rem;
-  border: 1px solid var(--card-tail);
-  border-radius: 0.5rem 0.5rem 0.5rem 0;
-  transition: --card-tail 0.15s;
-}
-
-/* The logo's bubble: a layer for the tail's edge, one for its slope over the border it opens. */
-:is(.home-frameworks li, .feature-card)::after {
-  content: '';
-  position: absolute;
-  top: 100%;
-  left: -1px;
-  width: 21px;
-  height: 14px;
-  background:
-    linear-gradient(var(--card-tail), var(--card-tail)) left / 1px 100% no-repeat,
-    linear-gradient(
-      to bottom right,
-      var(--card-fill, var(--sl-color-bg)) calc(50% - 1.5px),
-      var(--card-tail) calc(50% - 1px) 50%,
-      transparent calc(50% + 0.5px)
-    );
 }
 
 .home-frameworks li::before {

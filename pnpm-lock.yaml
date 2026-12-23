@@ -463,9 +463,6 @@ importers:
       '@astrojs/starlight':
         specifier: 0.43.3
         version: 0.43.3(@astrojs/markdown-remark@7.4.0(supports-color@10.2.2))(astro@7.4.13(@astrojs/markdown-remark@7.4.0(supports-color@10.2.2))(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))(supports-color@10.2.2)(typescript@7.0.2)
-      '@fontsource-variable/geist':
-        specifier: 5.3.1
-        version: 5.3.1
       '@parlajs/compiler':
         specifier: workspace:^
         version: link:../packages/compiler
@@ -481,6 +478,9 @@ importers:
       '@parlajs/react':
         specifier: workspace:^
         version: link:../packages/react
+      '@parlajs/site-kit':
+        specifier: github:parlajs/site-kit#bdd749641cf20a566882477928ddb089d82947f6
+        version: https://codeload.github.com/parlajs/site-kit/tar.gz/bdd749641cf20a566882477928ddb089d82947f6(@astrojs/starlight@0.43.3(@astrojs/markdown-remark@7.4.0(supports-color@10.2.2))(astro@7.4.13(@astrojs/markdown-remark@7.4.0(supports-color@10.2.2))(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))(supports-color@10.2.2)(typescript@7.0.2))(astro@7.4.13(@astrojs/markdown-remark@7.4.0(supports-color@10.2.2))(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))
       astro:
         specifier: 7.4.13
         version: 7.4.13(@astrojs/markdown-remark@7.4.0(supports-color@10.2.2))(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1)
@@ -1938,6 +1938,18 @@ packages:
     resolution: {integrity: sha512-cUA2+yXfbymdJllyMjY5YTBwuOgh0/H53Pn5fYKjDnDjk154Ft4U5RVj3TenWySPL/jG6zJfARUWSlyUyXHlZw==}
     cpu: [x64]
     os: [win32]
+
+  '@parlajs/site-kit@https://codeload.github.com/parlajs/site-kit/tar.gz/bdd749641cf20a566882477928ddb089d82947f6':
+    resolution: {gitHosted: true, integrity: sha512-fNtekszwnpzLqrqrlTScAl8uRjbKbAqEIqalUeOXtmxCyB0IBHuSVFGU13KQzb4x7EpaOjwersi++KuoeYhwrA==, tarball: https://codeload.github.com/parlajs/site-kit/tar.gz/bdd749641cf20a566882477928ddb089d82947f6}
+    version: 0.0.0
+    peerDependencies:
+      '@astrojs/starlight': '>=0.43.3'
+      astro: '>=7.4.13'
+    peerDependenciesMeta:
+      '@astrojs/starlight':
+        optional: true
+      astro:
+        optional: true
 
   '@pnpm/deps.graph-sequencer@1100.0.1':
     resolution: {integrity: sha512-pOr5+q1fLYKwFN3LAJuGZEnfXDcQ73zqgDHMtGy+K+uIoUqyY+6MeDCWFwfu+4EFuq76I5EPFofoNAI+Bmmq4A==}
@@ -5712,6 +5724,13 @@ snapshots:
 
   '@pagefind/windows-x64@1.6.0':
     optional: true
+
+  '@parlajs/site-kit@https://codeload.github.com/parlajs/site-kit/tar.gz/bdd749641cf20a566882477928ddb089d82947f6(@astrojs/starlight@0.43.3(@astrojs/markdown-remark@7.4.0(supports-color@10.2.2))(astro@7.4.13(@astrojs/markdown-remark@7.4.0(supports-color@10.2.2))(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))(supports-color@10.2.2)(typescript@7.0.2))(astro@7.4.13(@astrojs/markdown-remark@7.4.0(supports-color@10.2.2))(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))':
+    dependencies:
+      '@fontsource-variable/geist': 5.3.1
+    optionalDependencies:
+      '@astrojs/starlight': 0.43.3(@astrojs/markdown-remark@7.4.0(supports-color@10.2.2))(astro@7.4.13(@astrojs/markdown-remark@7.4.0(supports-color@10.2.2))(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))(supports-color@10.2.2)(typescript@7.0.2)
+      astro: 7.4.13(@astrojs/markdown-remark@7.4.0(supports-color@10.2.2))(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1)
 
   '@pnpm/deps.graph-sequencer@1100.0.1': {}
 

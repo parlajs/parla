@@ -1,8 +1,7 @@
 'use client';
+import { drawWord } from '@parlajs/site-kit/logo/letters.ts';
+import { SAY, speaks } from '@parlajs/site-kit/logo/speaks.ts';
 import type { CSSProperties, ReactNode } from 'react';
-
-import { drawWord } from './letters.ts';
-import { SAY, speaks } from './speaks.ts';
 
 import './home.css';
 

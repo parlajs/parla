@@ -1,5 +1,5 @@
-import { drawWord } from './letters.ts';
-import { SAY, speaks } from './speaks.ts';
+import { drawWord } from '@parlajs/site-kit/logo/letters.ts';
+import { SAY, speaks } from '@parlajs/site-kit/logo/speaks.ts';
 
 interface Word {
   readonly lang: string;
