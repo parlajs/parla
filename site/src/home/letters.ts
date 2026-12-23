@@ -85,24 +85,26 @@ function gap(before: string, after: string): number {
   return 'AHIMNИU'.includes(before) ? 9 : 8;
 }
 
+interface Drawn {
+  readonly width: number;
+  readonly letters: ReadonlyArray<{ readonly x: number; readonly line: string }>;
+}
+
 /** @returns The word in the wordmark's letters, or nothing where one is not drawn. */
-export function drawWord(text: string): Array<SVGPathElement> {
-  const paths: Array<SVGPathElement> = [];
-  let x = 0;
+export function drawWord(text: string): Drawn | undefined {
+  const drawn: Array<Drawn['letters'][number]> = [];
+  let width = 0;
   let before = '';
   for (const char of text) {
     const name = twins[char] ?? char;
     const letter = letters[name];
     if (!letter) {
-      return [];
+      return undefined;
     }
-    x += before ? gap(before, name) : 0;
-    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    path.setAttribute('d', letter.line);
-    path.setAttribute('transform', `translate(${x})`);
-    paths.push(path);
-    x += letter.width;
+    width += before ? gap(before, name) : 0;
+    drawn.push({ x: width, line: letter.line });
+    width += letter.width;
     before = name;
   }
-  return paths;
+  return { width, letters: drawn };
 }

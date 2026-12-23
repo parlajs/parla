@@ -67,10 +67,16 @@ function say(
 function write(logo: HTMLElement, { lang, text, written = text }: Word): void {
   const shout = written.toLocaleUpperCase(lang);
   const drawn = drawWord(shout);
-  logo.querySelector('.home-letters')?.replaceChildren(...drawn);
-  const word = logo.querySelector('.home-script');
+  const paths = (drawn?.letters ?? []).map(({ x, line }) => {
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', line);
+    path.setAttribute('transform', `translate(${x})`);
+    return path;
+  });
+  logo.querySelector('.home-word.home-letters')?.replaceChildren(...paths);
+  const word = logo.querySelector('.home-word.home-script');
   word?.setAttribute('lang', lang);
-  word?.replaceChildren(drawn.length > 0 ? '' : shout);
+  word?.replaceChildren(drawn ? '' : shout);
 }
 
 /** The logo's easter egg: "parla" is Italian for "speaks", so a click says it in the bubble's language. */
