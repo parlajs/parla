@@ -56,7 +56,7 @@
     "@sveltejs/vite-plugin-svelte": "7.3.3",
     "@testing-library/svelte": "5.4.2",
     "happy-dom": "catalog:default",
-    "svelte": "5.60.2",
+    "svelte": "5.61.1",
     "vitest": "catalog:default"
   },
   "peerDependencies": {
