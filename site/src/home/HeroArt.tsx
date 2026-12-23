@@ -1,6 +1,7 @@
 'use client';
 import type { CSSProperties, ReactNode } from 'react';
 
+import { drawWord } from './letters.ts';
 import { SAY, speaks } from './speaks.ts';
 
 import './home.css';
@@ -13,6 +14,26 @@ const sayKeyframes = `@keyframes home-say {
   ${at(0.35)}, ${at(1.75)} { opacity: 1 }
   ${at(1.95)}, 100% { opacity: 0 }
 }`;
+
+/** The word as the logo writes it, its middle at 0. */
+function Said({ lang, text }: { readonly lang: string; readonly text: string }): ReactNode {
+  const shout = text.toLocaleUpperCase(lang);
+  const drawn = drawWord(shout);
+  if (!drawn) {
+    return (
+      <text className="home-script" y="82" lang={lang}>
+        {shout}
+      </text>
+    );
+  }
+  return (
+    <g className="home-letters" transform={`translate(${-drawn.width / 2})`}>
+      {drawn.letters.map(({ x, line }) => (
+        <path key={x} d={line} transform={`translate(${x})`} />
+      ))}
+    </g>
+  );
+}
 
 function Speaks(): ReactNode {
   return (
@@ -40,9 +61,9 @@ function Speaks(): ReactNode {
       <rect className="dash" x="152" y="50.5" width="36" height="9" rx="4.5" fill="#38BDF8" />
       {speaks.map(([lang, word], index) => (
         <g key={lang} className="say" style={{ animationDelay: `${index * SAY}s` }}>
-          <text className="word" x="170" y="61" lang={lang}>
-            {word}
-          </text>
+          <g transform="translate(170 17) scale(0.55)">
+            <Said lang={lang} text={word} />
+          </g>
           <text className="lang" x="170" y="83">
             {lang}
           </text>
