@@ -1,5 +1,17 @@
 # @parlajs/compiler
 
+## 0.6.1
+
+### 🐛 Fixes
+
+- An `import()` through an alias reaches only the namespace its file names ([#334](https://github.com/parlajs/parla/pull/334) by [@marcalexiei](https://github.com/marcalexiei))
+
+  `import('@/pages/About')` hid every unused message; a path built at run time, ``import(`@/${page}`)``, still reaches any namespace.
+
+### 📝 Docs
+
+- The license covers 2026 to present ([#330](https://github.com/parlajs/parla/pull/330) by [@marcalexiei](https://github.com/marcalexiei))
+
 ## 0.6.0
 
 ### ✨ Features
