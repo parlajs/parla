@@ -90,6 +90,10 @@ export function babbleOnClick(logo: HTMLElement): void {
   let back: ReturnType<typeof setTimeout> | undefined;
   let last = -1;
   let lastAt = -Infinity;
+  // Starts the speech engine, which the first click would otherwise wait ~300 ms for
+  if ('speechSynthesis' in globalThis) {
+    speechSynthesis.getVoices();
+  }
   logo.addEventListener('click', (event) => {
     recent = [...recent.filter((at) => event.timeStamp - at < RAGE), event.timeStamp];
     // Quick clicks run ahead of the bubble, which holds a word for 2 s, rather than repeat it
