@@ -18,7 +18,7 @@
   width: 2.25rem;
   height: 2.25rem;
   margin-bottom: 0.25rem;
-  background: var(--icon-color);
+  background: var(--framework-text);
   mask: var(--framework-icon) center / contain no-repeat;
 }
 
@@ -32,7 +32,7 @@
   font-weight: 600;
   line-height: 1;
   text-decoration: none;
-  color: var(--icon-color);
+  color: var(--framework-text);
 }
 
 /* The whole tile is the link. */
@@ -40,22 +40,6 @@
   content: '';
   position: absolute;
   inset: 0;
-}
-
-.home-frameworks [data-framework='react'] {
-  --icon-color: #149eca;
-}
-
-.home-frameworks [data-framework='solid'] {
-  --icon-color: #4f88c6;
-}
-
-.home-frameworks [data-framework='svelte'] {
-  --icon-color: #ff3e00;
-}
-
-.home-frameworks [data-framework='vue'] {
-  --icon-color: #34a36f;
 }
 
 /* Its steps count the call's letters. */
