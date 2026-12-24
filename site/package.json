@@ -18,7 +18,7 @@
     "@parlajs/format-icu": "workspace:^",
     "@parlajs/format-mf2": "workspace:^",
     "@parlajs/react": "workspace:^",
-    "@parlajs/site-kit": "github:parlajs/site-kit#8dc7bebae485688a8d7c6e68c7f76443d5bd703b",
+    "@parlajs/site-kit": "github:parlajs/site-kit#aa27963c56a5e4a15375733201f9d3341e88237d",
     "astro": "7.4.13",
     "react": "19.3.1",
     "react-dom": "19.3.1",
