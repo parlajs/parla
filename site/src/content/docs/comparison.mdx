@@ -19,12 +19,15 @@ From each library's docs and [parla-benchmark](https://github.com/parlajs/parla-
 | Typed rich text  |   ✓   |    ◐    |     ◐      |   ◐    |     ◐     |       ✗       |
 | Monorepos        |   ✓   |    ◐    |     ◐      |   ◐    |     ◐     |       ?       |
 | Switching locale |   ✓   |    ✗    |     ◐      |   ◐    |     ✗     |       ◐       |
+| No build step    |   ✗   |    ✓    |     ✓      |   ✗    |     ✗     |       ◐       |
+| Runtime messages |   ✗   |    ✓    |     ✓      |   ◐    |     ✗     |       ✓       |
+| Drops unused     |   ✗   |    ◐    |     ✗      |   ◐    |     ✓     |       ?       |
 
 ✓ built in · ◐ opt-in, partial or left to the app · ✗ no · ? not documented · — does not apply
 
 Each library gets part of this right; of those in the table, only Parla types keys, params and loading
-at once. Not in it: [next-intl](https://next-intl.dev/docs/workflows/typescript) types keys and params,
-both opt-in, for Next.js; [Intlayer](https://intlayer.org) declares content in typed files. No idea
+at once, and the last three rows are what compiling ahead of time costs it. Not in the table:
+[next-intl](https://next-intl.dev/docs/workflows/typescript) types keys and params, both opt-in, for Next.js; [Intlayer](https://intlayer.org) declares content in typed files. No idea
 here is new: the [launch post](https://parlajs.github.io/blog/posts/2026-12-03-introducing-parla/) credits each.
 
 <details>
@@ -40,6 +43,9 @@ here is new: the [launch post](https://parlajs.github.io/blog/posts/2026-12-03-i
 | Rich text        | Each tag a typed callback; node type follows the instance | react-i18next's `<Trans>`; key and values typed, tags not | Value functions; typed by opt-in generics           | `<Trans>` macro's JSX is checked; runtime `components` untyped | Markup names type-checked (React adapter)                | Not built in                                       |
 | Monorepos        | One owner package per namespace, imported                 | Per-package namespace types                               | Libraries take the app's `intl`                     | Catalog per app, or merged                                     | Shared project, each package compiles                    | One config per project; only a Yarn fix documented |
 | Switching locale | Loads first, then switches; never suspends                | Suspends while loading                                    | Recreate the `intl` object                          | App code: load, then activate                                  | Reloads the page by default                              | App code: `loadLocaleAsync`, then `setLocale`      |
+| No build step    | `parla build` or the Vite plugin                          | Plain objects, or backends                                | Compiling to an AST is optional, for speed          | `lingui compile` or a bundler plugin                           | The compiler writes message functions                    | Generator optional, but it writes the loaders      |
+| Runtime messages | No: compiled ahead of time; `lookup` picks a compiled key | `addResourceBundle`; ICU through `i18next-icu`            | The parser ships unless aliased away                | Opt-in `setMessagesCompiler`, a larger bundle                  | No: messages are compiled functions                      | `i18nString` parses at runtime                     |
+| Drops unused     | No: a namespace ships whole; `check --unused` reports     | A namespace ships whole; i18next-cli removes unused keys  | A locale's JSON ships whole; the CLI reports extras | A catalog ships whole; `extract --clean` prunes it             | Yes: the bundler drops unused functions                  | Locales load whole; pruning not documented         |
 
 </details>
 
