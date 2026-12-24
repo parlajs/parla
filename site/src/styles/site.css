@@ -15,42 +15,35 @@ h1[data-framework]::before,
 }
 
 /* A sidebar group takes no attrs, so a framework's is found by its overview's link */
+/* `colour` is a fill under `ink`; `text` reads on the page's background. */
+[data-framework='react'],
 .sidebar-content summary:has(~ ul > li > a[href$='/adapters/react/overview/']) .group-label {
-  --framework-icon: url('@parlajs/site-kit/icons/react.svg');
-}
-
-.sidebar-content summary:has(~ ul > li > a[href$='/adapters/solid/overview/']) .group-label {
-  --framework-icon: url('@parlajs/site-kit/icons/solid.svg');
-}
-
-.sidebar-content summary:has(~ ul > li > a[href$='/adapters/svelte/overview/']) .group-label {
-  --framework-icon: url('@parlajs/site-kit/icons/svelte.svg');
-}
-
-.sidebar-content summary:has(~ ul > li > a[href$='/adapters/vue/overview/']) .group-label {
-  --framework-icon: url('@parlajs/site-kit/icons/vue.svg');
-}
-
-[data-framework='react'] {
   --framework-icon: url('@parlajs/site-kit/icons/react.svg');
   --framework-colour: #61dafb;
   --framework-ink: #000;
+  --framework-text: #149eca;
 }
 
-[data-framework='solid'] {
+[data-framework='solid'],
+.sidebar-content summary:has(~ ul > li > a[href$='/adapters/solid/overview/']) .group-label {
   --framework-icon: url('@parlajs/site-kit/icons/solid.svg');
   --framework-colour: #446b9e;
   --framework-ink: #fff;
+  --framework-text: #4f88c6;
 }
 
-[data-framework='svelte'] {
+[data-framework='svelte'],
+.sidebar-content summary:has(~ ul > li > a[href$='/adapters/svelte/overview/']) .group-label {
   --framework-icon: url('@parlajs/site-kit/icons/svelte.svg');
   --framework-colour: #ff3e00;
   --framework-ink: #000;
+  --framework-text: #ff3e00;
 }
 
-[data-framework='vue'] {
+[data-framework='vue'],
+.sidebar-content summary:has(~ ul > li > a[href$='/adapters/vue/overview/']) .group-label {
   --framework-icon: url('@parlajs/site-kit/icons/vue.svg');
   --framework-colour: #42b883;
   --framework-ink: #000;
+  --framework-text: #34a36f;
 }
