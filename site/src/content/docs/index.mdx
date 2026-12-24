@@ -11,9 +11,10 @@ lastUpdated: false
 import { Aside, Icon } from '@astrojs/starlight/components';
 
 import FeatureCard from '@parlajs/site-kit/FeatureCard.astro';
+import Speaks from '@parlajs/site-kit/Speaks.astro';
 import HomeLogo from '../../components/HomeLogo.astro';
 import { HomeDemo } from '../../examples/HomeDemo.tsx';
-import { HeroArt } from '../../home/HeroArt.tsx';
+import { TypedCall } from '../../home/TypedCall.tsx';
 import { showcase } from '../../site.ts';
 
 <div className="home">
@@ -51,7 +52,10 @@ One API, per-locale lazy loading, ICU and MessageFormat 2.
 
 </div>
 
-<HeroArt />
+<div>
+  <Speaks />
+  <TypedCall />
+</div>
 
 </div>
 
