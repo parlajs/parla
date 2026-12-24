@@ -29,7 +29,7 @@ interface Item {
   readonly items?: ReadonlyArray<Item>;
 }
 
-/** The sidebar's pages, in its order: the home page and the blog are not docs. */
+/** The sidebar's pages, in its order: the home page is not docs. */
 export function pageSlugs(): Array<string> {
   const walk = (items: ReadonlyArray<unknown>): Array<string> =>
     items.flatMap((item) => {
@@ -114,7 +114,7 @@ function prose(line: string, href: Href): Array<string> {
     withMinVersions(line).replaceAll(
       /\]\(\/(?<slug>[^)#\s]*?)\/?(?<hash>#[^)\s]*)?\)/g,
       (...[, slug = '', hash = '']: Array<string>) =>
-        // The home page and the blog stay on the site.
+        // The home page stays on the site.
         `](${slugs.includes(slug) ? href(slug, hash) : `${site}${base}/${slug}${slug && '/'}${hash}`})`,
     ),
   ];

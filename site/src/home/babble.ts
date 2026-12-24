@@ -1,12 +1,12 @@
-import { drawWord } from './letters.ts';
-import { SAY, speaks } from './speaks.ts';
+import { drawWord } from '@parlajs/site-kit/logo/letters.ts';
+import { SAY, speaks } from '@parlajs/site-kit/logo/speaks.ts';
 
-interface Word {
-  readonly lang: string;
-  readonly text: string;
+import { say, startEngine } from './voice.ts';
+import type { Spoken } from './voice.ts';
+
+interface Word extends Spoken {
   /** What is written, where not all that is said. */
   readonly written?: string;
-  readonly pitch?: number;
 }
 
 const scream: Word = { lang: 'it', text: 'aaaaaaaaaaaaa', written: 'aaaaaaa', pitch: 2 };
@@ -41,28 +41,6 @@ function shown(): number {
   return typeof time === 'number' ? Math.floor(time / (SAY * 1000)) % speaks.length : 0;
 }
 
-/** Speaks the word, calling `start` as the voice starts, or at once without one, and `end` after. */
-function say(
-  { lang, text, pitch = 1 }: Word,
-  { start, end }: { start: () => void; end: () => void },
-): void {
-  if (!('speechSynthesis' in globalThis)) {
-    start();
-    return;
-  }
-  speechSynthesis.cancel();
-  const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = lang;
-  utterance.pitch = pitch;
-  utterance.addEventListener('start', start);
-  utterance.addEventListener('end', end);
-  utterance.addEventListener('error', () => {
-    start();
-    end();
-  });
-  speechSynthesis.speak(utterance);
-}
-
 /** Writes the word as the wordmark is drawn, or in a font for a script without drawn letters. */
 function write(logo: HTMLElement, { lang, text, written = text }: Word): void {
   const shout = written.toLocaleUpperCase(lang);
@@ -90,6 +68,7 @@ export function babbleOnClick(logo: HTMLElement): void {
   let back: ReturnType<typeof setTimeout> | undefined;
   let last = -1;
   let lastAt = -Infinity;
+  startEngine();
   logo.addEventListener('click', (event) => {
     recent = [...recent.filter((at) => event.timeStamp - at < RAGE), event.timeStamp];
     // Quick clicks run ahead of the bubble, which holds a word for 2 s, rather than repeat it

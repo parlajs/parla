@@ -3,31 +3,14 @@ import { fileURLToPath } from 'node:url';
 import { unified } from '@astrojs/markdown-remark';
 import react from '@astrojs/react';
 import starlight from '@astrojs/starlight';
-import type { StarlightPlugin } from '@astrojs/starlight/types';
 import { parla } from '@parlajs/compiler/vite';
+import { expressiveCode } from '@parlajs/site-kit/expressiveCode.ts';
+import { baseLinks, localLinks } from '@parlajs/site-kit/links.ts';
 import { defineConfig } from 'astro/config';
-import starlightBlog from 'starlight-blog';
 import starlightLinksValidator from 'starlight-links-validator';
 
-import { baseLinks } from './src/baseLinks.ts';
 import { codeRegion } from './src/codeRegion.ts';
-import { base, description, repo, sidebar, site } from './src/site.ts';
-
-// After starlight-blog, which warns at an override set before it: these render its components.
-const blogOverrides: StarlightPlugin = {
-  name: 'parla-blog-overrides',
-  hooks: {
-    'config:setup': ({ config, updateConfig }) => {
-      updateConfig({
-        components: {
-          ...config.components,
-          MarkdownContent: './src/components/MarkdownContent.astro',
-          ThemeSelect: './src/components/ThemeSelect.astro',
-        },
-      });
-    },
-  },
-};
+import { base, blog, description, dev, repo, sidebar, site } from './src/site.ts';
 
 export default defineConfig({
   site,
@@ -43,13 +26,19 @@ export default defineConfig({
     '/adapters/react-testing': `${base}/adapters/react/testing/`,
     '/adapters/nextjs': `${base}/adapters/react/nextjs/`,
     '/migrating': `${base}/migrating/i18next/`,
-    // The docs' first page: the showcase links here, so it can change without a showcase release
+    // The docs' first page, which posts elsewhere link
     '/land': `${base}/introduction/`,
+    // The blog has its own site.
+    '/blog': `${blog}posts/`,
+    '/blog/2026-12-03-introducing-parla': `${blog}posts/2026-12-03-introducing-parla/`,
   },
   markdown: {
     processor: unified({
       remarkPlugins: [codeRegion(fileURLToPath(new URL('..', import.meta.url)))],
-      rehypePlugins: [[baseLinks, { base }]],
+      rehypePlugins: [
+        [baseLinks, { base }],
+        [localLinks, { dev }],
+      ],
     }),
   },
   integrations: [
@@ -61,25 +50,18 @@ export default defineConfig({
       favicon: '/icon.svg',
       social: [{ icon: 'github', label: 'GitHub', href: repo }],
       editLink: { baseUrl: `${repo}/edit/main/site/src/content/docs/` },
-      // Code on the page's own background
-      expressiveCode: {
-        themes: ['github-dark-dimmed', 'github-light'],
-        styleOverrides: {
-          codeBackground: 'var(--sl-color-black)',
-          borderColor: 'var(--sl-color-gray-5)',
-          borderRadius: '0.75rem',
-          frames: { shadowColor: 'transparent', editorTabBarBackground: 'var(--sl-color-gray-7)' },
-        },
+      expressiveCode,
+      components: {
+        MarkdownContent: './src/components/MarkdownContent.astro',
+        PageTitle: './src/components/PageTitle.astro',
+        ThemeSelect: './src/components/ThemeSelect.astro',
       },
-      components: { PageTitle: './src/components/PageTitle.astro' },
-      customCss: ['./src/styles/theme.css', './src/styles/site.css'],
-      plugins: [
-        starlightLinksValidator({ components: [['FeatureCard', 'href']] }),
-        starlightBlog({
-          authors: { marco: { name: 'Marco Pasqualetti', url: 'https://github.com/marcalexiei' } },
-        }),
-        blogOverrides,
+      customCss: [
+        '@parlajs/site-kit/starlight.css',
+        './src/styles/theme.css',
+        './src/styles/site.css',
       ],
+      plugins: [starlightLinksValidator({ components: [['FeatureCard', 'href']] })],
       sidebar,
     }),
   ],

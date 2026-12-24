@@ -10,7 +10,7 @@ lastUpdated: false
 
 import { Aside, Icon } from '@astrojs/starlight/components';
 
-import FeatureCard from '../../components/FeatureCard.astro';
+import FeatureCard from '@parlajs/site-kit/FeatureCard.astro';
 import HomeLogo from '../../components/HomeLogo.astro';
 import { HomeDemo } from '../../examples/HomeDemo.tsx';
 import { HeroArt } from '../../home/HeroArt.tsx';
@@ -55,7 +55,7 @@ One API, per-locale lazy loading, ICU and MessageFormat 2.
 
 </div>
 
-<div className="home-cards">
+<div className="feature-cards">
   <FeatureCard icon="pencil" title="Typed rich text" href="/core/rich-text">
     Each tag is a typed param; the message returns your framework's nodes.
   </FeatureCard>
@@ -77,7 +77,8 @@ One API, per-locale lazy loading, ICU and MessageFormat 2.
 </div>
 
 <Aside type="caution">
-  Experimental (`0.x`). New: [Introducing Parla](/blog/2026-12-03-introducing-parla).
+  Experimental (`0.x`). New: [Introducing
+  Parla](https://parlajs.github.io/blog/posts/2026-12-03-introducing-parla/).
 </Aside>
 
 ## Write it, call it, see it
@@ -141,11 +142,19 @@ In each locale, switched live.
 
 ## Your framework
 
-<ul className="home-frameworks">
-  <li data-framework="react">[React](/adapters/react/overview)</li>
-  <li data-framework="solid">[Solid](/adapters/solid/overview)</li>
-  <li data-framework="svelte">[Svelte](/adapters/svelte/overview)</li>
-  <li data-framework="vue">[Vue](/adapters/vue/overview)</li>
+<ul className="feature-cards home-frameworks">
+  <li className="feature-card" data-framework="react">
+    [React](/adapters/react/overview)
+  </li>
+  <li className="feature-card" data-framework="solid">
+    [Solid](/adapters/solid/overview)
+  </li>
+  <li className="feature-card" data-framework="svelte">
+    [Svelte](/adapters/svelte/overview)
+  </li>
+  <li className="feature-card" data-framework="vue">
+    [Vue](/adapters/vue/overview)
+  </li>
 </ul>
 
 </div>
