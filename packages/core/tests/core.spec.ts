@@ -1139,6 +1139,31 @@ describe(matchLocale, () => {
     ).toBe('zh-TW');
   });
 
+  it('finds the closest relative of a region, in any order', () => {
+    const locales = ['en-GB', 'en', 'es', 'es-419', 'pt', 'pt-PT', 'zh-Hant-TW', 'zh-HK', 'no'];
+    const match = (tag: string): string => matchLocale({ locales, sourceLocale: 'en-GB' }, tag);
+    const wanted = [
+      'es-MX',
+      'es-GQ',
+      'en-CA',
+      'en-GB-oxendict',
+      'pt-AO',
+      'zh-MO',
+      'zh-Hant',
+      'nb-NO',
+    ];
+    expect(wanted.map((tag) => match(tag))).toStrictEqual([
+      'es-419',
+      'es',
+      'en',
+      'en-GB',
+      'pt-PT',
+      'zh-HK',
+      'zh-Hant-TW',
+      'no',
+    ]);
+  });
+
   it('matches by subtags where Intl.Locale is missing, as on Hermes', () => {
     vi.stubGlobal('Intl', Object.create(Intl, { Locale: { value: undefined } }));
     onTestFinished(() => {
@@ -1153,6 +1178,9 @@ describe(matchLocale, () => {
     ).toBe('pt-BR');
     expect(matchLocale({ locales: ['en', 'pt-BR'], sourceLocale: 'en' }, ['pt-PT'])).toBe('pt-BR');
     expect(matchLocale({ locales: ['en', 'it'], sourceLocale: 'en' }, ['1234', 'fr'])).toBe('en');
+    expect(matchLocale({ locales: ['es', 'es-419'], sourceLocale: 'es' }, ['es-MX'])).toBe(
+      'es-419',
+    );
     // an extension's subtags are neither script nor region
     expect(
       matchLocale({ locales: ['sr-Cyrl', 'sr-Latn'], sourceLocale: 'sr-Cyrl' }, ['sr-u-nu-latn']),

@@ -25,6 +25,41 @@ export function maximize(tag: string): Subtags | undefined {
   }
 }
 
+/** CLDR's parents that a tag does not show, but English's: the regions that read `es-419` before `es`. */
+const REGIONS_UNDER: Readonly<Record<string, string>> = {
+  'es-419': 'AR BO BR BZ CL CO CR CU DO EC GT HN JP MX NI PA PE PR PY SV US UY VE',
+  'pt-PT': 'AO CH CV FR GQ GW LU MO MZ ST TL',
+  'zh-HK': 'MO',
+};
+
+/** Norwegian Bokmål has two codes. */
+const sameLanguage = (a: string, b: string): boolean =>
+  a === b || (['nb', 'no'].includes(a) && ['nb', 'no'].includes(b));
+
+/** How well a locale serves a reader of `want`, 0 for another language. */
+function closeness({ tag, locale }: Candidate, want: Subtags): number {
+  if (!locale || !sameLanguage(locale.language, want.language)) {
+    return 0;
+  }
+  const region = want.region?.toUpperCase();
+  const place = locale.region?.toUpperCase();
+  // zh-Hant is not zh-Hans: a script outranks a region.
+  let score = locale.script === want.script ? 9 : 1;
+  if (place === region) {
+    score += 4;
+  }
+  if (region && REGIONS_UNDER[`${locale.language}-${place}`]?.split(' ').includes(region)) {
+    score += 2;
+  }
+  // A tag with no region speaks for them all: `en-CA` finds `en` before `en-GB`.
+  return subtags(tag)?.region ? score : score + 1;
+}
+
+interface Candidate {
+  readonly tag: string;
+  readonly locale: Subtags | undefined;
+}
+
 /** What `matchLocale` reads of a catalog. */
 interface Supported<L extends string> {
   readonly locales: ReadonlyArray<L>;
@@ -56,19 +91,17 @@ export function matchLocale<L extends string>(
     if (!want) {
       continue;
     }
-    // Same language; then the same script (zh-Hant ≠ zh-Hans) outranks the same region.
-    let best: { tag: L; score: number } | undefined;
-    for (const { tag, locale } of candidates) {
-      if (locale?.language === want.language) {
-        const score =
-          (locale.script === want.script ? 2 : 0) + (locale.region === want.region ? 1 : 0);
-        if (!best || score > best.score) {
-          best = { tag, score };
-        }
+    let best: L | undefined;
+    let most = 0;
+    for (const candidate of candidates) {
+      const score = closeness(candidate, want);
+      if (score > most) {
+        best = candidate.tag;
+        most = score;
       }
     }
-    if (best) {
-      return best.tag;
+    if (best !== undefined) {
+      return best;
     }
   }
   return sourceLocale;
