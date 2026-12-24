@@ -50,7 +50,7 @@ jobs:
           persist-credentials: false
 
       - name: Install Dependencies
-        uses: marcalexiei/github-actions/setup-node-and-pnpm@202034e58f261f22076013cc79dac8aa57546b57 # v5.0.0
+        uses: marcalexiei/github-actions/setup-node-and-pnpm@0fd05072642e9e5a0048c3ea46a678481ef4d847 # v5.1.0
         with:
           node-version: ${{ matrix.node }}
 
@@ -79,7 +79,7 @@ jobs:
           persist-credentials: false
 
       - name: Install Dependencies
-        uses: marcalexiei/github-actions/setup-node-and-pnpm@202034e58f261f22076013cc79dac8aa57546b57 # v5.0.0
+        uses: marcalexiei/github-actions/setup-node-and-pnpm@0fd05072642e9e5a0048c3ea46a678481ef4d847 # v5.1.0
 
       # First, before anything builds or generates: knip must pass on a clean checkout.
       - name: Lint (knip)
@@ -127,7 +127,7 @@ jobs:
           persist-credentials: false
 
       - name: Install Dependencies
-        uses: marcalexiei/github-actions/setup-node-and-pnpm@202034e58f261f22076013cc79dac8aa57546b57 # v5.0.0
+        uses: marcalexiei/github-actions/setup-node-and-pnpm@0fd05072642e9e5a0048c3ea46a678481ef4d847 # v5.1.0
 
       - name: Test at the peers' floors
         run: pnpm run test:floors
@@ -157,7 +157,7 @@ jobs:
           path: .tmp/base
 
       - name: Install Dependencies
-        uses: marcalexiei/github-actions/setup-node-and-pnpm@202034e58f261f22076013cc79dac8aa57546b57 # v5.0.0
+        uses: marcalexiei/github-actions/setup-node-and-pnpm@0fd05072642e9e5a0048c3ea46a678481ef4d847 # v5.1.0
 
       - name: Install base dependencies
         working-directory: .tmp/base
@@ -197,6 +197,6 @@ jobs:
       contents: read # required to read the workflow file
     steps:
       - name: Check needed jobs
-        uses: marcalexiei/github-actions/check-needs@202034e58f261f22076013cc79dac8aa57546b57 # v5.0.0
+        uses: marcalexiei/github-actions/check-needs@0fd05072642e9e5a0048c3ea46a678481ef4d847 # v5.1.0
         with:
           needs: ${{ toJSON(needs) }}
