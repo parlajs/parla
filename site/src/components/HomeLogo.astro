@@ -1,4 +1,6 @@
 ---
+import HomeBrand from '@parlajs/site-kit/HomeBrand.astro';
+
 import logo from '../../public/logo.svg?raw';
 
 // Inlined, so a click can swap the wordmark for a word
@@ -11,36 +13,29 @@ const outline = icon.slice(0, icon.indexOf('Z') + 1);
 const cutout = icon.slice(outline.length);
 ---
 
-<div class="home-brand">
-  <button type="button" class="home-babble">
-    <svg viewBox="0 -8 362 126" role="img" aria-label="Parla" class="home-logo">
-      <defs>
-        <clipPath id="home-head"><path d="M0 0H120V120H75V63H53V55H39V35H0Z" /></clipPath>
-        <clipPath id="home-upper-lip"><path d="M0 35H39.5V55H0Z" /></clipPath>
-        <clipPath id="home-lower-lip"><path d="M0 54.5H53V63H75V120H0Z" /></clipPath>
-        <mask id="home-mouth">
-          <path d={outline} fill="white" />
-          <path d={cutout} clip-path="url(#home-head)" />
-          <path d={cutout} clip-path="url(#home-upper-lip)" class="home-upper-lip" />
-          <path d={cutout} clip-path="url(#home-lower-lip)" class="home-lower-lip" />
-        </mask>
-      </defs>
-      <g class="home-bubble"><path d={outline} mask="url(#home-mouth)" /></g>
-      <path d={wordmark} class="home-wordmark home-letters" />
-      <g transform="translate(130)" class="home-word home-letters" aria-hidden="true"></g>
-      <text x="130" y="82" class="home-word home-script" aria-hidden="true"></text>
-    </svg>
-  </button>
-</div>
+<HomeBrand class="home-babble">
+  <svg viewBox="0 -8 362 126" role="img" aria-label="Parla" class="home-logo">
+    <defs>
+      <clipPath id="home-head"><path d="M0 0H120V120H75V63H53V55H39V35H0Z" /></clipPath>
+      <clipPath id="home-upper-lip"><path d="M0 35H39.5V55H0Z" /></clipPath>
+      <clipPath id="home-lower-lip"><path d="M0 54.5H53V63H75V120H0Z" /></clipPath>
+      <mask id="home-mouth">
+        <path d={outline} fill="white" />
+        <path d={cutout} clip-path="url(#home-head)" />
+        <path d={cutout} clip-path="url(#home-upper-lip)" class="home-upper-lip" />
+        <path d={cutout} clip-path="url(#home-lower-lip)" class="home-lower-lip" />
+      </mask>
+    </defs>
+    <g class="home-bubble"><path d={outline} mask="url(#home-mouth)" /></g>
+    <path d={wordmark} class="home-wordmark home-letters" />
+    <g transform="translate(130)" class="home-word home-letters" aria-hidden="true"></g>
+    <text x="130" y="82" class="home-word home-script" aria-hidden="true"></text>
+  </svg>
+</HomeBrand>
 
 <script>
   import { babbleOnClick } from '../home/babble.ts';
-  import { watchBrand } from '@parlajs/site-kit/logo/brand.ts';
 
-  const brand = document.querySelector('.home-brand');
-  if (brand) {
-    watchBrand(brand);
-  }
   const logo = document.querySelector<HTMLElement>('.home-babble');
   if (logo) {
     babbleOnClick(logo);
@@ -48,32 +43,10 @@ const cutout = icon.slice(outline.length);
 </script>
 
 <style is:global>
-  header .site-title {
-    transition:
-      opacity 0.2s,
-      visibility 0.2s;
-  }
-
-  :root[data-home-brand] header .site-title {
-    visibility: hidden;
-    opacity: 0;
-  }
-
-  .home-babble {
-    display: block;
-    padding: 0;
-    border: 0;
-    background: none;
-    cursor: pointer;
-    /* Quick taps are the easter egg, not a double-tap zoom */
-    touch-action: manipulation;
-  }
-
   .home-logo {
     aspect-ratio: 362 / 126;
     /* A word may be longer than the wordmark */
     overflow: visible;
-    color: var(--parla-accent);
     fill: currentColor;
   }
 
@@ -106,5 +79,4 @@ const cutout = icon.slice(outline.length);
   .home-babble:not([data-speaking]) .home-word {
     visibility: hidden;
   }
-
 </style>

@@ -1,76 +1,7 @@
 'use client';
-import { drawWord } from '@parlajs/site-kit/logo/letters.ts';
-import { SAY, speaks } from '@parlajs/site-kit/logo/speaks.ts';
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
 import './home.css';
-
-const cycle = speaks.length * SAY;
-const at = (seconds: number): string => `${((seconds / cycle) * 100).toFixed(3)}%`;
-// Percentages of the whole cycle, so they follow the number of words
-const sayKeyframes = `@keyframes home-say {
-  0%, ${at(0.1)} { opacity: 0 }
-  ${at(0.35)}, ${at(1.75)} { opacity: 1 }
-  ${at(1.95)}, 100% { opacity: 0 }
-}`;
-
-/** The word as the logo writes it, its middle at 0. */
-function Said({ lang, text }: { readonly lang: string; readonly text: string }): ReactNode {
-  const shout = text.toLocaleUpperCase(lang);
-  const drawn = drawWord(shout);
-  if (!drawn) {
-    return (
-      <text className="home-script" y="82" lang={lang}>
-        {shout}
-      </text>
-    );
-  }
-  return (
-    <g className="home-letters" transform={`translate(${-drawn.width / 2})`}>
-      {drawn.letters.map(({ x, line }) => (
-        <path key={x} d={line} transform={`translate(${x})`} />
-      ))}
-    </g>
-  );
-}
-
-function Speaks(): ReactNode {
-  return (
-    <svg
-      className="home-speaks"
-      style={{ '--cycle': `${cycle}s` } as CSSProperties}
-      viewBox="0 0 340 120"
-      role="img"
-      aria-label="Parla: it speaks many languages">
-      <style>{sayKeyframes}</style>
-      <path
-        fill="#2563EB"
-        d="M34 7H306A28 28 0 0 1 334 35V75A28 28 0 0 1 306 103H30L12 117A4 4 0 0 1 6 114V35A28 28 0 0 1 34 7Z"
-      />
-      <g
-        transform="translate(0 4)"
-        fill="none"
-        stroke="#FFFFFF"
-        strokeWidth="8"
-        strokeLinecap="round"
-        strokeLinejoin="round">
-        <path d="M47 24A11 11 0 0 0 36 35V41Q36 51 23 51Q36 51 36 61V67A11 11 0 0 0 47 78" />
-        <path d="M293 24A11 11 0 0 1 304 35V41Q304 51 317 51Q304 51 304 61V67A11 11 0 0 1 293 78" />
-      </g>
-      <rect className="dash" x="152" y="50.5" width="36" height="9" rx="4.5" fill="#38BDF8" />
-      {speaks.map(([lang, word], index) => (
-        <g key={lang} className="say" style={{ animationDelay: `${index * SAY}s` }}>
-          <g transform="translate(170 17) scale(0.55)">
-            <Said lang={lang} text={word} />
-          </g>
-          <text className="lang" x="170" y="83">
-            {lang}
-          </text>
-        </g>
-      ))}
-    </svg>
-  );
-}
 
 interface WordProps {
   readonly x: number;
@@ -94,7 +25,7 @@ function Word({ x, y, size = 16, tone, text }: WordProps): ReactNode {
   );
 }
 
-function TypedCall(): ReactNode {
+export function TypedCall(): ReactNode {
   return (
     <svg
       className="home-typed-call"
@@ -153,15 +84,5 @@ function TypedCall(): ReactNode {
       </g>
       <rect className="border" x=".5" y=".5" width="439" height="163" rx="10" />
     </svg>
-  );
-}
-
-/** The typed call, and the bubble it speaks in. */
-export function HeroArt(): ReactNode {
-  return (
-    <div className="home-art">
-      <Speaks />
-      <TypedCall />
-    </div>
   );
 }
