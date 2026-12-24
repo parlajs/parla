@@ -34,11 +34,11 @@ One catalog per locale and namespace, `locales/en/checkout.json`:
 ```json
 {
   "title": "Checkout",
-  "cart": {
-    "items": ".input {$count :number}\n.match $count\none {{{$count} item}}\n* {{{$count} items}}"
-  }
+  "greeting": "Hello, {$name}!"
 }
 ```
+
+Each `{$name}` is a typed param; plurals and selects are in [their own page](/core/plurals-and-selects).
 
 `parla.config.ts`, next to `package.json`:
 
@@ -92,7 +92,7 @@ const parla = createParla({
   locale: matchLocale(catalog, navigator.languages),
 });
 const t = await parla.load([checkout]);
-t.checkout.cart.items({ count: 3 }); // "3 items"
+t.checkout.greeting({ name: 'Ada' }); // "Hello, Ada!"
 ```
 
 ## Layers
