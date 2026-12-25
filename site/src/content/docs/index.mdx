@@ -6,6 +6,11 @@ tableOfContents: false
 pagefind: false
 editUrl: false
 lastUpdated: false
+head:
+  # Tells site-kit to hide the header's logo before the home's own arrives
+  - tag: meta
+    attrs:
+      name: home-brand
 ---
 
 import { Aside, Icon } from '@astrojs/starlight/components';
