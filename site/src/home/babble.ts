@@ -1,7 +1,8 @@
 import { drawWord } from '@parlajs/site-kit/logo/letters.ts';
 import { SAY, speaks } from '@parlajs/site-kit/logo/speaks.ts';
 
-import { say, startEngine } from './voice.ts';
+import { openOutput } from './clips.ts';
+import { loadSpeech, say } from './voice.ts';
 import type { Spoken } from './voice.ts';
 
 interface Word extends Spoken {
@@ -68,7 +69,9 @@ export function babbleOnClick(logo: HTMLElement): void {
   let back: ReturnType<typeof setTimeout> | undefined;
   let last = -1;
   let lastAt = -Infinity;
-  startEngine();
+  loadSpeech();
+  // The press is ~100 ms ahead of its click
+  logo.addEventListener('mousedown', openOutput);
   logo.addEventListener('click', (event) => {
     recent = [...recent.filter((at) => event.timeStamp - at < RAGE), event.timeStamp];
     // Quick clicks run ahead of the bubble, which holds a word for 2 s, rather than repeat it
@@ -78,7 +81,7 @@ export function babbleOnClick(logo: HTMLElement): void {
     lastAt = event.timeStamp;
     const [lang, text, syllables] = speaks[last];
     const screaming = recent.length >= SCREAM_AT;
-    const spoken = screaming ? scream : { lang, text };
+    const spoken = screaming ? scream : { lang, text, clip: lang };
     write(logo, spoken);
     logo.dataset.speaking = '';
 

@@ -1,9 +1,13 @@
 import { speaks } from '@parlajs/site-kit/logo/speaks.ts';
 
+import { loadClips, playClip, stopClip } from './clips.ts';
+
 export interface Spoken {
   readonly lang: string;
   readonly text: string;
   readonly pitch?: number;
+  /** The clip that says it while its language's voice loads. */
+  readonly clip?: string;
 }
 
 /** Milliseconds after a cancel in which Chrome may lose a word. */
@@ -12,13 +16,20 @@ const SETTLE = 50;
 /** Languages whose voice has spoken: it takes up to 500 ms to load, once. */
 const loaded = new Set<string>();
 
+/** Languages whose voice failed, or that have none. */
+const voiceless = new Set<string>();
+
+/** Whether what speaks is silence, to load a voice. */
+let loading = false;
+
 /** What speaks or is about to: the events of any other are late ones. */
 let current: SpeechSynthesisUtterance | undefined;
 
 let settling: ReturnType<typeof setTimeout> | undefined;
 
-/** Starts the speech engine, which the first word would otherwise wait ~300 ms for. */
-export function startEngine(): void {
+/** Loads the clips, and starts the speech engine, which a word without one would wait ~300 ms for. */
+export function loadSpeech(): void {
+  void loadClips();
   if ('speechSynthesis' in globalThis) {
     speechSynthesis.getVoices();
   }
@@ -29,21 +40,41 @@ function utter({ lang, text }: Spoken, done: () => void): SpeechSynthesisUtteran
   const utterance = new SpeechSynthesisUtterance(text);
   utterance.lang = lang;
   current = utterance;
-  const finish = (): void => {
+  const finish = (languages: Set<string>): void => {
     if (current === utterance) {
-      loaded.add(lang);
+      languages.add(lang);
       done();
     }
   };
-  utterance.addEventListener('end', finish);
-  utterance.addEventListener('error', finish);
+  utterance.addEventListener('end', () => {
+    const spoke = speechSynthesis.getVoices().some((voice) => voice.lang.startsWith(lang));
+    finish(spoke ? loaded : voiceless);
+  });
+  utterance.addEventListener('error', () => {
+    finish(voiceless);
+  });
   return utterance;
 }
 
-/** Loads the voices left, in the bubble's order from `lang`, with a silent word each. */
+/** Stops what speaks, and calls `then` once Chrome loses no word. */
+function hushThen(then: () => void): void {
+  clearTimeout(settling);
+  const busy = speechSynthesis.speaking || speechSynthesis.pending;
+  speechSynthesis.cancel();
+  if (busy) {
+    settling = setTimeout(then, SETTLE);
+  } else {
+    then();
+  }
+}
+
+/** Loads the voices left, a silent word each: Italian's, which screams, then those after `lang`. */
 function loadVoices(lang: string): void {
   const at = speaks.findIndex(([each]) => each === lang) + 1;
-  const next = [...speaks.slice(at), ...speaks.slice(0, at)].find(([each]) => !loaded.has(each));
+  const next = [speaks[0], ...speaks.slice(at), ...speaks.slice(0, at)].find(
+    ([each]) => !loaded.has(each) && !voiceless.has(each),
+  );
+  loading = next !== undefined;
   if (next) {
     const silence = utter({ lang: next[0], text: ' ' }, () => {
       loadVoices(next[0]);
@@ -53,8 +84,29 @@ function loadVoices(lang: string): void {
   }
 }
 
+/** Says the word with its clip, unless its language's voice, which is the better one, has loaded. */
+function sayClip({ lang, clip }: Spoken, end: () => void): boolean {
+  if (clip === undefined || loaded.has(lang) || !playClip(clip, end)) {
+    return false;
+  }
+  // Voices go on loading meanwhile, or quick clicks would keep them from it
+  if (!loading && 'speechSynthesis' in globalThis) {
+    current = undefined;
+    loading = true;
+    hushThen(() => {
+      loadVoices(lang);
+    });
+  }
+  return true;
+}
+
 /** Speaks the word, calling `start` as the voice starts, or at once without one, and `end` after. */
 export function say(word: Spoken, { start, end }: { start: () => void; end: () => void }): void {
+  stopClip();
+  if (sayClip(word, end)) {
+    start();
+    return;
+  }
   if (!('speechSynthesis' in globalThis)) {
     start();
     return;
@@ -79,14 +131,8 @@ export function say(word: Spoken, { start, end }: { start: () => void; end: () =
     }
   });
 
-  clearTimeout(settling);
-  const busy = speechSynthesis.speaking || speechSynthesis.pending;
-  speechSynthesis.cancel();
-  if (busy) {
-    settling = setTimeout(() => {
-      speechSynthesis.speak(utterance);
-    }, SETTLE);
-  } else {
+  loading = false;
+  hushThen(() => {
     speechSynthesis.speak(utterance);
-  }
+  });
 }
