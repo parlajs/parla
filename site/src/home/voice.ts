@@ -8,6 +8,8 @@ export interface Spoken {
   readonly pitch?: number;
   /** The clip that says it while its language's voice loads. */
   readonly clip?: string;
+  /** Whether a person made the clip, which no voice then replaces. */
+  readonly recorded?: boolean;
 }
 
 /** Milliseconds after a cancel in which Chrome may lose a word. */
@@ -68,10 +70,10 @@ function hushThen(then: () => void): void {
   }
 }
 
-/** Loads the voices left, a silent word each: Italian's, which screams, then those after `lang`. */
+/** Loads the voices left, in the bubble's order from `lang`, with a silent word each. */
 function loadVoices(lang: string): void {
   const at = speaks.findIndex(([each]) => each === lang) + 1;
-  const next = [speaks[0], ...speaks.slice(at), ...speaks.slice(0, at)].find(
+  const next = [...speaks.slice(at), ...speaks.slice(0, at)].find(
     ([each]) => !loaded.has(each) && !voiceless.has(each),
   );
   loading = next !== undefined;
@@ -84,9 +86,9 @@ function loadVoices(lang: string): void {
   }
 }
 
-/** Says the word with its clip, unless its language's voice, which is the better one, has loaded. */
-function sayClip({ lang, clip }: Spoken, end: () => void): boolean {
-  if (clip === undefined || loaded.has(lang) || !playClip(clip, end)) {
+/** Says the word with its clip, unless its language's voice, better than a model's, has loaded. */
+function sayClip({ lang, clip, recorded = false }: Spoken, end: () => void): boolean {
+  if (clip === undefined || (loaded.has(lang) && !recorded) || !playClip(clip, end)) {
     return false;
   }
   // Voices go on loading meanwhile, or quick clicks would keep them from it

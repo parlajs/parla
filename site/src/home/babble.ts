@@ -10,7 +10,14 @@ interface Word extends Spoken {
   readonly written?: string;
 }
 
-const scream: Word = { lang: 'it', text: 'aaaaaaaaaaaaa', written: 'aaaaaaa', pitch: 2 };
+const scream: Word = {
+  lang: 'it',
+  text: 'aaaaaaaaaaaaa',
+  written: 'aaaaaaa',
+  pitch: 2,
+  clip: 'scream',
+  recorded: true,
+};
 
 /** Clicks within `RAGE` ms that make the logo scream. */
 const SCREAM_AT = 5;
