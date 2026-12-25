@@ -1,3 +1,5 @@
+<svelte:options preserveWhitespace={false} />
+
 <script>
   import { loadShown } from '@parlajs/core/adapter';
 
@@ -34,9 +36,12 @@
   const fail = (error) => {
     throw error;
   };
-
-  // The template is one line, as `preserveWhitespace` would render its line breaks
 </script>
 
-<!-- oxfmt-ignore -->
-{#if failure?.promise === loading}{fail(failure.error)}{:else if ready}{@render children?.()}{:else}{@render pending?.()}{/if}
+{#if failure?.promise === loading}
+  {fail(failure.error)}
+{:else if ready}
+  {@render children?.()}
+{:else}
+  {@render pending?.()}
+{/if}

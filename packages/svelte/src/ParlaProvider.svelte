@@ -1,3 +1,5 @@
+<svelte:options preserveWhitespace={false} />
+
 <script>
   import { untrack } from 'svelte';
 
