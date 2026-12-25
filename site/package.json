@@ -19,7 +19,7 @@
     "@parlajs/format-mf2": "workspace:^",
     "@parlajs/react": "workspace:^",
     "@parlajs/site-kit": "github:parlajs/site-kit#cad11e8ee4679b3f6c2dd61f11e7390ee366e322",
-    "astro": "7.4.13",
+    "astro": "7.5.2",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "remark-code-region": "0.2.0",
