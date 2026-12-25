@@ -75,3 +75,12 @@
     transform: translateX(115.2px);
   }
 }
+
+.home-credits {
+  font-size: var(--sl-text-xs);
+  text-align: center;
+}
+
+.home-credits a {
+  color: var(--sl-color-gray-3);
+}

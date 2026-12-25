@@ -15,7 +15,7 @@ import Speaks from '@parlajs/site-kit/Speaks.astro';
 import HomeLogo from '../../components/HomeLogo.astro';
 import { HomeDemo } from '../../examples/HomeDemo.tsx';
 import { TypedCall } from '../../home/TypedCall.tsx';
-import { showcase } from '../../site.ts';
+import { repo, showcase } from '../../site.ts';
 
 <div className="home">
 
@@ -160,5 +160,9 @@ In each locale, switched live.
     [Vue](/adapters/vue/overview)
   </li>
 </ul>
+
+<p className="home-credits">
+  <a href={`${repo}/blob/main/site/src/home/clips/README.md`}>Who lends the logo its voices</a>
+</p>
 
 </div>
