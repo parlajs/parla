@@ -19,7 +19,7 @@ credit; keep it so for a new one.
 | `pt`     | Piper, `pt_BR-faber-medium`                                     | [OHF voice datasets]                                                                         | [CC0]         |
 | `ro`     | Piper, `ro_RO-mihai-medium`                                     | [OHF voice datasets]                                                                         | [CC0]         |
 | `ru`     | [Chatterbox Multilingual]                                       |                                                                                              | [MIT]         |
-| `scream` | A recording                                                     | [The Wilhelm scream](https://freesound.org/s/675810/), from the Sunset Editorial library     | [CC0]         |
+| `scream` | Synthesised: a vowel summed from sine waves                     |                                                                                              | None needed   |
 | `sv`     | Piper, `sv_SE-nst-medium`                                       | [NST](https://www.nb.no/sprakbanken/en/resource-catalogue/oai-nb-no-sbr-17/)                 | [CC0]         |
 | `tr`     | [Chatterbox Multilingual]                                       |                                                                                              | [MIT]         |
 | `zh`     | Piper, `zh_CN-chaowen-medium`                                   | [OHF voice datasets]                                                                         | [CC0]         |
