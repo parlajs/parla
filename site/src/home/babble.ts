@@ -1,8 +1,8 @@
 import { drawWord } from '@parlajs/site-kit/logo/letters.ts';
 import { SAY, speaks } from '@parlajs/site-kit/logo/speaks.ts';
 
-import { openOutput } from './clips.ts';
-import { loadSpeech, say } from './voice.ts';
+import { loadClips, openOutput } from './clips.ts';
+import { say } from './voice.ts';
 import type { Spoken } from './voice.ts';
 
 interface Word extends Spoken {
@@ -16,7 +16,6 @@ const scream: Word = {
   written: 'aaaaaaa',
   pitch: 2,
   clip: 'scream',
-  recorded: true,
 };
 
 /** Clicks within `RAGE` ms that make the logo scream. */
@@ -76,7 +75,7 @@ export function babbleOnClick(logo: HTMLElement): void {
   let back: ReturnType<typeof setTimeout> | undefined;
   let last = -1;
   let lastAt = -Infinity;
-  loadSpeech();
+  void loadClips();
   // The press is ~100 ms ahead of its click
   logo.addEventListener('mousedown', openOutput);
   logo.addEventListener('click', (event) => {
