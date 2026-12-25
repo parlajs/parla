@@ -1,5 +1,9 @@
-import type { Catalog } from '@parlajs/core';
 // @vitest-environment node
+import { globSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+
+import type { Catalog } from '@parlajs/core';
+import { compile } from 'svelte/compiler';
 import { render } from 'svelte/server';
 import { describe, expect, it, onTestFinished } from 'vitest';
 
@@ -29,4 +33,16 @@ describe('@parlajs/svelte on a server', () => {
     });
     expect(unhandled).toStrictEqual([]);
   });
+
+  const src = path.join(import.meta.dirname, '../src');
+
+  it.each(globSync('*.svelte', { cwd: src }))(
+    'renders no whitespace of %s in an app that preserves it',
+    (file) => {
+      const source = readFileSync(path.join(src, file), 'utf8');
+      const compiled = (preserveWhitespace: boolean): string =>
+        compile(source, { filename: file, generate: 'server', preserveWhitespace }).js.code;
+      expect(compiled(true)).toBe(compiled(false));
+    },
+  );
 });
