@@ -141,15 +141,6 @@ describe('parla', () => {
     }
   });
 
-  it('names a package the config imports that is not installed', async () => {
-    fixture();
-    put('parla.config.ts', "import { yaml } from '@parlajs/format-yaml';\nexport default {};\n");
-    const { err } = await parla('check');
-    expect(err[0]).toMatch(
-      /Cannot find package '@parlajs\/format-yaml' .*: install @parlajs\/format-yaml as a devDependency$/,
-    );
-  });
-
   it('explains an unknown option in one line', async () => {
     fixture();
     const { run, out, err } = await parla('build', '--fast');
@@ -555,6 +546,14 @@ describe('the parla bin', () => {
     put('parla.config.ts', "import './missing.ts';\n");
     expect(bin('check').stderr).toMatch(
       /^parla: Cannot load .*parla\.config\.ts: Cannot find module/,
+    );
+  });
+
+  it('names a package the config imports that is not installed', () => {
+    fixture();
+    put('parla.config.ts', "import { yaml } from '@parlajs/format-yaml';\nexport default {};\n");
+    expect(bin('check').stderr).toMatch(
+      /Cannot find package '@parlajs\/format-yaml' .*: install @parlajs\/format-yaml as a devDependency\n$/,
     );
   });
 });
