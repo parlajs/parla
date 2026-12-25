@@ -8,7 +8,9 @@ const framework = /^adapters\/(?<name>react|solid|svelte|vue)/.exec(entry.id)?.g
 ---
 
 <div class="page-title">
-  <h1 id="_top" data-framework={framework}>{title}</h1>
+  <h1 id="_top" data-framework={framework}>
+    {title}
+  </h1>
   {badge && <Badge text={badge} size="medium" />}
 </div>
 

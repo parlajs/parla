@@ -1,5 +1,6 @@
 <script>
   import { createParla, Rich } from '../src/index.ts';
+
   import { nested } from './shop.ts';
 
   let { catalog } = $props();

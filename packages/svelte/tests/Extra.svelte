@@ -1,5 +1,6 @@
 <script>
   import { useLocale, useParla } from '../src/index.ts';
+
   import { extra } from './shop.ts';
 
   const locales = useLocale();
