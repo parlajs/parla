@@ -16,9 +16,15 @@ const cutout = icon.slice(outline.length);
 <HomeBrand class="home-babble">
   <svg viewBox="0 -8 362 126" role="img" aria-label="Parla" class="home-logo">
     <defs>
-      <clipPath id="home-head"><path d="M0 0H120V120H75V63H53V55H39V35H0Z" /></clipPath>
-      <clipPath id="home-upper-lip"><path d="M0 35H39.5V55H0Z" /></clipPath>
-      <clipPath id="home-lower-lip"><path d="M0 54.5H53V63H75V120H0Z" /></clipPath>
+      <clipPath id="home-head">
+        <path d="M0 0H120V120H75V63H53V55H39V35H0Z" />
+      </clipPath>
+      <clipPath id="home-upper-lip">
+        <path d="M0 35H39.5V55H0Z" />
+      </clipPath>
+      <clipPath id="home-lower-lip">
+        <path d="M0 54.5H53V63H75V120H0Z" />
+      </clipPath>
       <mask id="home-mouth">
         <path d={outline} fill="white" />
         <path d={cutout} clip-path="url(#home-head)" />
@@ -26,7 +32,9 @@ const cutout = icon.slice(outline.length);
         <path d={cutout} clip-path="url(#home-lower-lip)" class="home-lower-lip" />
       </mask>
     </defs>
-    <g class="home-bubble"><path d={outline} mask="url(#home-mouth)" /></g>
+    <g class="home-bubble">
+      <path d={outline} mask="url(#home-mouth)" />
+    </g>
     <path d={wordmark} class="home-wordmark home-letters" />
     <g transform="translate(130)" class="home-word home-letters" aria-hidden="true"></g>
     <text x="130" y="82" class="home-word home-script" aria-hidden="true"></text>

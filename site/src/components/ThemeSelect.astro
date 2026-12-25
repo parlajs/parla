@@ -10,4 +10,6 @@ const home = Astro.url.pathname.replace(/\/$/, '') === base;
 ---
 
 <SiteLinks site="parla" section={home ? undefined : 'docs'} />
-<Default><slot /></Default>
+<Default>
+  <slot />
+</Default>

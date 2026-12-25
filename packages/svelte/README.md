@@ -14,6 +14,7 @@ as data that `<Rich>` renders. An app imports the rest, such as `matchLocale` an
 ```svelte
 <script lang="ts">
   import { Rich, useParla } from '@parlajs/svelte';
+
   import { checkout } from './parla/namespaces/checkout.js'; // written by `parla build`
 
   const { t } = useParla([checkout]); // loaded by the route's loader or a <ParlaLoad>
