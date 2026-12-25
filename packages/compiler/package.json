@@ -75,7 +75,7 @@
     "@parlajs/format-icu": "workspace:^",
     "@parlajs/format-mf2": "workspace:^",
     "@types/node": "26.6.12",
-    "astro": "7.5.2",
+    "astro": "catalog:default",
     "intl-messageformat": "12.2.1",
     "svelte": "5.61.1",
     "vite": "8.4.4",
