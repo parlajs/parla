@@ -68,7 +68,7 @@
   },
   "dependencies": {
     "messageformat": "^4.1.0",
-    "oxc-parser": "^0.162.0"
+    "oxc-parser": "^0.163.0"
   },
   "devDependencies": {
     "@parlajs/core": "workspace:^",
