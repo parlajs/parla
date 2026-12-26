@@ -1,5 +1,17 @@
 # @parlajs/core
 
+## 0.6.2
+
+### 🐛 Fixes
+
+- `matchLocale` finds a region's closest relative ([#345](https://github.com/parlajs/parla/pull/345) by [@marcalexiei](https://github.com/marcalexiei))
+
+  `es-MX` finds `es-419` before `es`, `pt-AO` finds `pt-PT` before `pt`, `en-CA` finds `en` before `en-GB`, and `nb` finds `no`, in any order of `locales`.
+
+### 📝 Docs
+
+- A `t` stays in the locale it loaded in, and `loaded(list)` reads the new one ([#342](https://github.com/parlajs/parla/pull/342) by [@marcalexiei](https://github.com/marcalexiei))
+
 ## 0.6.1
 
 ### 📝 Docs
