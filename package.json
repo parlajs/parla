@@ -39,7 +39,7 @@
     "lefthook": "2.3.3",
     "oxfmt": "catalog:default",
     "oxlint": "1.98.0",
-    "oxlint-tsgolint": "7.0.2009",
+    "oxlint-tsgolint": "7.1.2000",
     "publint": "0.3.25",
     "typescript": "7.0.2",
     "typescript-5.4": "npm:typescript@5.4.5",
