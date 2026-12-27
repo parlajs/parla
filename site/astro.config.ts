@@ -50,7 +50,10 @@ export default defineConfig({
       favicon: '/icon.svg',
       head: [
         { tag: 'meta', attrs: { property: 'og:image', content: `${site}${base}/socialImage.png` } },
-        { tag: 'meta', attrs: { property: 'og:image:alt', content: 'Parla' } },
+        {
+          tag: 'meta',
+          attrs: { property: 'og:image:alt', content: 'Parla: type-safe i18n for TypeScript' },
+        },
       ],
       social: [{ icon: 'github', label: 'GitHub', href: repo }],
       editLink: { baseUrl: `${repo}/edit/main/site/src/content/docs/` },
