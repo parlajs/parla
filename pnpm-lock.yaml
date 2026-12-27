@@ -249,9 +249,6 @@ importers:
       typescript:
         specifier: 7.1.2
         version: 7.1.2
-      typescript-5.4:
-        specifier: npm:typescript@5.4.5
-        version: typescript@5.4.5
       vite:
         specifier: 8.4.6
         version: 8.4.6(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1)
@@ -4127,11 +4124,6 @@ packages:
 
   tslib@2.9.1:
     resolution: {integrity: sha512-a4Ux9VKuIMHsOS7ENbEq6hK2ZGYIT27Rtl0E4eD9KqwxhKiQeMZE/9xb3IdYwWaSOyIBQLExhQgXDTYoiCxnWA==}
-
-  typescript@5.4.5:
-    resolution: {integrity: sha512-vcI4UpRgg81oIRUFwR0WSIHKt11nJ7SAVlYNIu+QpqeyXP+gpQJy/Z4+F0aGxSE4MqwjyXvW/TzgkLAx2AGHwQ==}
-    engines: {node: '>=14.17'}
-    hasBin: true
 
   typescript@5.6.1-rc:
     resolution: {integrity: sha512-E3b2+1zEFu84jB0YQi9BORDjz9+jGbwwy1Zi3G0LUNw7a7cePUrHMRNy8aPh53nXpkFGVHSxIZo5vKTfYaFiBQ==}
@@ -8327,8 +8319,6 @@ snapshots:
 
   tslib@2.9.1:
     optional: true
-
-  typescript@5.4.5: {}
 
   typescript@5.6.1-rc: {}
 

@@ -20,10 +20,8 @@ function floor(range: string): string {
     .replace(/(?:\.0)+$/, '');
 }
 
-// The oldest TypeScript lib-check runs, installed as `typescript-<floor>`
-const typescript = Object.keys(root.devDependencies)
-  .find((name) => name.startsWith('typescript-'))
-  ?.slice('typescript-'.length);
+// The major lib-check runs
+const [typescript = ''] = root.devDependencies.typescript.split('.');
 
 const MIN_VERSIONS = {
   astro: `Astro ${floor(compiler.peerDependencies.astro)}`,
@@ -32,7 +30,7 @@ const MIN_VERSIONS = {
   react: `React ${floor(react.peerDependencies.react)}`,
   solid: `Solid ${floor(solid.peerDependencies['solid-js'])}`,
   svelte: `Svelte ${floor(svelte.peerDependencies.svelte)}`,
-  typescript: `TypeScript ${typescript ?? ''}`,
+  typescript: `TypeScript ${typescript}`,
   vue: `Vue ${floor(vue.peerDependencies.vue)}`,
 } as const;
 

@@ -219,18 +219,6 @@ const { build } = (await import(
   pathToFileURL(path.join(repo, 'packages/compiler/build/index.js')).href
 )) as { build: typeof Build };
 
-/**
- * The repo's TypeScript, and the oldest an app may use, as Getting started states it. The tooling's
- * types reach `@types/node`, whose current release needs TypeScript 5.6, so 5.4 checks the app's.
- */
-const COMPILERS = [
-  { name: 'TypeScript 7', command: [path.join(repo, 'node_modules/.bin/tsc')], exclude: [] },
-  {
-    name: 'TypeScript 5.4',
-    command: [process.execPath, path.join(repo, 'node_modules/typescript-5.4/bin/tsc')],
-    exclude: ['src/tools.ts'],
-  },
-] as const;
 let failed = false;
 for (const name of Object.keys(ADAPTERS)) {
   const app = path.join(root, name);
@@ -245,36 +233,33 @@ for (const name of Object.keys(ADAPTERS)) {
     ['preserve', 'bundler'],
     ['nodenext', 'nodenext'],
   ] as const) {
-    for (const { name: version, command, exclude } of COMPILERS) {
-      write(path.join(app, 'tsconfig.json'), {
-        compilerOptions: {
-          strict: true,
-          skipLibCheck: false,
-          noEmit: true,
-          target: 'es2022',
-          lib: ['es2023', 'dom'],
-          module,
-          moduleResolution,
-          exactOptionalPropertyTypes: true,
-          noUncheckedIndexedAccess: true,
-          noPropertyAccessFromIndexSignature: true,
-          noImplicitOverride: true,
-          verbatimModuleSyntax: true,
-          types: [],
-        },
-        include: ['src'],
-        exclude,
-      });
-      const [bin = '', ...args] = command;
-      const { status, stdout } = spawnSync(bin, [...args, '-p', path.join(app, 'tsconfig.json')], {
-        encoding: 'utf8',
-      });
-      const result = status === 0 ? 'ok' : 'FAILED';
-      console.log(`lib-check ${name}, ${moduleResolution}, ${version}: ${result}`);
-      if (status !== 0) {
-        console.error(stdout);
-        failed = true;
-      }
+    write(path.join(app, 'tsconfig.json'), {
+      compilerOptions: {
+        strict: true,
+        skipLibCheck: false,
+        noEmit: true,
+        target: 'es2022',
+        lib: ['es2023', 'dom'],
+        module,
+        moduleResolution,
+        exactOptionalPropertyTypes: true,
+        noUncheckedIndexedAccess: true,
+        noPropertyAccessFromIndexSignature: true,
+        noImplicitOverride: true,
+        verbatimModuleSyntax: true,
+        types: [],
+      },
+      include: ['src'],
+    });
+    const { status, stdout } = spawnSync(
+      path.join(repo, 'node_modules/.bin/tsc'),
+      ['-p', path.join(app, 'tsconfig.json')],
+      { encoding: 'utf8' },
+    );
+    console.log(`lib-check ${name}, ${moduleResolution}: ${status === 0 ? 'ok' : 'FAILED'}`);
+    if (status !== 0) {
+      console.error(stdout);
+      failed = true;
     }
   }
 }
