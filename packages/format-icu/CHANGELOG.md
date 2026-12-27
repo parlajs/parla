@@ -1,5 +1,11 @@
 # @parlajs/format-icu
 
+## 0.3.2
+
+### 📝 Docs
+
+- The package descriptions say that Parla is an i18n library ([#366](https://github.com/parlajs/parla/pull/366) by [@marcalexiei](https://github.com/marcalexiei))
+
 ## 0.3.1
 
 ### 📝 Docs

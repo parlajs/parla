@@ -1,5 +1,15 @@
 # @parlajs/vue
 
+## 0.5.4
+
+### 📝 Docs
+
+- The package descriptions say that Parla is an i18n library ([#366](https://github.com/parlajs/parla/pull/366) by [@marcalexiei](https://github.com/marcalexiei))
+
+### 📦 Dependencies
+
+- [`@parlajs/core@0.6.2`](https://github.com/parlajs/parla/releases/tag/%40parlajs%2Fcore%400.6.2)
+
 ## 0.5.3
 
 ### 📝 Docs
