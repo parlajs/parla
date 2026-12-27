@@ -1,3 +1,5 @@
+<svelte:options preserveWhitespace={false} />
+
 <script>
   import { loadShown } from '@parlajs/core/adapter';
 
@@ -36,4 +38,10 @@
   };
 </script>
 
-{#if failure?.promise === loading}{fail(failure.error)}{:else if ready}{@render children?.()}{:else}{@render pending?.()}{/if}
+{#if failure?.promise === loading}
+  {fail(failure.error)}
+{:else if ready}
+  {@render children?.()}
+{:else}
+  {@render pending?.()}
+{/if}

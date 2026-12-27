@@ -101,15 +101,22 @@ export function buildNamespace(
   const sourceInfo = new Map<string, { info: MessageInfo; source: string }>();
   // The source locale first, so every translation has its source message to compare against.
   const locales = [config.sourceLocale, ...config.locales.filter((l) => l !== config.sourceLocale)];
+  // One chunk for locales whose code is the same, as a locale that borrows every message's is.
+  const written = new Map<string, string>();
+  const chunkOf = new Map<string, string>();
   for (const locale of locales) {
-    files.set(
-      path.join('messages', locale, `${ns.name}.js`),
-      compileLocale(locale, { ...read, config, ns, sourceInfo, diagnostics, gaps }),
-    );
+    const code = compileLocale(locale, { ...read, config, ns, sourceInfo, diagnostics, gaps });
+    const of = written.get(code) ?? locale;
+    written.set(code, of);
+    chunkOf.set(locale, of);
+    files.set(path.join('messages', of, `${ns.name}.js`), code);
   }
   files.set(
     path.join('namespaces', `${ns.name}.js`),
-    namespaceModule(ns.name, { exported: ns.name, locales: config.locales }),
+    namespaceModule(ns.name, {
+      exported: ns.name,
+      chunks: config.locales.map((locale) => [locale, chunkOf.get(locale) ?? locale]),
+    }),
   );
   files.set(
     path.join('namespaces', `${ns.name}.d.ts`),

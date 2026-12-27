@@ -1,19 +1,26 @@
-import { SAY, speaks } from './speaks.ts';
+import { drawWord } from '@parlajs/site-kit/logo/letters.ts';
+import { SAY, speaks } from '@parlajs/site-kit/logo/speaks.ts';
 
-interface Word {
-  readonly lang: string;
-  readonly text: string;
-  readonly pitch?: number;
+import { loadClips, openOutput } from './clips.ts';
+import { say } from './voice.ts';
+import type { Spoken } from './voice.ts';
+
+interface Word extends Spoken {
+  /** What is written, where not all that is said. */
+  readonly written?: string;
 }
 
-const scream: Word = { lang: 'it', text: 'aaaaaaaaaaaaa', pitch: 2 };
+const scream: Word = {
+  lang: 'it',
+  text: 'aaaaaaaaaaaaa',
+  written: 'aaaaaaa',
+  pitch: 2,
+  clip: 'scream',
+};
 
 /** Clicks within `RAGE` ms that make the logo scream. */
 const SCREAM_AT = 5;
 const RAGE = 1500;
-
-/** The wordmark's width in the logo's units: a word is narrowed as the wordmark is, and squeezed into it. */
-const WORDMARK = 182.5;
 
 const SHOW = 2000;
 
@@ -41,42 +48,24 @@ function shown(): number {
   return typeof time === 'number' ? Math.floor(time / (SAY * 1000)) % speaks.length : 0;
 }
 
-/** Speaks the word, calling `start` as the voice starts, or at once without one, and `end` after. */
-function say(
-  { lang, text, pitch = 1 }: Word,
-  { start, end }: { start: () => void; end: () => void },
-): void {
-  if (!('speechSynthesis' in globalThis)) {
-    start();
-    return;
-  }
-  speechSynthesis.cancel();
-  const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = lang;
-  utterance.pitch = pitch;
-  utterance.addEventListener('start', start);
-  utterance.addEventListener('end', end);
-  utterance.addEventListener('error', () => {
-    start();
-    end();
+/** Writes the word as the wordmark is drawn, or in a font for a script without drawn letters. */
+function write(logo: HTMLElement, { lang, text, written = text }: Word): void {
+  const shout = written.toLocaleUpperCase(lang);
+  const drawn = drawWord(shout);
+  const paths = (drawn?.letters ?? []).map(({ x, line }) => {
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', line);
+    path.setAttribute('transform', `translate(${x})`);
+    return path;
   });
-  speechSynthesis.speak(utterance);
-}
-
-function write(word: SVGTextElement, { lang, text }: Word): void {
-  word.removeAttribute('textLength');
-  // The wordmark is narrower than Geist: its own name sets the ratio
-  word.textContent = 'PARLA';
-  const narrow = WORDMARK / word.getComputedTextLength();
-  word.setAttribute('lang', lang);
-  word.textContent = text.toLocaleUpperCase(lang);
-  const width = Math.min(word.getComputedTextLength() * narrow, WORDMARK);
-  word.setAttribute('textLength', String(width));
-  word.setAttribute('lengthAdjust', 'spacingAndGlyphs');
+  logo.querySelector('.home-word.home-letters')?.replaceChildren(...paths);
+  const word = logo.querySelector('.home-word.home-script');
+  word?.setAttribute('lang', lang);
+  word?.replaceChildren(drawn ? '' : shout);
 }
 
 /** The logo's easter egg: "parla" is Italian for "speaks", so a click says it in the bubble's language. */
-export function babbleOnClick({ logo, word }: { logo: HTMLElement; word: SVGTextElement }): void {
+export function babbleOnClick(logo: HTMLElement): void {
   const bubble = logo.querySelector('.home-bubble');
   const lips = {
     upper: logo.querySelector('.home-upper-lip'),
@@ -86,6 +75,9 @@ export function babbleOnClick({ logo, word }: { logo: HTMLElement; word: SVGText
   let back: ReturnType<typeof setTimeout> | undefined;
   let last = -1;
   let lastAt = -Infinity;
+  void loadClips();
+  // The press is ~100 ms ahead of its click
+  logo.addEventListener('mousedown', openOutput);
   logo.addEventListener('click', (event) => {
     recent = [...recent.filter((at) => event.timeStamp - at < RAGE), event.timeStamp];
     // Quick clicks run ahead of the bubble, which holds a word for 2 s, rather than repeat it
@@ -95,8 +87,8 @@ export function babbleOnClick({ logo, word }: { logo: HTMLElement; word: SVGText
     lastAt = event.timeStamp;
     const [lang, text, syllables] = speaks[last];
     const screaming = recent.length >= SCREAM_AT;
-    const spoken = screaming ? scream : { lang, text };
-    write(word, spoken);
+    const spoken = screaming ? scream : { lang, text, clip: lang };
+    write(logo, spoken);
     logo.dataset.speaking = '';
 
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;

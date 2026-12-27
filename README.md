@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="./.github/assets/logo-dark.svg">
-    <img src="./.github/assets/logo.svg" alt="Parla" width="320">
+    <img src="./.github/assets/logo.svg" alt="Parla" width="364">
   </picture>
 </p>
 

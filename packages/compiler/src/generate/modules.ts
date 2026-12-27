@@ -60,15 +60,21 @@ export declare const ${exported}: Namespace<${JSON.stringify(namespace)}, ${kind
 `;
 }
 
-/** What an app imports to load a namespace: its name and one chunk loader per locale. */
+/**
+ * What an app imports to load a namespace: its name and one loader per locale, of the chunk `chunks`
+ * names for it.
+ */
 export function namespaceModule(
   namespace: string,
-  { exported, locales }: { exported: string; locales: ReadonlyArray<string> },
+  {
+    exported,
+    chunks,
+  }: { exported: string; chunks: ReadonlyArray<readonly [locale: string, of: string]> },
 ): string {
-  const loaders = locales
+  const loaders = chunks
     .map(
-      (l) =>
-        `    ${JSON.stringify(l)}: () => import(${JSON.stringify(`../messages/${l}/${namespace}.js`)}),`,
+      ([locale, of]) =>
+        `    ${JSON.stringify(locale)}: () => import(${JSON.stringify(`../messages/${of}/${namespace}.js`)}),`,
     )
     .join('\n');
   return `${HEADER}export const ${exported} = {\n  name: ${JSON.stringify(namespace)},\n  load: {\n${loaders}\n  },\n};\n`;

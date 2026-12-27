@@ -1,13 +1,17 @@
 import { isNode, keyName, segmentOf, stringValue } from './ast.ts';
 import type { Node } from './ast.ts';
+import type { Range } from './chains.ts';
+
+/** A namespace a list names, and where. */
+export interface Listed {
+  readonly namespace: string;
+  readonly range: Range;
+}
 
 /** What a file loads, and the namespaces its Vue or Svelte `useParla` calls read. */
 export interface Sites {
   readonly loads: Array<string>;
-  readonly reads: Array<{
-    readonly namespace: string;
-    readonly range: { start: number; end: number };
-  }>;
+  readonly reads: Array<Listed>;
 }
 
 // React's and Solid's `useParla` load what they name; these only read what is loaded.
@@ -32,15 +36,14 @@ function readersOf(program: Node): Set<string> {
   return out;
 }
 
-/** The namespace objects among `[a, b]`'s elements, each with its node. */
-function listed(
-  arg: unknown,
-  imports: ReadonlyMap<string, string>,
-): Array<{ namespace: string; node: Node }> {
+/** The namespace objects among `[a, b]`'s elements. */
+export function listed(arg: unknown, imports: ReadonlyMap<string, string>): Array<Listed> {
   const elements = isNode(arg) && arg.type === 'ArrayExpression' ? arg['elements'] : [];
   return (elements as Array<unknown>).flatMap((node) => {
     const namespace = isNode(node) ? imports.get(node['name'] as string) : undefined;
-    return isNode(node) && namespace !== undefined ? [{ namespace, node }] : [];
+    return isNode(node) && namespace !== undefined
+      ? [{ namespace, range: { start: node.start, end: node.end } }]
+      : [];
   });
 }
 
@@ -64,9 +67,7 @@ export function sitesOf(
     const { callee } = node;
     const [first] = (node['arguments'] as Array<Node> | undefined) ?? [];
     if (node.type === 'CallExpression' && isNode(callee) && readers.has(callee['name'] as string)) {
-      for (const { namespace, node: element } of listed(first, imports)) {
-        sites.reads.push({ namespace, range: { start: element.start, end: element.end } });
-      }
+      sites.reads.push(...listed(first, imports));
     }
     sites.loads.push(...listed(loadedList(node), imports).map(({ namespace }) => namespace));
     for (const value of Object.values(node)) {

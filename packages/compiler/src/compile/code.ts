@@ -50,10 +50,14 @@ export function offsetBy({ options = {} }: Model.FunctionRef): string {
 }
 
 /** The number a selector picks by: the one its function writes. */
-export function selected(name: string, raw: string): string {
-  if (name === 'integer') {
-    return `Math.round(Number(${raw}))`;
-  }
+export function selected(
+  name: string,
+  { raw, scale }: { readonly raw: string; readonly scale: string | undefined },
+): string {
   // Rounded, as 0.29 * 100 is 28.999999999999996.
-  return name === 'percent' ? `Math.round(Number(${raw}) * 1e4) / 100` : raw;
+  const value = scale === undefined ? raw : `Number((Number(${raw}) * ${scale}).toPrecision(15))`;
+  if (name === 'integer') {
+    return `Math.round(Number(${value}))`;
+  }
+  return name === 'percent' ? `Math.round(Number(${value}) * 1e4) / 100` : value;
 }

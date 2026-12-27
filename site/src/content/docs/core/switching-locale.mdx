@@ -27,6 +27,14 @@ Live, in React:
 | Two calls in a row: the last one wins; the first resolves `false`   |
 | Namespaces first loaded during the switch are loaded for `next` too |
 
+## Without a framework
+
+A `t` stays in the locale it loaded in, so a listener reads it again:
+
+```ts reference="packages/core/tests/plain.spec.ts#plain"
+
+```
+
 ## What a switch loads
 
 `useParla` and `<ParlaLoad>` retain their namespaces while shown, so a switch loads only those. A

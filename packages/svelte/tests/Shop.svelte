@@ -1,5 +1,6 @@
 <script>
   import { Rich, useLocale, useParla } from '../src/index.ts';
+
   import { shop } from './shop.ts';
 
   const locales = useLocale();
@@ -10,4 +11,6 @@
 
 <h1>{t.shop.title()}</h1>
 <p><Rich value={t.shop.terms({ name: '<b>', link })} /></p>
-<button onclick={() => locales.switchLocale(locales.locale === 'en' ? 'it' : 'en')}>{locales.locale}</button>
+<button onclick={() => locales.switchLocale(locales.locale === 'en' ? 'it' : 'en')}>
+  {locales.locale}
+</button>

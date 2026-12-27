@@ -13,21 +13,20 @@
     "@astrojs/markdown-remark": "7.4.0",
     "@astrojs/react": "7.1.10",
     "@astrojs/starlight": "0.43.3",
-    "@fontsource-variable/geist": "5.3.1",
     "@parlajs/compiler": "workspace:^",
     "@parlajs/core": "workspace:^",
     "@parlajs/format-icu": "workspace:^",
     "@parlajs/format-mf2": "workspace:^",
     "@parlajs/react": "workspace:^",
-    "astro": "7.4.13",
+    "@parlajs/site-kit": "github:parlajs/site-kit#edd7729806a2f1a9b87642706757284b7ef538a2",
+    "astro": "catalog:default",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "remark-code-region": "0.2.0",
-    "starlight-blog": "0.31.0",
     "starlight-links-validator": "0.27.2"
   },
   "devDependencies": {
-    "@types/react": "19.3.3",
+    "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0"
   }
 }

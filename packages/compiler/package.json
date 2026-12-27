@@ -1,7 +1,7 @@
 {
   "name": "@parlajs/compiler",
-  "version": "0.5.1",
-  "description": "Compiles Parla catalogs into per-locale chunks and typed accessors.",
+  "version": "0.6.1",
+  "description": "Compiles the catalogs of Parla, a type-safe i18n library, into per-locale chunks and typed accessors.",
   "keywords": [
     "codegen",
     "compiler",
@@ -75,12 +75,12 @@
     "@parlajs/format-icu": "workspace:^",
     "@parlajs/format-mf2": "workspace:^",
     "@types/node": "26.6.12",
-    "astro": "7.5.1",
-    "intl-messageformat": "12.2.1",
-    "svelte": "5.60.2",
-    "vite": "8.4.2",
+    "astro": "catalog:default",
+    "intl-messageformat": "12.2.2",
+    "svelte": "5.61.1",
+    "vite": "8.4.4",
     "vitest": "catalog:default",
-    "vue": "3.5.47"
+    "vue": "3.5.48"
   },
   "peerDependencies": {
     "astro": "^7.3.0",

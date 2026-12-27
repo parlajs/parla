@@ -2,6 +2,7 @@ import type { Catalog, Namespace, NamespaceKind } from '@parlajs/core';
 import { act, cleanup, render, renderHook, screen } from '@testing-library/react';
 import { Component, startTransition, StrictMode, Suspense, useLayoutEffect, useState } from 'react';
 import type { ReactNode } from 'react';
+import type { Root } from 'react-dom/client';
 import { createRoot } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
@@ -193,6 +194,37 @@ function Busy(): ReactNode {
     // waits
   }
   return null;
+}
+
+// Outside `act`, as in the browser: its retries of a suspended tree differ.
+function rootOutsideAct(options: { onCaughtError?: (error: unknown) => void } = {}): {
+  container: HTMLElement;
+  root: Root;
+} {
+  const global = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+  global.IS_REACT_ACT_ENVIRONMENT = false;
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container, options);
+  onTestFinished(() => {
+    root.unmount();
+    container.remove();
+    global.IS_REACT_ACT_ENVIRONMENT = true;
+  });
+  return { container, root };
+}
+
+// Every text the container shows from now on.
+function textsOf(container: HTMLElement): Array<string> {
+  const seen: Array<string> = [];
+  const observer = new MutationObserver(() => {
+    seen.push(container.textContent);
+  });
+  observer.observe(container, { childList: true, subtree: true, characterData: true });
+  onTestFinished(() => {
+    observer.disconnect();
+  });
+  return seen;
 }
 
 function wrapperFor(parla: Parla): (props: { children: ReactNode }) => ReactNode {
@@ -524,6 +556,121 @@ describe('@parlajs/react', () => {
       container.remove();
       global.IS_REACT_ACT_ENVIRONMENT = true;
     }
+  });
+
+  it('ParlaLoad shows its children as soon as they load, not once React has held them for 300 ms', async () => {
+    const { container, root } = rootOutsideAct();
+    const seen = textsOf(container);
+    const start = performance.now();
+    root.render(
+      <ParlaProvider parla={createParla({ catalog: { ...catalog } })}>
+        <ParlaLoad namespaces={[shop, extra]} fallback="loading">
+          <Greeting />
+        </ParlaLoad>
+      </ParlaProvider>,
+    );
+    await vi.waitFor(
+      () => {
+        expect(container.textContent).toBe('Hello Shop');
+      },
+      { interval: 5 },
+    );
+    expect(performance.now() - start).toBeLessThan(250);
+    expect(seen).toStrictEqual(['loading', 'Hello Shop']);
+  });
+
+  it('ParlaLoad waits for the locale a switch picked while it loaded', async () => {
+    const held = Promise.withResolvers<undefined>();
+    const late: typeof extra = {
+      name: 'extra',
+      load: {
+        en: async () => {
+          await held.promise;
+          return extra.load.en();
+        },
+        it: extra.load.it,
+      },
+    };
+    function Late(): ReactNode {
+      const { t } = useParla([late]);
+      return t.extra.hello();
+    }
+    const { container, root } = rootOutsideAct();
+    const seen = textsOf(container);
+    const parla = createParla({ catalog: { ...catalog } });
+    root.render(
+      <ParlaProvider parla={parla}>
+        <ParlaLoad namespaces={[late]} fallback="loading">
+          <Late />
+        </ParlaLoad>
+      </ParlaProvider>,
+    );
+    await vi.waitFor(() => {
+      expect(container.textContent).toBe('loading');
+    });
+    await parla.switchLocale('it');
+    held.resolve(undefined);
+    await vi.waitFor(() => {
+      expect(container.textContent).toBe('Ciao');
+    });
+    expect(seen).toStrictEqual(['loading', 'Ciao']);
+  });
+
+  it('ParlaLoad keeps the state of its children when its list grows', async () => {
+    const { container, root } = rootOutsideAct();
+    const parla = createParla({ catalog: { ...catalog } });
+    const mounted = vi.fn<() => void>();
+    function Counted(): ReactNode {
+      useState(mounted);
+      return <b>shown</b>;
+    }
+    const show = (namespaces: ReadonlyArray<Namespace>): void => {
+      root.render(
+        <ParlaProvider parla={parla}>
+          <ParlaLoad namespaces={namespaces} fallback="loading">
+            <Counted />
+          </ParlaLoad>
+        </ParlaProvider>,
+      );
+    };
+    show([shop]);
+    await vi.waitFor(() => {
+      expect(container.textContent).toBe('shown');
+    });
+    show([shop, extra]);
+    await vi.waitFor(() => {
+      expect(parla.loaded([shop, extra])).toBeDefined();
+      expect(container.textContent).toBe('shown');
+    });
+    expect(mounted).toHaveBeenCalledTimes(1);
+  });
+
+  it('ParlaLoad loads again as soon as the error boundary resets', async () => {
+    let online = false;
+    const flaky: typeof extra = {
+      name: 'extra',
+      load: { en: async () => (online ? extra.load.en() : offline()), it: extra.load.it },
+    };
+    const onCaughtError = vi.fn<(error: unknown) => void>();
+    const { container, root } = rootOutsideAct({ onCaughtError });
+    root.render(
+      <ParlaProvider parla={createParla({ catalog: { ...catalog } })}>
+        <Boundary>
+          <ParlaLoad namespaces={[flaky]} fallback="loading">
+            <b>shown</b>
+          </ParlaLoad>
+        </Boundary>
+      </ParlaProvider>,
+    );
+    await vi.waitFor(() => {
+      expect(container.textContent).toBe('offline');
+    });
+    online = true;
+    container.querySelector('button')?.click();
+    await vi.waitFor(() => {
+      expect(container.textContent).toBe('shown');
+    });
+    expect(messagesOf(onCaughtError)).toStrictEqual(['offline']);
   });
 
   it('never shows the fallback for a switch between a commit and its effects', async () => {

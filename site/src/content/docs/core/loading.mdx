@@ -10,15 +10,16 @@ const t = await parla.load([checkout, common]); // a route loader, the server, a
 const maybe = parla.loaded([checkout, common]); // t, or undefined if not loaded yet; never downloads
 ```
 
-| `parla.load(list)`                                                    |
-| --------------------------------------------------------------------- |
-| Loads each namespace's chunk for the current locale, in parallel      |
-| The same list, in any order, returns the same promise                 |
-| Loaded namespaces resolve at once                                     |
-| Throws at once for a namespace built without one of the app's locales |
-| Throws for two namespaces of one name: `t` holds one per name         |
-| A failed download rejects; the next call tries again                  |
-| Switches load them too, until a `retain` of them is released          |
+| `parla.load(list)`                                                     |
+| ---------------------------------------------------------------------- |
+| Loads each namespace's chunk for the current locale, in parallel       |
+| The same list, in any order, returns the same promise                  |
+| Loaded namespaces resolve at once                                      |
+| Throws at once for a namespace built without one of the app's locales  |
+| Throws for two namespaces of one name: `t` holds one per name          |
+| A failed download rejects; the next call tries again                   |
+| Switches load them too, until a `retain` of them is released           |
+| `t` stays in the locale it loaded in; `loaded(list)` reads the new one |
 
 Each adapter's `useParla` and `<ParlaLoad>` wrap these: [React](/adapters/react/overview#loading),
 [Solid](/adapters/solid/overview#loading), [Svelte](/adapters/svelte/overview#loading),
@@ -92,7 +93,7 @@ Rich text makes it `Translations<typeof ns, Node>`: see [Rich text](/core/rich-t
 | No params, no markup     | `Text`, that is `() => string`                                                       |
 | `{$name}`, no annotation | `(params: { name: string \| number }) => string`                                     |
 | `{$code :string}`        | `(params: { code: string }) => string`                                               |
-| `{$count :number}`       | `(params: { count: number }) => string`                                              |
+| `{$count :number}`       | `(params: { count: number \| bigint }) => string`                                    |
 | `{$when :date}`          | `(params: { when: Date \| number }) => string`                                       |
 | With markup              | Returns the instance's node: `string` in core                                        |
 | A `:string` select       | Params per branch, see [Selects](/core/plurals-and-selects#selects-typed-per-branch) |

@@ -1,5 +1,6 @@
 <script>
   import { useLocale, useParla } from '../src/index.ts';
+
   import { page } from './page.svelte.ts';
   import { shop } from './shop.ts';
 

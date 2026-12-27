@@ -5,7 +5,7 @@ import { ModuleScope } from '../compile/scope.ts';
 import type { ResolvedConfig, ResolvedNamespace } from '../config/config.ts';
 import { fallbackChain } from '../config/fallbacks.ts';
 import type { Diagnostic, Unplaced } from '../diagnostics.ts';
-import { missingPlurals, samePlurals } from '../plurals.ts';
+import { missingPlurals } from '../plurals.ts';
 
 import { allowsGaps, mismatches, omissions } from './checks.ts';
 import { emitFactory, treeOf } from './chunk.ts';
@@ -141,7 +141,7 @@ export function compileLocale(locale: string, input: LocaleInput): string {
       compiled = compileMessage(entry.model, {
         scope,
         custom: config.functions,
-        pluralsOf: from === locale || samePlurals(from, locale) ? undefined : from,
+        borrowed: from === locale ? undefined : [from, locale],
       });
     } catch (error) {
       if (!(error instanceof CompileError)) {

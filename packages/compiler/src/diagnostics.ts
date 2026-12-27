@@ -6,7 +6,7 @@ interface Located {
   locale?: string;
   key?: string;
   file?: string;
-  /** Where `key` is written in `file`, when its format can tell. */
+  /** Where `file` has it: `key`, when its format can tell, or an unused namespace. */
   line?: number;
   column?: number;
 }
@@ -34,6 +34,7 @@ export interface WarningDiagnostic extends Located {
     | 'unknown-key'
     | 'then-key'
     | 'unused-key'
+    | 'unused-namespace'
     | 'empty-include'
     | 'missing-parser';
 }
@@ -74,14 +75,15 @@ export interface Report {
 
 const SHOWN_KEYS = 5;
 
-/** One line per problem: diagnostics that differ only in their key share it. */
+/** One line per problem: diagnostics that differ only in their key, and where it is, share it. */
 export function formatDiagnostics(
   diagnostics: ReadonlyArray<Diagnostic>,
   root?: string,
 ): Array<Report> {
   const groups = new Map<string, { d: Diagnostic; keys: Array<string> }>();
   for (const d of diagnostics) {
-    const id = JSON.stringify([d.level, d.code, d.namespace, d.locale, d.file, d.message]);
+    const at = d.key === undefined ? [d.line, d.column] : [];
+    const id = JSON.stringify([d.level, d.code, d.namespace, d.locale, d.file, d.message, ...at]);
     const group = groups.get(id) ?? { d, keys: [] };
     groups.set(id, group);
     if (d.key) {

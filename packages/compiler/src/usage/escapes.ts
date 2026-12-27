@@ -1,6 +1,6 @@
 import { Visitor } from 'oxc-parser';
 
-import { isNode, keyName, segmentOf, WRAPPERS } from './ast.ts';
+import { isNode, keyName, WRAPPERS } from './ast.ts';
 import type { Node } from './ast.ts';
 import { FUNCTIONS, resolve } from './bindings.ts';
 import type { Binding } from './bindings.ts';
@@ -10,6 +10,7 @@ import { discards, drops, passesOnList, treeOf } from './lists.ts';
 import type { Tree } from './lists.ts';
 import { loaderReach } from './loaders.ts';
 import { ANY, listOf, namespaceOf, namespaceOfPath } from './namespaces.ts';
+import type { HookReads } from './unread.ts';
 import { valuesIn } from './values.ts';
 import type { Range } from './view.ts';
 
@@ -23,6 +24,8 @@ interface Scanned {
   readonly calls: Calls;
   /** Loads, promises and hooks' `.t` whose result a name holds. */
   readonly followed: ReadonlySet<Node>;
+  /** What each hook's `t` reads: one passed on may read all it holds. */
+  readonly hookReads: HookReads;
   /** A template's value expressions. */
   readonly values: ReadonlyArray<Range>;
 }
@@ -96,7 +99,9 @@ function walk(program: Node, { text, calls, imports, followed, values }: Scanned
   const loader = (node: Node): void => {
     for (const reach of loaderReach(node) ?? []) {
       const name = 'module' in reach ? namespaceOfPath(reach.module) : undefined;
-      if ('folder' in reach) {
+      if ('namespace' in reach) {
+        escapes.namespaces.add(reach.namespace);
+      } else if ('folder' in reach) {
         escapes.reaches.push(reach.folder);
       } else if (name !== undefined) {
         escapes.namespaces.add(name);
@@ -198,15 +203,8 @@ function walk(program: Node, { text, calls, imports, followed, values }: Scanned
 /** Whether a name holding a hook's result goes anywhere but a followed or read `.t`. */
 function hookEscapes(id: Node, { seen, scanned }: { seen: Seen; scanned: Scanned }): boolean {
   const member = seen.memberOf.get(id);
-  if (!member) {
-    return true;
-  }
-  const name = segmentOf(member)?.name;
-  if (name === 't') {
-    return !scanned.read.has(member) && !scanned.followed.has(member);
-  }
-  // Any other member holds no `t` but `.then`, as Vue's async hook has.
-  return name === undefined || name === 'then';
+  // Another member may read any: `.then`, or a namespace where an app's own hook returns `t` itself.
+  return !member || (!scanned.read.has(member) && !scanned.followed.has(member));
 }
 
 /** The namespaces a `t`, a hook's result, or a promise of `t`, passed on whole holds. */
@@ -255,10 +253,12 @@ export function escapedNamespaces(program: Node, scanned: Scanned): Escapes {
     }
     const binding = read.has(id) ? undefined : resolve(bindings, { name, position: id.start });
     const held = [...heldBy(binding, { id, seen, scanned })];
+    const reads = binding?.origin && scanned.hookReads.get(binding.origin);
     if (name === 'arguments' && !binding) {
       held.push(...passedArguments(id, bindings));
     }
     for (const namespace of held) {
+      reads?.add(namespace);
       if (namespace === ANY) {
         seen.escapes.reaches.push('');
       } else {

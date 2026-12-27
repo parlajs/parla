@@ -13,7 +13,7 @@ export interface BuildOptions {
   config?: string | undefined;
   /** `false` writes nothing: a check. */
   write?: boolean | undefined;
-  /** `check --unused`: scan the sources `usage` lists, and report the keys none reads. */
+  /** `check --unused`: scan the sources `usage` lists, and report the keys and listed namespaces none reads. */
   unused?: boolean | undefined;
   /** `check --gaps`: report a fallback locale's gaps, unless only its bases lend it text. */
   gaps?: boolean | undefined;

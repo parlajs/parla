@@ -1,5 +1,6 @@
 <script>
   import { ParlaLoad } from '../src/index.ts';
+
   import { listed } from './page.svelte.ts';
 </script>
 

@@ -88,6 +88,10 @@ function unusedFixture(usage: object): void {
   );
 }
 
+/** A component that lists `app` and reads none of it. */
+const idle = (name: string): string =>
+  `function ${name}() {\n  const { t } = useParla([app]);\n}\n`;
+
 const USAGE = { include: ['src/*.ts'] };
 
 /** Runs `parla <args>` in the fixture, keeping what it prints. */
@@ -139,15 +143,6 @@ describe('parla', () => {
       expect(run.code).toBe(0);
       expect(out).toStrictEqual([version]);
     }
-  });
-
-  it('names a package the config imports that is not installed', async () => {
-    fixture();
-    put('parla.config.ts', "import { yaml } from '@parlajs/format-yaml';\nexport default {};\n");
-    const { err } = await parla('check');
-    expect(err[0]).toMatch(
-      /Cannot find package '@parlajs\/format-yaml' .*: install @parlajs\/format-yaml as a devDependency$/,
-    );
   });
 
   it('explains an unknown option in one line', async () => {
@@ -227,6 +222,20 @@ describe('parla', () => {
       ]);
     });
 
+    it('reports each list naming a namespace its `t` never reads', async () => {
+      unusedFixture(USAGE);
+      put(
+        'src/Idle.ts',
+        `import { app } from './parla/namespaces/app.js';\n${idle('One')}${idle('Two')}`,
+      );
+      const { run, out } = await parla('check', '--unused', '--strict');
+      expect(run.code).toBe(1);
+      expect(out.filter((line) => line.includes('[unused-namespace]'))).toStrictEqual([
+        'warning [unused-namespace] app: listed here, but its `t` never reads it (src/Idle.ts:3:27)',
+        'warning [unused-namespace] app: listed here, but its `t` never reads it (src/Idle.ts:6:27)',
+      ]);
+    });
+
     it('needs usage, and works only with check', async () => {
       fixture();
       const missing = await parla('check', '--unused');
@@ -272,19 +281,20 @@ describe('parla', () => {
     fixture();
     const built = await parla('build');
     expect(built.run.code).toBe(0);
-    expect(summary(built.out.at(-1))).toMatch(/^parla build: .* · 2 warnings · 6 files written$/);
+    expect(summary(built.out.at(-1))).toMatch(/^parla build: .* · 2 warnings · 5 files written$/);
     put('locales/en/app.json', { a: 'A', b: 'B', c: '{oops' });
     const broken = await parla('build');
     expect(broken.run.code).toBe(1);
     expect(broken.out[0]).toMatch(/^error {3}\[invalid-syntax\] app › en › c:/);
-    expect(summary(broken.out.at(-1))).toMatch(/· 1 error · 2 warnings · 3 files written$/);
+    expect(summary(broken.out.at(-1))).toMatch(/· 1 error · 2 warnings · 2 files written$/);
   });
 
   it('counts the files a build removed', async () => {
     fixture();
+    put('locales/it/app.json', { a: 'A it', b: 'B it', c: 'C it' });
     await parla('build');
     put('parla.config.ts', CONFIG.replace(`"it"`, `"en-GB"`));
-    put('locales/en-GB/app.json', { a: 'A', b: 'B', c: 'C' });
+    put('locales/en-GB/app.json', { a: 'A', b: 'B', c: 'Sea' });
     const { out } = await parla('build');
     expect(summary(out.at(-1))).toMatch(/ · \d+ files written · 1 removed$/);
   });
@@ -554,6 +564,14 @@ describe('the parla bin', () => {
     put('parla.config.ts', "import './missing.ts';\n");
     expect(bin('check').stderr).toMatch(
       /^parla: Cannot load .*parla\.config\.ts: Cannot find module/,
+    );
+  });
+
+  it('names a package the config imports that is not installed', () => {
+    fixture();
+    put('parla.config.ts', "import { yaml } from '@parlajs/format-yaml';\nexport default {};\n");
+    expect(bin('check').stderr).toMatch(
+      /Cannot find package '@parlajs\/format-yaml' .*: install @parlajs\/format-yaml as a devDependency\n$/,
     );
   });
 });

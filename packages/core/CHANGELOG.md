@@ -1,5 +1,31 @@
 # @parlajs/core
 
+## 0.6.1
+
+### 📝 Docs
+
+- The license covers 2026 to present ([#330](https://github.com/parlajs/parla/pull/330) by [@marcalexiei](https://github.com/marcalexiei))
+
+## 0.6.0
+
+### 💥 Breaking changes
+
+- `at` is now `lookup` ([#318](https://github.com/parlajs/parla/pull/318) by [@marcalexiei](https://github.com/marcalexiei))
+
+  `lookup(t.orders.status, code)?.() ?? code`: the name says the key may not be there. Only the name changes.
+
+## 0.5.0
+
+### ✨ Features
+
+- `at(group, key)` reads the message under a key from data ([#316](https://github.com/parlajs/parla/pull/316) by [@marcalexiei](https://github.com/marcalexiei))
+
+  `at(t.orders.status, code)?.() ?? code`: `undefined` when the catalog has none, and one `at` per level for a path. It replaces the `hasKey` the docs had apps write.
+
+### 🐛 Fixes
+
+- A switch loads what a route still downloads, though a later load of it in another locale failed ([#301](https://github.com/parlajs/parla/pull/301) by [@marcalexiei](https://github.com/marcalexiei))
+
 ## 0.4.0
 
 ### 💥 Breaking changes

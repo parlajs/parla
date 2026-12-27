@@ -41,11 +41,9 @@ const commands = (manager: Manager): string =>
 ---
 
 <Tabs syncKey="pkg">
-  {
-    MANAGERS.map((manager) => (
-      <TabItem label={manager.label} icon={manager.icon}>
-        <Code code={commands(manager)} lang="sh" />
-      </TabItem>
-    ))
-  }
+  {MANAGERS.map((manager) => (
+    <TabItem label={manager.label} icon={manager.icon}>
+      <Code code={commands(manager)} lang="sh" />
+    </TabItem>
+  ))}
 </Tabs>

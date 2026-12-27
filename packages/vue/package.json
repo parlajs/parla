@@ -1,7 +1,7 @@
 {
   "name": "@parlajs/vue",
-  "version": "0.5.0",
-  "description": "Vue adapter for Parla.",
+  "version": "0.5.3",
+  "description": "Type-safe i18n for Vue: the adapter of the Parla i18n library.",
   "keywords": [
     "i18n",
     "internationalization",
@@ -55,7 +55,7 @@
     "@vue/test-utils": "2.6.0",
     "happy-dom": "catalog:default",
     "vitest": "catalog:default",
-    "vue": "3.5.47"
+    "vue": "3.5.48"
   },
   "peerDependencies": {
     "@parlajs/core": "workspace:^",

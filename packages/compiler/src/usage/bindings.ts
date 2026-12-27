@@ -1,4 +1,4 @@
-import { isNode, segmentOf, stringValue, WRAPPERS } from './ast.ts';
+import { isNode, patternEntries, segmentOf, WRAPPERS } from './ast.ts';
 import type { Node } from './ast.ts';
 import { loaderOf } from './calls.ts';
 import type { Calls } from './calls.ts';
@@ -13,7 +13,12 @@ type Holds =
   | { readonly promise: ReadonlyArray<string> };
 
 /** A name that holds messages, visible inside `scope`. */
-export type Binding = Holds & { readonly name: string; readonly scope: Node };
+export type Binding = Holds & {
+  readonly name: string;
+  readonly scope: Node;
+  /** The hook's call it comes from, unless other files read it too. */
+  readonly origin?: Node | undefined;
+};
 
 /** The innermost binding of `name` whose scope holds `position`. */
 export function resolve(
@@ -49,19 +54,6 @@ const BLOCKS = new Set([
 ]);
 
 type Named = Holds & { readonly name: string };
-
-/** A pattern's properties by key, or undefined where a rest or computed key hides one. */
-function patternEntries(pattern: Node): Array<[string, Node]> | undefined {
-  const entries: Array<[string, Node]> = [];
-  for (const property of pattern['properties'] as Array<Node>) {
-    const { key, value } = property;
-    if (property.type !== 'Property' || property['computed'] || !isNode(key) || !isNode(value)) {
-      return undefined;
-    }
-    entries.push([stringValue(key) ?? (key['name'] as string), value]);
-  }
-  return entries;
-}
 
 /** The local name `t` is bound to in `{ t }` or `{ t: alias }`: `null` without `t`, undefined unfollowed. */
 function tName(pattern: Node): string | null | undefined {
@@ -183,14 +175,17 @@ function called(
 }
 
 /** What a declaration's `init` holds, if anything Parla's, and the node whose result it is. */
-function holdsOf(init: unknown, context: Context): { holds: Holds; from: Node } | undefined {
+function holdsOf(
+  init: unknown,
+  context: Context,
+): { holds: Holds; from: Node; origin?: Node | undefined } | undefined {
   const { node, awaited } = unwrap(init);
   if (!isNode(node)) {
     return undefined;
   }
   if (node.type === 'CallExpression') {
     const holds = called(node, { ...context, awaited });
-    return holds && { holds, from: node };
+    return holds && { holds, from: node, origin: 'hook' in holds ? node : undefined };
   }
   // `messages.t` of a hook's result, or a promise of `t`.
   const held = node.type === 'MemberExpression' ? node['object'] : node;
@@ -200,7 +195,7 @@ function holdsOf(init: unknown, context: Context): { holds: Holds; from: Node } 
       ? resolve(known, { name: held['name'] as string, position: context.position })
       : undefined;
   if (binding && 'hook' in binding && held !== node && segmentOf(node)?.name === 't') {
-    return { holds: { namespaces: binding.hook }, from: node };
+    return { holds: { namespaces: binding.hook }, from: node, origin: binding.origin };
   }
   if (binding && 'promise' in binding && held === node) {
     const { promise } = binding;
@@ -256,11 +251,12 @@ export function collectBindings(node: Node, collect: Collect): void {
   if (node.type === 'VariableDeclarator') {
     const held = holdsOf(node['init'], { ...collect, position: node.start });
     const bound = held && bind(node['id'], held.holds);
-    if (held && bound && !collect.exported) {
-      collect.followed.add(held.from);
-    }
-    for (const named of bound ?? []) {
-      out.push({ ...named, scope: collect.declares ?? inner });
+    if (held && bound) {
+      if (!collect.exported) {
+        collect.followed.add(held.from);
+      }
+      const origin = collect.exported ? undefined : held.origin;
+      out.push(...bound.map((named) => ({ ...named, scope: collect.declares ?? inner, origin })));
     }
   } else if (node.type === 'CallExpression') {
     out.push(...thenBindings(node, { ...collect, position: node.start }));

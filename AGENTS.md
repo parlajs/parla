@@ -53,6 +53,8 @@ Comparisons with other libraries live in `parla-benchmark`, keeping their depend
 - **`t` is the proof of loading**: it has only the namespaces sure to be loaded, so `Loaded<L>` reads
   the list as a tuple, without its union elements; a child takes `Translations<typeof ns>` and a wider
   `t` satisfies it. No `ready` flags, no unchecked getters.
+- **A key from data goes through `lookup(group, key)`**, whose `undefined` the types make a caller handle:
+  own keys only, as an API may send `constructor`.
 - **Core's API works in every framework**: a change to it passes the specs of all four adapters.
 - **Each adapter follows its framework's guides**, though the adapters then differ: Vue's instance is a
   plugin, `app.use(parla)`, as Pinia's is; the others take a `ParlaProvider`, Svelte's too, as a
@@ -65,6 +67,9 @@ Comparisons with other libraries live in `parla-benchmark`, keeping their depend
   to load, as waiting needs `<Suspense>` or `experimental.async`; React's suspends and Solid's waits.
 - **React's `useParla` throws its promise, never `use`s it**: after a `use` suspends, React warns unless
   the next render calls `use` again, which stops a synchronous `act` once namespaces are loaded.
+- **React's `<ParlaLoad>` renders its fallback itself**, as React holds what a `<Suspense>` reveals until
+  its fallback has shown for 300 ms. It suspends only on a server, in hydration, and once its children
+  show, to keep their state.
 - **A switch shows no fallback**: `switchLocale` loads first, and `pending`/`error` report it.
 - **An adapter whose framework may hold an update back passes `loadShown` and `loadedShown`, from
   `@parlajs/core/adapter`, the locale on screen**, from its own state: `parla.locale` is ahead of it
@@ -81,6 +86,8 @@ Comparisons with other libraries live in `parla-benchmark`, keeping their depend
   compares ICU with `intl-messageformat` and MF2 with `messageformat`.
 - **Borrowed text keeps its language's plural rules** (`locale` in a selector's options), and the
   page's numbers and dates.
+- **Locales whose code is the same share a chunk**, so a partial locale ships only what it changes. A
+  borrowed plural names its language only where the two languages' rules pick apart.
 - **A chunk exports `(($) => accessor)`**, one object literal; `$`'s members are short because every
   chunk repeats them. The parentheses make V8 compile it once: lazily it parses the chunk twice.
 - **A group past 127 keys is one literal**, which V8 builds as a dictionary ~20× faster than as 200
@@ -139,6 +146,7 @@ Comparisons with other libraries live in `parla-benchmark`, keeping their depend
   follow counts as read whole, and an `info` diagnostic names a file. The compiler and the x18n
   plugin share one usage scanner; x18n reports unused messages, and the plugin's scan of each
   `parla.config.ts` keeps `planUnused` from deleting one.
+- **Only a hook's list is checked for namespaces never read**: a route's `load` loads for others.
 - **Templates are read by their framework's compiler**, an optional peer imported on first use;
   without it a file's namespaces count as read, and a `missing-parser` warning names the peer.
 - **`@parlajs/next/plugin` imports the compiler only in the dev and build phases**: `next start` loads

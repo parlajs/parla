@@ -36,6 +36,7 @@ const FLOORS: ReadonlyArray<Floor> = [
   { pkg: 'compiler', peer: 'svelte', tests: SCAN },
   { pkg: 'compiler', peer: 'vue', tests: SCAN },
   { pkg: 'compiler', peer: 'astro', tests: SCAN },
+  { pkg: 'x18n-plugin-parla', peer: '@x18n/core', tests: ['packages/x18n-plugin-parla'] },
 ];
 
 const pnpm = (args: ReadonlyArray<string>): void => {
@@ -72,11 +73,11 @@ for (const { pkg: name, peer, companions = [] } of FLOORS) {
     peerDependencies: Record<string, string>;
     devDependencies: Record<string, string>;
   };
-  const floor = /^\^(?<version>\d+\.\d+\.\d+)$/.exec(pkg.peerDependencies[peer] ?? '')?.groups?.[
-    'version'
-  ];
+  // The lowest of `^x.y.z || …` is its first.
+  const floor = /^\^(?<version>\d+\.\d+\.\d+)(?: \|\||$)/.exec(pkg.peerDependencies[peer] ?? '')
+    ?.groups?.['version'];
   if (!floor) {
-    throw new Error(`peer-floors: ${name}'s ${peer} range is not ^x.y.z`);
+    throw new Error(`peer-floors: ${name}'s ${peer} range does not begin with ^x.y.z`);
   }
   for (const dependency of [peer, ...companions]) {
     pkg.devDependencies[dependency] = floor;

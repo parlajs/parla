@@ -112,6 +112,13 @@ describe('x18n through the plugin', () => {
         but('a', 'b'),
       ],
       [{ 'src/glob.ts': "export const all = import.meta.glob('./parla/namespaces/*.js');\n" }, []],
+      [
+        {
+          'src/routes.ts':
+            "export const About = lazy(() => import('@/pages/About'));\nexport const A = lazy(() => import('#ns/a.js'));\n",
+        },
+        but('a'),
+      ],
       [{ 'src/App.tsx': `${ANY}show(t);\n` }, []],
       [
         {
