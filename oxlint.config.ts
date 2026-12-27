@@ -156,6 +156,7 @@ export default defineConfig({
         'scripts/**',
         'bench/**',
         'packages/compiler/src/**',
+        'packages/nextjs/src/**',
         'packages/x18n-plugin-parla/src/**',
       ],
       ...nodeConfig,

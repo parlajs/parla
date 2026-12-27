@@ -139,17 +139,18 @@ export default defineConfig({
     expect(out).toContain('    "build": "parla build && tsc -b && vite build"');
   });
 
-  it('gives the scripts and the guide for Next.js', async () => {
+  it('gives the plugin and the guide for Next.js', async () => {
     put('package.json', { dependencies: { next: '16', react: '19' } });
     put('package-lock.json', '{}');
     const { out } = await parla('init');
     expect(out[0]).toBe('parla init: React · Next.js · npm · mf2 · en');
     expect(out).toContain('  created  parla.config.mts');
-    expect(out).toContain('  npm install -D @parlajs/compiler @parlajs/format-mf2 concurrently');
-    expect(out.slice(out.indexOf('  package.json'))).toStrictEqual([
-      '  package.json',
-      String.raw`    "dev": "parla build && concurrently -k \"parla build --watch\" \"next dev\""`,
-      '    "build": "parla build && next build"',
+    expect(out).toContain('  npm install @parlajs/react @parlajs/core @parlajs/nextjs');
+    expect(out).toContain('  npm install -D @parlajs/compiler @parlajs/format-mf2');
+    expect(out.slice(out.indexOf('  next.config.ts'))).toStrictEqual([
+      '  next.config.ts',
+      "    import { withParla } from '@parlajs/nextjs/plugin';",
+      '    export default withParla({});',
       '',
       "  import { common } from './parla/namespaces/common.js';",
       "  useParla([common]) → t.common.hello({ name: 'Ada' })",

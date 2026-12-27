@@ -102,7 +102,7 @@ function write(cwd: string, choices: Choices): Array<string> {
   return [...lines, ignore(cwd), choices.agents ? writeAgentRules(cwd) : ''].filter(Boolean);
 }
 
-/** How the catalogs get built: by the Vite plugin, beside Next.js, or beside another bundler. */
+/** How the catalogs get built: by the Vite plugin, Next.js's, or beside another bundler. */
 function buildSteps(project: Project): Array<string> {
   const { framework, build } = project;
   if (project.vite) {
@@ -121,10 +121,9 @@ function buildSteps(project: Project): Array<string> {
   }
   if (project.next) {
     return [
-      '  package.json',
-      // `&` runs nothing in the background on Windows, and leaves the watcher behind on Ctrl+C
-      String.raw`    "dev": "parla build && concurrently -k \"parla build --watch\" \"next dev\""`,
-      '    "build": "parla build && next build"',
+      '  next.config.ts',
+      "    import { withParla } from '@parlajs/nextjs/plugin';",
+      '    export default withParla({});',
     ];
   }
   return [
@@ -138,12 +137,12 @@ function next(project: Project, { format }: Choices): Array<string> {
   const { framework, add, dependencies } = project;
   const missing = (list: Array<string>): string =>
     list.filter((name) => !dependencies.has(name)).join(' ');
-  const runtime = missing([...new Set([framework.adapter, '@parlajs/core'])]);
-  const dev = missing([
-    '@parlajs/compiler',
-    FORMATS[format]?.package ?? '',
-    ...(project.next ? ['concurrently'] : []),
+  const runtime = missing([
+    ...new Set([framework.adapter, '@parlajs/core']),
+    // Not a dev dependency: `next start` loads the config too.
+    ...(project.next ? ['@parlajs/nextjs'] : []),
   ]);
+  const dev = missing(['@parlajs/compiler', FORMATS[format]?.package ?? '']);
   return [
     '',
     'Next',

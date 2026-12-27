@@ -29,3 +29,4 @@ export {
   type InfoDiagnostic,
   type WarningDiagnostic,
 } from './diagnostics.ts';
+export { runBuild, type RunOptions } from './run.ts';
