@@ -1,5 +1,27 @@
 # @parlajs/compiler
 
+## 0.7.0
+
+### ✨ Features
+
+- `runBuild` builds, logs and watches for a bundler's plugin, and `parla init` sets up Next.js with `@parlajs/nextjs` ([#368](https://github.com/parlajs/parla/pull/368) by [@marcalexiei](https://github.com/marcalexiei))
+
+- A namespace that `useParla` lists and never reads warns ([#367](https://github.com/parlajs/parla/pull/367) by [@marcalexiei](https://github.com/marcalexiei))
+
+  As `unused-namespace` in `parla check --unused`, and as `parla-unused-namespace` in x18n.
+
+  A hook's result read through a member other than `.t`, as one of your own may return `t` itself, now counts its namespaces as read whole, so none of their messages is reported unused.
+
+### 🐛 Fixes
+
+- The usage scan frees each file once read ([#369](https://github.com/parlajs/parla/pull/369) by [@marcalexiei](https://github.com/marcalexiei))
+
+  `parla check --unused` and x18n kept every scanned file's syntax tree in memory, about 350 MB for 1,500 files.
+
+### 📝 Docs
+
+- The package descriptions say that Parla is an i18n library ([#366](https://github.com/parlajs/parla/pull/366) by [@marcalexiei](https://github.com/marcalexiei))
+
 ## 0.6.1
 
 ### 🐛 Fixes

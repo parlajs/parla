@@ -1,6 +1,6 @@
 {
   "name": "@parlajs/format-icu",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "ICU MessageFormat for Parla, a type-safe i18n library.",
   "keywords": [
     "i18n",

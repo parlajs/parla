@@ -1,6 +1,6 @@
 {
   "name": "@parlajs/format-mf2",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "MessageFormat 2 for Parla, a type-safe i18n library.",
   "keywords": [
     "i18n",

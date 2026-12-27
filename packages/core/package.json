@@ -1,6 +1,6 @@
 {
   "name": "@parlajs/core",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "description": "Runtime of Parla, a type-safe i18n library for any framework: locale state, lazy catalogs, formatting.",
   "keywords": [
     "i18n",
