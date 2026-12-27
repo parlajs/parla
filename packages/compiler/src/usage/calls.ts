@@ -1,8 +1,7 @@
-import { Visitor } from 'oxc-parser';
-
 import { calleeName, isNode, keyName, stringValue, WRAPPERS } from './ast.ts';
 import type { Node } from './ast.ts';
 import { isForeign } from './foreign.ts';
+import { visit } from './visit.ts';
 
 /** How a file's calls load: hooks by their local names, and receivers that hold no Parla instance. */
 export interface Calls {
@@ -40,9 +39,9 @@ export function callsOf(
     return source !== undefined && isForeign(source, file);
   };
   const methods = new Map<string, 'load' | 'loaded'>();
-  new Visitor({
+  visit(program, {
     ObjectPattern(pattern): void {
-      for (const property of (pattern as unknown as Node)['properties'] as Array<Node>) {
+      for (const property of pattern['properties'] as Array<Node>) {
         const name = property.type === 'Property' ? keyName(property) : undefined;
         const { value } = property;
         if (
@@ -54,7 +53,7 @@ export function callsOf(
         }
       }
     },
-  }).visit(program as unknown as Parameters<Visitor['visit']>[0]);
+  });
   return { hooks, foreign, methods };
 }
 

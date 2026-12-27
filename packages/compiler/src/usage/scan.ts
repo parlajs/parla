@@ -1,4 +1,4 @@
-import { parseSync, Visitor } from 'oxc-parser';
+import { parseSync } from 'oxc-parser';
 import type { Program } from 'oxc-parser';
 
 import { isNode, keyOf, memberChain, staticKeys } from './ast.ts';
@@ -24,6 +24,7 @@ import type { Listed, Sites } from './sites.ts';
 import { frameworkOf, templateView } from './template.ts';
 import { hookReadsOf, unreadOf } from './unread.ts';
 import type { Range as TemplateRange, ScriptView } from './view.ts';
+import { visit } from './visit.ts';
 
 export { frozenReads } from './frozen.ts';
 export { reachesNamespaces } from './reach.ts';
@@ -156,9 +157,8 @@ function scanProgram(
     }
   }
 
-  new Visitor({
-    CallExpression(expression): void {
-      const call = expression as unknown as Node;
+  visit(root, {
+    CallExpression(call): void {
       const { callee } = call;
       for (const chain of isNode(callee) ? keyChains(callee) : []) {
         const [first] = chain.key;
@@ -178,8 +178,7 @@ function scanProgram(
       }
     },
     // Not called: a group, a message passed on, or a key chosen at run time.
-    MemberExpression(expression): void {
-      const node = expression as unknown as Node;
+    MemberExpression(node): void {
       for (const chain of read.has(node) ? [] : keyChains(node)) {
         markRead(chain);
         const { namespace, key, isStatic } = chain;
@@ -195,7 +194,7 @@ function scanProgram(
         usages.push({ namespace, key: raw, prefix: true, range, ...any });
       }
     },
-  }).visit(program);
+  });
 
   const { namespaces: escaped, reaches } = escapedNamespaces(root, {
     text: file.text,

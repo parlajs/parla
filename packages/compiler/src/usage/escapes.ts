@@ -1,5 +1,3 @@
-import { Visitor } from 'oxc-parser';
-
 import { isNode, keyName, WRAPPERS } from './ast.ts';
 import type { Node } from './ast.ts';
 import { FUNCTIONS, resolve } from './bindings.ts';
@@ -13,6 +11,7 @@ import { ANY, listOf, namespaceOf, namespaceOfPath } from './namespaces.ts';
 import type { HookReads } from './unread.ts';
 import { valuesIn } from './values.ts';
 import type { Range } from './view.ts';
+import { visit } from './visit.ts';
 
 interface Scanned {
   /** The file's text, at the program's offsets. */
@@ -108,35 +107,32 @@ function walk(program: Node, { text, calls, imports, followed, values }: Scanned
       }
     }
   };
-  new Visitor({
-    ImportDeclaration(declaration): void {
-      const node = declaration as unknown as Node;
+  visit(program, {
+    ImportDeclaration(node): void {
       const specifiers = node['specifiers'] as Array<Node>;
       if (specifiers.some((s) => s.type !== 'ImportSpecifier')) {
         reexported(node['source']);
       }
     },
     ExportNamedDeclaration(node): void {
-      reexported(node.source);
+      reexported(node['source']);
     },
     ExportAllDeclaration(node): void {
-      reexported(node.source);
+      reexported(node['source']);
     },
-    TSImportEqualsDeclaration(declaration): void {
-      const reference = (declaration as unknown as Node)['moduleReference'] as Node;
+    TSImportEqualsDeclaration(node): void {
+      const reference = node['moduleReference'] as Node;
       reexported(reference['expression']);
     },
     ImportExpression(node): void {
-      loader(node as unknown as Node);
+      loader(node);
     },
-    ExpressionStatement(statement): void {
-      const node = statement as unknown as Node;
+    ExpressionStatement(node): void {
       if (drops(node, values)) {
         dropped.add(unwrapped(node['expression']));
       }
     },
-    Property(property): void {
-      const node = property as unknown as Node;
+    Property(node): void {
       if (keyName(node) !== 'namespaces') {
         return;
       }
@@ -146,14 +142,12 @@ function walk(program: Node, { text, calls, imports, followed, values }: Scanned
         list(node['value']);
       }
     },
-    ArrayExpression(expression): void {
-      const node = expression as unknown as Node;
+    ArrayExpression(node): void {
       if (LIST_PROP.test(text.slice(Math.max(0, node.start - 64), node.start))) {
         list(node);
       }
     },
-    CallExpression(expression): void {
-      const call = expression as unknown as Node;
+    CallExpression(call): void {
       const [first] = call['arguments'] as Array<Node>;
       loader(call);
       const loads = loaderOf(call, calls);
@@ -192,11 +186,10 @@ function walk(program: Node, { text, calls, imports, followed, values }: Scanned
         list(first);
       }
     },
-    MemberExpression(expression): void {
-      const node = expression as unknown as Node;
+    MemberExpression(node): void {
       seen.memberOf.set(node['object'] as Node, node);
     },
-  }).visit(program as unknown as Parameters<Visitor['visit']>[0]);
+  });
   return seen;
 }
 

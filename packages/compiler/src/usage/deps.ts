@@ -1,7 +1,6 @@
-import { Visitor } from 'oxc-parser';
-
 import { calleeName, WRAPPERS } from './ast.ts';
 import type { Node } from './ast.ts';
+import { visit } from './visit.ts';
 
 // React's hooks that only compare the array at this argument: `useReducer` reads its own.
 const DEPENDENCIES: ReadonlyMap<string, number> = new Map([
@@ -16,9 +15,8 @@ const DEPENDENCIES: ReadonlyMap<string, number> = new Map([
 /** What hooks' dependency arrays hold, `[t.a, m]`, past wrappers: a hook only compares them. */
 export function hookDeps(program: Node): Set<Node> {
   const deps = new Set<Node>();
-  new Visitor({
-    CallExpression(expression): void {
-      const call = expression as unknown as Node;
+  visit(program, {
+    CallExpression(call): void {
       const at = DEPENDENCIES.get(calleeName(call['callee'] as Node) ?? '');
       const args = call['arguments'] as Array<Node>;
       const [effect, list, ...rest] = at === undefined ? [] : args.slice(at - 1);
@@ -39,6 +37,6 @@ export function hookDeps(program: Node): Set<Node> {
         }
       }
     },
-  }).visit(program as unknown as Parameters<Visitor['visit']>[0]);
+  });
   return deps;
 }
