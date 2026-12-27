@@ -116,6 +116,12 @@ describe('a `namespaces` option', () => {
 });
 
 describe('a load the scan follows', () => {
+  it('counts every key as read where an app’s own hook returns `t` itself', async () => {
+    const text = `${IMPORTS}const t = useT([a, b]);\nt.a.title();`;
+    const { usages: found, escaped } = await scanUsages({ path: 'a.ts', text }, new Set(['useT']));
+    expect({ found, escaped: [...escaped] }).toStrictEqual({ found: [], escaped: ['a', 'b'] });
+  });
+
   it('reads the list a load takes first, whatever follows', async () => {
     const read = [
       'router.beforeEach(async (to) => {\n  const t = await parla.load(to.meta.namespaces, to.params.locale);\n  t.a.title();\n});',

@@ -109,3 +109,16 @@ export function staticKeys(node: unknown): Array<string> | undefined {
   }
   return keys;
 }
+
+/** A pattern's properties by key, or undefined where a rest or computed key hides one. */
+export function patternEntries(pattern: Node): Array<[string, Node]> | undefined {
+  const entries: Array<[string, Node]> = [];
+  for (const property of pattern['properties'] as Array<Node>) {
+    const { key, value } = property;
+    if (property.type !== 'Property' || property['computed'] || !isNode(key) || !isNode(value)) {
+      return undefined;
+    }
+    entries.push([stringValue(key) ?? (key['name'] as string), value]);
+  }
+  return entries;
+}

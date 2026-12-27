@@ -88,6 +88,10 @@ function unusedFixture(usage: object): void {
   );
 }
 
+/** A component that lists `app` and reads none of it. */
+const idle = (name: string): string =>
+  `function ${name}() {\n  const { t } = useParla([app]);\n}\n`;
+
 const USAGE = { include: ['src/*.ts'] };
 
 /** Runs `parla <args>` in the fixture, keeping what it prints. */
@@ -215,6 +219,20 @@ describe('parla', () => {
       const asked = await parla('check', '--unused');
       expect(codes(asked.out)).toStrictEqual([
         'warning [unused-key] app › en › b: no source in usage reads it (locales/en/app.json:3:3)',
+      ]);
+    });
+
+    it('reports each list naming a namespace its `t` never reads', async () => {
+      unusedFixture(USAGE);
+      put(
+        'src/Idle.ts',
+        `import { app } from './parla/namespaces/app.js';\n${idle('One')}${idle('Two')}`,
+      );
+      const { run, out } = await parla('check', '--unused', '--strict');
+      expect(run.code).toBe(1);
+      expect(out.filter((line) => line.includes('[unused-namespace]'))).toStrictEqual([
+        'warning [unused-namespace] app: listed here, but its `t` never reads it (src/Idle.ts:3:27)',
+        'warning [unused-namespace] app: listed here, but its `t` never reads it (src/Idle.ts:6:27)',
       ]);
     });
 

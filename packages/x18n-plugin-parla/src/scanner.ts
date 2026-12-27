@@ -100,6 +100,7 @@ export function accessorScanner(callees: ReadonlySet<string>, declared: Declared
       const at = path.resolve(declared.root, file.path);
       const scan = await scanUsages({ path: at, text: file.text }, callees);
       declared.sites.set(file.path, scan.sites);
+      declared.unread.set(file.path, scan.unread);
       declared.frozen.set(file.path, await frozenReads(at, file.text));
       if (scan.missing) {
         declared.missing.set(file.path, scan.missing);

@@ -8,6 +8,7 @@ import { placeholders } from './placeholders.ts';
 import { accessorScanner } from './scanner.ts';
 import type { Declared } from './types.ts';
 import { unloadedCheck } from './unloaded.ts';
+import { unusedCheck } from './unused.ts';
 
 export interface ParlaOptions {
   /** Hooks that take a list of namespaces and return `{ t }`. Default: Parla's `useParla`. */
@@ -16,7 +17,7 @@ export interface ParlaOptions {
   readonly configs?: ReadonlyArray<string>;
 }
 
-/** The x18n plugin: Parla's catalogs, `t.ns.key()` usages, ICU and MF2 params, namespaces read once, and namespaces nothing loads. */
+/** The x18n plugin: Parla's catalogs, `t.ns.key()` usages, ICU and MF2 params, and namespaces read once, never read, or that nothing loads. */
 export default function parla(options: ParlaOptions = {}): Plugin {
   const declared: Declared = {
     functions: {},
@@ -29,6 +30,7 @@ export default function parla(options: ParlaOptions = {}): Plugin {
     keys: new Map(),
     sites: new Map(),
     frozen: new Map(),
+    unread: new Map(),
     missing: new Map(),
     root: '',
   };
@@ -42,6 +44,7 @@ export default function parla(options: ParlaOptions = {}): Plugin {
     checks: [
       frozenCheck(declared),
       unloadedCheck(declared),
+      unusedCheck(declared),
       guardCheck(declared),
       missingCheck(declared),
     ],

@@ -19,7 +19,7 @@ parla build [--watch]   catalog.js, namespaces/, messages/
 parla check [--json]    validate; exit 1 on errors
             [--strict]  warnings fail too
             [--gaps]    gaps in locales with fallbacks warn too
-            [--unused]  messages no source reads warn too
+            [--unused]  messages and listed namespaces never read warn too
 parla init              parla.config.ts, catalogs, .gitignore, AGENTS.md; prints what is left
 parla --version         the compiler's version
 ```
@@ -82,6 +82,7 @@ its counts, have one line per problem, naming its first keys; `--json` lists the
 | `unknown-key`         | warning: a key only in a translation, dropped                      |
 | `then-key`            | warning: a message named `then`, which `await` takes for a promise |
 | `unused-key`          | warning: no source in [`usage`](#unused-messages) reads it         |
+| `unused-namespace`    | warning: a hook lists it and [never reads it](#unused-namespaces)  |
 | `empty-include`       | warning: a glob in `usage.include` matches no file                 |
 | `missing-parser`      | warning: a template whose framework's compiler is not installed    |
 | `unfollowed-read`     | info: a source reads the namespace where the scan cannot follow    |
@@ -108,7 +109,8 @@ A key chosen at run time counts its whole group as read, and a namespace read wh
 follow counts every key, warns for none, and names a file, as `unfollowed-read`: a list written
 elsewhere than in a call whose result a name holds or a statement drops, or in a `namespaces` prop
 or option the file neither reads back nor passes to a call whose result it keeps; a `t`, a hook's
-result or a promise of `t` passed on, but to a React hook's dependency array; `import *` or
+result or a promise of `t` passed on, but to a React hook's dependency array; a hook's result
+read through a member other than `.t`; `import *` or
 `import x = require(…)`, a re-export, or a mention in a file, or part of one, it cannot parse,
 such as `.mdx`. A namespace imported through an alias, or a module path built at run time, a glob
 or a context whose folder may hold `namespaces/`, counts every namespace as read, as does a `t`
@@ -117,6 +119,16 @@ no name holds and nothing drops: the keys such a `t` reads count. A `.load` on w
 from a package in `node_modules` that depends on none of Parla's, `yaml.load(text)`, loads none, but
 one linked from a workspace or behind an alias may. A package others import warns for keys only
 they read, unless `include` lists their sources.
+
+## Unused namespaces
+
+```ts
+const { t } = useParla([checkout, cart]); // warning: `cart` is listed, but never read
+return t.checkout.title();
+```
+
+`check --unused` warns for these too, each `useParla` on its own; `--strict` fails on them. It leaves a
+`t` passed on, a `parla.load`, which may load for others, and a `useParla` whose result is dropped.
 
 ## `@parlajs/compiler/vite`
 
