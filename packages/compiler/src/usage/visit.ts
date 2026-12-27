@@ -3,20 +3,18 @@ import type { VisitorObject } from 'oxc-parser';
 
 import type { Node } from './ast.ts';
 
-/**
- * Walks a program, then lets go of `handlers`: `Visitor` keeps what it is given for good, and so
- * each file's program (https://github.com/oxc-project/oxc/issues/25510).
- */
-export function visit(program: Node, handlers: VisitorObject): void {
-  const held = new Map(Object.entries(handlers) as Array<[string, (node: unknown) => void]>);
-  const forwards = [...held.keys()].map((type) => [
+type Handlers = Partial<Record<keyof VisitorObject, (node: Node) => void>>;
+
+/** Walks a program through forwards, as `Visitor` never frees what it is given: oxc-project/oxc#25510. */
+export function visit(program: Node, handlers: Handlers): void {
+  let held = handlers;
+  const forwards = Object.keys(handlers).map((type) => [
     type,
-    (node: unknown): void => held.get(type)?.(node),
+    (node: Node): void => held[type as keyof VisitorObject]?.(node),
   ]);
   try {
-    const visitor = new Visitor(Object.fromEntries(forwards) as VisitorObject);
-    visitor.visit(program as unknown as Parameters<Visitor['visit']>[0]);
+    new Visitor(Object.fromEntries(forwards) as VisitorObject).visit(program as never);
   } finally {
-    held.clear();
+    held = {};
   }
 }

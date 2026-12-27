@@ -41,7 +41,7 @@ export function callsOf(
   const methods = new Map<string, 'load' | 'loaded'>();
   visit(program, {
     ObjectPattern(pattern): void {
-      for (const property of (pattern as unknown as Node)['properties'] as Array<Node>) {
+      for (const property of pattern['properties'] as Array<Node>) {
         const name = property.type === 'Property' ? keyName(property) : undefined;
         const { value } = property;
         if (

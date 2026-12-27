@@ -158,8 +158,7 @@ function scanProgram(
   }
 
   visit(root, {
-    CallExpression(expression): void {
-      const call = expression as unknown as Node;
+    CallExpression(call): void {
       const { callee } = call;
       for (const chain of isNode(callee) ? keyChains(callee) : []) {
         const [first] = chain.key;
@@ -179,8 +178,7 @@ function scanProgram(
       }
     },
     // Not called: a group, a message passed on, or a key chosen at run time.
-    MemberExpression(expression): void {
-      const node = expression as unknown as Node;
+    MemberExpression(node): void {
       for (const chain of read.has(node) ? [] : keyChains(node)) {
         markRead(chain);
         const { namespace, key, isStatic } = chain;

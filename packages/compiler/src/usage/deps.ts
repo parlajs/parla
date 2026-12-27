@@ -16,8 +16,7 @@ const DEPENDENCIES: ReadonlyMap<string, number> = new Map([
 export function hookDeps(program: Node): Set<Node> {
   const deps = new Set<Node>();
   visit(program, {
-    CallExpression(expression): void {
-      const call = expression as unknown as Node;
+    CallExpression(call): void {
       const at = DEPENDENCIES.get(calleeName(call['callee'] as Node) ?? '');
       const args = call['arguments'] as Array<Node>;
       const [effect, list, ...rest] = at === undefined ? [] : args.slice(at - 1);
