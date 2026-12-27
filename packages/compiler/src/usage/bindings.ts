@@ -16,7 +16,7 @@ type Holds =
 export type Binding = Holds & {
   readonly name: string;
   readonly scope: Node;
-  /** The hook's call it comes from. */
+  /** The hook's call it comes from, unless other files read it too. */
   readonly origin?: Node | undefined;
 };
 
@@ -185,7 +185,7 @@ function holdsOf(
   }
   if (node.type === 'CallExpression') {
     const holds = called(node, { ...context, awaited });
-    return holds && { holds, from: node, ...('hook' in holds && { origin: node }) };
+    return holds && { holds, from: node, origin: 'hook' in holds ? node : undefined };
   }
   // `messages.t` of a hook's result, or a promise of `t`.
   const held = node.type === 'MemberExpression' ? node['object'] : node;
@@ -255,7 +255,7 @@ export function collectBindings(node: Node, collect: Collect): void {
       if (!collect.exported) {
         collect.followed.add(held.from);
       }
-      const { origin } = held;
+      const origin = collect.exported ? undefined : held.origin;
       out.push(...bound.map((named) => ({ ...named, scope: collect.declares ?? inner, origin })));
     }
   } else if (node.type === 'CallExpression') {

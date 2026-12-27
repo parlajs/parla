@@ -31,11 +31,11 @@ async function isBinary(file: string): Promise<boolean> {
 }
 
 /** Why the scan read less of a file: `missing` holds the frameworks already named. */
-function unscanned(
-  { unscanned: nested, missing: framework }: Scan,
+function skipped(
+  { unscanned, missing: framework }: Scan,
   { file, missing }: { file: string; missing: Set<Framework> },
 ): Array<Diagnostic> {
-  if (nested) {
+  if (unscanned) {
     const message = 'nested too deeply to scan, so what it names counts as read';
     return [{ level: 'info', code: 'unscanned-file', file, message }];
   }
@@ -112,7 +112,7 @@ export async function usedKeys(
     const { text, scan } = await scanFile(file, usage.callees);
     const { usages, escaped, reaches } = scan;
     diagnostics.push(
-      ...unscanned(scan, { file, missing }),
+      ...skipped(scan, { file, missing }),
       ...unusedNamespaces(scan, { file, text }),
     );
     if (reaches.some((folder) => reachesNamespaces(folder, { file, root, outDir }))) {

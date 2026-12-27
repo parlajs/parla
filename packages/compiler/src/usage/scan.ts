@@ -20,17 +20,15 @@ import {
 } from './namespaces.ts';
 import type { Framework } from './parsers/missing.ts';
 import { sitesOf } from './sites.ts';
-import type { Sites } from './sites.ts';
+import type { Listed, Sites } from './sites.ts';
 import { frameworkOf, templateView } from './template.ts';
-import { markRead as markHookRead, unreadOf } from './unread.ts';
-import type { HookReads, Unread } from './unread.ts';
+import { hookReadsOf, unreadOf } from './unread.ts';
 import type { Range as TemplateRange, ScriptView } from './view.ts';
 
 export { frozenReads } from './frozen.ts';
 export { reachesNamespaces } from './reach.ts';
 export type { KeyUsage, Range } from './chains.ts';
-export type { Sites } from './sites.ts';
-export type { Unread } from './unread.ts';
+export type { Listed, Sites } from './sites.ts';
 export { missingParser } from './parsers/missing.ts';
 export type { Framework } from './parsers/missing.ts';
 
@@ -91,7 +89,7 @@ export interface Scan {
   /** What the file loads, and what its Vue or Svelte `useParla` reads. */
   readonly sites: Sites;
   /** The namespaces a hook lists and its `t` never reads. */
-  readonly unread: ReadonlyArray<Unread>;
+  readonly unread: ReadonlyArray<Listed>;
   /** Nested too deeply to scan: read as a file the parser cannot read. */
   readonly unscanned?: true;
   /** A template whose framework's compiler is not installed: read as a file the parser cannot read. */
@@ -132,11 +130,13 @@ function scanProgram(
   // A chain is read whole, from its outermost member.
   const read = new Set<Node>();
 
-  const hookReads: HookReads = new Map();
+  const hookReads = hookReadsOf(bindings);
   const keyChains = (node: Node): Array<KeyChain> => {
     const chains = keyChainsOf(node, bindings);
     for (const { origin, namespace } of chains) {
-      markHookRead(hookReads, { origin, namespaces: [namespace] });
+      if (origin) {
+        hookReads.get(origin)?.add(namespace);
+      }
     }
     return chains;
   };
@@ -219,7 +219,7 @@ function scanProgram(
     reaches,
     sites: sitesOf(root, { text: file.text, imports }),
     // What the parser skipped may read them.
-    unread: partial ? [] : unreadOf(bindings, { followed, hookReads, imports }),
+    unread: partial ? [] : unreadOf(hookReads, imports),
   };
 }
 

@@ -1,5 +1,5 @@
 import type { CustomFunctions, FormatAdapter } from '@parlajs/compiler';
-import type { Framework, Range, Sites, Unread } from '@parlajs/compiler/usage';
+import type { Framework, Listed, Range, Sites } from '@parlajs/compiler/usage';
 import type { Plugin, Scanner } from '@x18n/core';
 
 export type Usage = Awaited<ReturnType<Scanner['scan']>>['usages'][number];
@@ -36,7 +36,7 @@ export interface Declared {
   /** Each scanned file's namespaces read once, found in the scan, as a check cannot wait. */
   readonly frozen: Map<string, Array<Range>>;
   /** Each scanned file's namespaces a hook lists and never reads. */
-  readonly unread: Map<string, ReadonlyArray<Unread>>;
+  readonly unread: Map<string, ReadonlyArray<Listed>>;
   /** Each scanned template whose framework's compiler is not installed, to that framework. */
   readonly missing: Map<string, Framework>;
   /** The host's root, which a check reads files from. */
