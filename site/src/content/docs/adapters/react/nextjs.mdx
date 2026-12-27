@@ -7,7 +7,7 @@ import PackageManagers from '../../../../components/PackageManagers.astro';
 import MinVersion from '../../../../components/MinVersion.astro';
 
 <PackageManagers
-  add="@parlajs/react @parlajs/core @parlajs/next"
+  add="@parlajs/react @parlajs/core @parlajs/nextjs"
   dev="@parlajs/compiler @parlajs/format-mf2"
 />
 
@@ -16,7 +16,7 @@ catalogs before `next dev`, `next build` and `next typegen`, and in dev again on
 
 ```ts
 // next.config.ts
-import { withParla } from '@parlajs/next/plugin';
+import { withParla } from '@parlajs/nextjs/plugin';
 
 export default withParla({ reactStrictMode: true });
 ```
@@ -25,7 +25,7 @@ It takes a config object or function and returns a function, so it goes outside 
 object: `withParla(withMDX(config))`. A catalog error fails `next build`, and is only logged in dev.
 It needs <MinVersion of="next" /> or later.
 
-`next start` loads `next.config.ts` too: `@parlajs/next` is a dependency, and the compiler, which only
+`next start` loads `next.config.ts` too: `@parlajs/nextjs` is a dependency, and the compiler, which only
 builds need, a dev one.
 
 | Option   |                                                                                                                |

@@ -14,7 +14,7 @@ import { withParla } from '../src/plugin.ts';
 
 vi.mock(import('@parlajs/compiler'), { spy: true });
 
-const tmp = fileURLToPath(new URL('../../../.tmp/next-test', import.meta.url));
+const tmp = fileURLToPath(new URL('../../../.tmp/nextjs-test', import.meta.url));
 /** The app under test: a folder each, as a process builds one app once. */
 const app = { count: 0, root: '' };
 

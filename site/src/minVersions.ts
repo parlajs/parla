@@ -5,7 +5,7 @@
 
 import root from '../../package.json' with { type: 'json' };
 import compiler from '../../packages/compiler/package.json' with { type: 'json' };
-import next from '../../packages/next/package.json' with { type: 'json' };
+import next from '../../packages/nextjs/package.json' with { type: 'json' };
 import react from '../../packages/react/package.json' with { type: 'json' };
 import solid from '../../packages/solid/package.json' with { type: 'json' };
 import svelte from '../../packages/svelte/package.json' with { type: 'json' };

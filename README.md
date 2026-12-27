@@ -79,7 +79,7 @@ pnpm parla init   # config, catalogs, .gitignore; prints what is left
 
 | Package                              | Version                                |                         |
 | ------------------------------------ | -------------------------------------- | ----------------------- |
-| [`@parlajs/next`](packages/next)     | [![npm][npmNextBadge]][npmNextURL]     | Next.js plugin          |
+| [`@parlajs/nextjs`](packages/nextjs) | [![npm][npmNextBadge]][npmNextURL]     | Next.js plugin          |
 | [`@parlajs/react`](packages/react)   | [![npm][npmReactBadge]][npmReactURL]   | `useParla`, `useLocale` |
 | [`@parlajs/solid`](packages/solid)   | [![npm][npmSolidBadge]][npmSolidURL]   | Likewise, for Solid     |
 | [`@parlajs/svelte`](packages/svelte) | [![npm][npmSvelteBadge]][npmSvelteURL] | Likewise, for Svelte    |
@@ -115,8 +115,8 @@ Parla is built with love and the help of AI coding tools.
 [npmFormatIcuURL]: https://npmx.dev/package/@parlajs/format-icu
 [npmFormatMf2Badge]: https://npmx.dev/api/registry/badge/version/@parlajs/format-mf2
 [npmFormatMf2URL]: https://npmx.dev/package/@parlajs/format-mf2
-[npmNextBadge]: https://npmx.dev/api/registry/badge/version/@parlajs/next
-[npmNextURL]: https://npmx.dev/package/@parlajs/next
+[npmNextBadge]: https://npmx.dev/api/registry/badge/version/@parlajs/nextjs
+[npmNextURL]: https://npmx.dev/package/@parlajs/nextjs
 [npmReactBadge]: https://npmx.dev/api/registry/badge/version/@parlajs/react
 [npmReactURL]: https://npmx.dev/package/@parlajs/react
 [npmSolidBadge]: https://npmx.dev/api/registry/badge/version/@parlajs/solid

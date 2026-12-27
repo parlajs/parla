@@ -93,7 +93,7 @@ export function App(): Array<VNodeChild> {
 `,
   },
 };
-const SHARED = ['core', 'compiler', 'format-icu', 'format-mf2', 'next'];
+const SHARED = ['core', 'compiler', 'format-icu', 'format-mf2', 'nextjs'];
 
 const missing = [...SHARED, ...Object.keys(ADAPTERS)].filter(
   (p) => !existsSync(path.join(repo, 'packages', p, 'build')),
@@ -176,7 +176,7 @@ export default defineConfig({
 import { parla as parlaPlugin } from '@parlajs/compiler/vite';
 import { icu } from '@parlajs/format-icu';
 import { mf2 } from '@parlajs/format-mf2';
-import { withParla } from '@parlajs/next/plugin';
+import { withParla } from '@parlajs/nextjs/plugin';
 import type { Plugin } from 'vite';
 
 export const plugin: Plugin = parlaPlugin();

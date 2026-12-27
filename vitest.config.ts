@@ -8,7 +8,7 @@ export default defineConfig({
       'packages/format-icu/vitest.config.ts',
       'packages/format-mf2/vitest.config.ts',
       'packages/compiler/vitest.config.ts',
-      'packages/next/vitest.config.ts',
+      'packages/nextjs/vitest.config.ts',
       'packages/react/vitest.config.ts',
       'packages/solid/vitest.config.ts',
       'packages/svelte/vitest.config.ts',

@@ -16,7 +16,7 @@ Rules for agents in this repo. Pending work lives in `.claude/scratch/` (untrack
 | Path                         |                                                            |
 | ---------------------------- | ---------------------------------------------------------- |
 | `packages/core`              | Runtime: locale state, lazy loading, `Intl`                |
-| `packages/next`              | `withParla`: builds the catalogs with Next.js              |
+| `packages/nextjs`            | `withParla`: builds the catalogs with Next.js              |
 | `packages/react`             | `ParlaProvider`, `useParla`, `useLocale`                   |
 | `packages/solid`             | Solid 2 adapter                                            |
 | `packages/svelte`            | Svelte 5 adapter                                           |
@@ -149,7 +149,7 @@ Comparisons with other libraries live in `parla-benchmark`, keeping their depend
 - **Only a hook's list is checked for namespaces never read**: a route's `load` loads for others.
 - **Templates are read by their framework's compiler**, an optional peer imported on first use;
   without it a file's namespaces count as read, and a `missing-parser` warning names the peer.
-- **`@parlajs/next/plugin` imports the compiler only in the dev and build phases**: `next start` loads
+- **`@parlajs/nextjs/plugin` imports the compiler only in the dev and build phases**: `next start` loads
   `next.config.ts` too, without dev dependencies. The main entry stays free of it: client code would import it.
 - **A config's imports are tested in a process of their own**: under vitest, Vite resolves them, not Node.
 
@@ -196,7 +196,7 @@ pnpm site:dev         # docs site; `site:build` builds it
   under its type's section.
 - **Pre-1.0, breaking is `minor`.** Each package releases on its own version, so an entry names only
   the packages it changes, but a breaking one names its dependents as `minor` too (core's the
-  adapters, the compiler's `@parlajs/next` and `x18n-plugin-parla`): Changesets gives them only a
+  adapters, the compiler's `@parlajs/nextjs` and `x18n-plugin-parla`): Changesets gives them only a
   `patch`, which reaches apps still on the old version.
 - **A tooling-only change may skip one**: ask the owner.
 

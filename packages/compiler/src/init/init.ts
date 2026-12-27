@@ -122,7 +122,7 @@ function buildSteps(project: Project): Array<string> {
   if (project.next) {
     return [
       '  next.config.ts',
-      "    import { withParla } from '@parlajs/next/plugin';",
+      "    import { withParla } from '@parlajs/nextjs/plugin';",
       '    export default withParla({});',
     ];
   }
@@ -140,7 +140,7 @@ function next(project: Project, { format }: Choices): Array<string> {
   const runtime = missing([
     ...new Set([framework.adapter, '@parlajs/core']),
     // Not a dev dependency: `next start` loads the config too.
-    ...(project.next ? ['@parlajs/next'] : []),
+    ...(project.next ? ['@parlajs/nextjs'] : []),
   ]);
   const dev = missing(['@parlajs/compiler', FORMATS[format]?.package ?? '']);
   return [
