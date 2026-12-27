@@ -46,7 +46,7 @@ jobs:
 
       - name: Create release helper token
         id: release-helper
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: ${{ vars.RELEASE_HELPER_APP_ID }}
           private-key: ${{ secrets.RELEASE_HELPER_PRIVATE_KEY }}
@@ -55,7 +55,7 @@ jobs:
       # Tags the commit each package was built from, not HEAD.
       - name: Tag the approved versions
         id: tag
-        uses: marcalexiei/github-actions/changeset-tag-approved-releases@0fd05072642e9e5a0048c3ea46a678481ef4d847 # v5.1.0
+        uses: marcalexiei/github-actions/changeset-tag-approved-releases@f19f1e45598d20d762f7b3f1d2df341989616897 # v5.2.0
         with:
           token: ${{ steps.release-helper.outputs.token }}
           dry-run: ${{ inputs.dry-run }}
@@ -79,7 +79,7 @@ jobs:
     steps:
       - name: Create release helper token
         id: release-helper
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: ${{ vars.RELEASE_HELPER_APP_ID }}
           private-key: ${{ secrets.RELEASE_HELPER_PRIVATE_KEY }}

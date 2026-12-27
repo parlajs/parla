@@ -53,10 +53,10 @@
   },
   "devDependencies": {
     "@parlajs/core": "workspace:^",
-    "@sveltejs/vite-plugin-svelte": "7.3.3",
+    "@sveltejs/vite-plugin-svelte": "7.4.0",
     "@testing-library/svelte": "5.4.2",
     "happy-dom": "catalog:default",
-    "svelte": "5.61.1",
+    "svelte": "5.63.0",
     "vitest": "catalog:default"
   },
   "peerDependencies": {

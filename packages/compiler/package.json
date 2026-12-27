@@ -76,9 +76,9 @@
     "@parlajs/format-mf2": "workspace:^",
     "@types/node": "26.6.12",
     "astro": "catalog:default",
-    "intl-messageformat": "12.2.2",
-    "svelte": "5.61.1",
-    "vite": "8.4.4",
+    "intl-messageformat": "13.0.0",
+    "svelte": "5.63.0",
+    "vite": "8.4.6",
     "vitest": "catalog:default",
     "vue": "3.5.48"
   },
