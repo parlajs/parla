@@ -55,7 +55,7 @@
   },
   "devDependencies": {
     "@types/node": "26.6.12",
-    "@x18n/core": "0.3.0",
+    "@x18n/core": "0.3.2",
     "vitest": "catalog:default"
   },
   "peerDependencies": {

@@ -11,8 +11,8 @@
   },
   "dependencies": {
     "@astrojs/markdown-remark": "7.4.0",
-    "@astrojs/react": "7.1.10",
-    "@astrojs/starlight": "0.43.3",
+    "@astrojs/react": "7.1.11",
+    "@astrojs/starlight": "0.43.4",
     "@parlajs/compiler": "workspace:^",
     "@parlajs/core": "workspace:^",
     "@parlajs/format-icu": "workspace:^",
