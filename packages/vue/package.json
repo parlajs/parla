@@ -1,7 +1,7 @@
 {
   "name": "@parlajs/vue",
   "version": "0.5.3",
-  "description": "Vue adapter for Parla.",
+  "description": "Type-safe i18n for Vue: the adapter of the Parla i18n library.",
   "keywords": [
     "i18n",
     "internationalization",

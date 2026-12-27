@@ -1,7 +1,7 @@
 {
   "name": "@parlajs/solid",
   "version": "0.4.3",
-  "description": "Solid adapter for Parla.",
+  "description": "Type-safe i18n for Solid: the adapter of the Parla i18n library.",
   "keywords": [
     "i18n",
     "internationalization",

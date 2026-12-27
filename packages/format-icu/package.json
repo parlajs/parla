@@ -1,7 +1,7 @@
 {
   "name": "@parlajs/format-icu",
   "version": "0.3.1",
-  "description": "ICU MessageFormat adapter for the Parla compiler.",
+  "description": "ICU MessageFormat for Parla, a type-safe i18n library.",
   "keywords": [
     "i18n",
     "icu",
