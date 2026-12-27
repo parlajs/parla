@@ -208,11 +208,11 @@ function scanProgram(
     values,
   });
   // What the parser skipped may read any namespace the file names, or load any.
-  const unread = partial ? unreadEscapes(file.text, callees) : undefined;
-  for (const name of unread?.escaped ?? []) {
+  const skipped = partial ? unreadEscapes(file.text, callees) : undefined;
+  for (const name of skipped?.escaped ?? []) {
     escaped.add(name);
   }
-  reaches.push(...(unread?.reaches ?? []));
+  reaches.push(...(skipped?.reaches ?? []));
   return {
     usages: [...usages, ...passedOn(root, { bindings, read })],
     escaped,
