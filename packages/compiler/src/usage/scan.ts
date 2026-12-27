@@ -22,12 +22,15 @@ import type { Framework } from './parsers/missing.ts';
 import { sitesOf } from './sites.ts';
 import type { Sites } from './sites.ts';
 import { frameworkOf, templateView } from './template.ts';
+import { markRead as markHookRead, unreadOf } from './unread.ts';
+import type { HookReads, Unread } from './unread.ts';
 import type { Range as TemplateRange, ScriptView } from './view.ts';
 
 export { frozenReads } from './frozen.ts';
 export { reachesNamespaces } from './reach.ts';
 export type { KeyUsage, Range } from './chains.ts';
 export type { Sites } from './sites.ts';
+export type { Unread } from './unread.ts';
 export { missingParser } from './parsers/missing.ts';
 export type { Framework } from './parsers/missing.ts';
 
@@ -87,6 +90,8 @@ export interface Scan {
   readonly reaches: ReadonlyArray<string>;
   /** What the file loads, and what its Vue or Svelte `useParla` reads. */
   readonly sites: Sites;
+  /** The namespaces a hook lists and its `t` never reads. */
+  readonly unread: ReadonlyArray<Unread>;
   /** Nested too deeply to scan: read as a file the parser cannot read. */
   readonly unscanned?: true;
   /** A template whose framework's compiler is not installed: read as a file the parser cannot read. */
@@ -127,7 +132,14 @@ function scanProgram(
   // A chain is read whole, from its outermost member.
   const read = new Set<Node>();
 
-  const keyChains = (node: Node): Array<KeyChain> => keyChainsOf(node, bindings);
+  const hookReads: HookReads = new Map();
+  const keyChains = (node: Node): Array<KeyChain> => {
+    const chains = keyChainsOf(node, bindings);
+    for (const { origin, namespace } of chains) {
+      markHookRead(hookReads, { origin, namespaces: [namespace] });
+    }
+    return chains;
+  };
   const markRead = ({ root: name, members }: Chain): void => {
     read.add(name);
     for (const member of members) {
@@ -192,6 +204,7 @@ function scanProgram(
     read,
     calls,
     followed,
+    hookReads,
     values,
   });
   // What the parser skipped may read any namespace the file names, or load any.
@@ -205,18 +218,20 @@ function scanProgram(
     escaped,
     reaches,
     sites: sitesOf(root, { text: file.text, imports }),
+    // What the parser skipped may read them.
+    unread: partial ? [] : unreadOf(bindings, { followed, hookReads, imports }),
   };
 }
 
 /** What a file the scan does not parse, or cannot, may read: the namespaces it names. */
 function unparsed(text: string, callees: ReadonlySet<string> | undefined): Scan {
-  const sites = { loads: [], reads: [] };
+  const nothing = { usages: [], sites: { loads: [], reads: [] }, unread: [] };
   if (callees) {
-    return { usages: [], ...unreadEscapes(text, callees), sites };
+    return { ...nothing, ...unreadEscapes(text, callees) };
   }
   // `.mdx` say, which may name a namespace's module, or load any.
   const reaches = mentionsLoader(text) ? [''] : [];
-  return { usages: [], escaped: new Set(mentionedNamespaces(text)), reaches, sites };
+  return { ...nothing, escaped: new Set(mentionedNamespaces(text)), reaches };
 }
 
 /** Every `t.ns.key` a file reads, through the hooks `callees` names or `parla.load`. */

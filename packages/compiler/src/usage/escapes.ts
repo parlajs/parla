@@ -10,6 +10,8 @@ import { discards, drops, passesOnList, treeOf } from './lists.ts';
 import type { Tree } from './lists.ts';
 import { loaderReach } from './loaders.ts';
 import { ANY, listOf, namespaceOf, namespaceOfPath } from './namespaces.ts';
+import { markRead } from './unread.ts';
+import type { HookReads } from './unread.ts';
 import { valuesIn } from './values.ts';
 import type { Range } from './view.ts';
 
@@ -23,6 +25,8 @@ interface Scanned {
   readonly calls: Calls;
   /** Loads, promises and hooks' `.t` whose result a name holds. */
   readonly followed: ReadonlySet<Node>;
+  /** What each hook's `t` reads: one passed on may read all it holds. */
+  readonly hookReads: HookReads;
   /** A template's value expressions. */
   readonly values: ReadonlyArray<Range>;
 }
@@ -257,6 +261,7 @@ export function escapedNamespaces(program: Node, scanned: Scanned): Escapes {
     }
     const binding = read.has(id) ? undefined : resolve(bindings, { name, position: id.start });
     const held = [...heldBy(binding, { id, seen, scanned })];
+    markRead(scanned.hookReads, { origin: binding?.origin, namespaces: held });
     if (name === 'arguments' && !binding) {
       held.push(...passedArguments(id, bindings));
     }

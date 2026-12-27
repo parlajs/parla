@@ -28,6 +28,8 @@ export type KeyChain = Chain & {
   namespace: string;
   key: ReadonlyArray<Segment>;
   any?: true;
+  /** The hook's call its `t` comes from. */
+  origin?: Node | undefined;
 };
 
 /** `t.ns.…` on a bound `t`, with the key split from its namespace, in each way it may be read. */
@@ -39,8 +41,8 @@ export function keyChainsOf(node: Node, bindings: ReadonlyArray<Binding>): Array
     return [];
   }
   if ('namespace' in binding) {
-    const { namespace, any } = binding;
-    return [{ ...chain, namespace, key: chain.segments, ...(any && { any }) }];
+    const { namespace, any, origin } = binding;
+    return [{ ...chain, namespace, key: chain.segments, origin, ...(any && { any }) }];
   }
   let { segments } = chain;
   if ('hook' in binding) {
@@ -61,7 +63,8 @@ export function keyChainsOf(node: Node, bindings: ReadonlyArray<Binding>): Array
       return [];
     }
     const any = isAny && !namespaces.includes(namespace.name);
-    return [{ ...chain, namespace: namespace.name, key, ...(any && { any }) }];
+    const { origin } = binding;
+    return [{ ...chain, namespace: namespace.name, key, origin, ...(any && { any }) }];
   });
 }
 

@@ -31,11 +31,11 @@ async function isBinary(file: string): Promise<boolean> {
 }
 
 /** Why the scan read less of a file: `missing` holds the frameworks already named. */
-function unread(
-  { unscanned, missing: framework }: Scan,
+function unscanned(
+  { unscanned: nested, missing: framework }: Scan,
   { file, missing }: { file: string; missing: Set<Framework> },
 ): Array<Diagnostic> {
-  if (unscanned) {
+  if (nested) {
     const message = 'nested too deeply to scan, so what it names counts as read';
     return [{ level: 'info', code: 'unscanned-file', file, message }];
   }
@@ -46,12 +46,34 @@ function unread(
   return [{ level: 'warning', code: 'missing-parser', file, message: missingParser(framework) }];
 }
 
+/** The namespaces a file's hooks list and never read. */
+function unusedNamespaces(
+  { unread }: Scan,
+  { file, text }: { file: string; text: string },
+): Array<Diagnostic> {
+  return unread.map(({ namespace, range }) => {
+    const before = text.slice(0, range.start).split('\n');
+    return {
+      level: 'warning',
+      code: 'unused-namespace',
+      namespace,
+      file,
+      line: before.length,
+      column: (before.at(-1) ?? '').length + 1,
+      message: 'listed here, but its `t` never reads it',
+    };
+  });
+}
+
 /** A file's usages, or for one the parser cannot read, the namespaces it mentions as escaped. */
-async function scanFile(file: string, callees: ReadonlyArray<string>): Promise<Scan> {
+async function scanFile(
+  file: string,
+  callees: ReadonlyArray<string>,
+): Promise<{ text: string; scan: Scan }> {
   const text = !PARSED.test(file) && (await isBinary(file)) ? '' : await readFile(file, 'utf8');
   // Loaded here: a config without `usage` never pays for the parser.
   const { scanUsages } = await import('./scan.ts');
-  return scanUsages({ path: file, text }, new Set(callees));
+  return { text, scan: await scanUsages({ path: file, text }, new Set(callees)) };
 }
 
 /** Each namespace's usages in the files `usage` lists, and what kept the scan from reading them. */
@@ -87,9 +109,12 @@ export async function usedKeys(
   const missing = new Set<Framework>();
   for (const file of files) {
     // oxlint-disable-next-line no-await-in-loop -- one at a time: a large app's files at once would run out of handles
-    const scan = await scanFile(file, usage.callees);
+    const { text, scan } = await scanFile(file, usage.callees);
     const { usages, escaped, reaches } = scan;
-    diagnostics.push(...unread(scan, { file, missing }));
+    diagnostics.push(
+      ...unscanned(scan, { file, missing }),
+      ...unusedNamespaces(scan, { file, text }),
+    );
     if (reaches.some((folder) => reachesNamespaces(folder, { file, root, outDir }))) {
       anywhere ??= file;
     }

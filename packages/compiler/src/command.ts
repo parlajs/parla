@@ -23,7 +23,7 @@ Options
   -w, --watch           Rebuild on change (build)
       --strict          Treat warnings as errors
       --gaps            Also report gaps in locales with fallbacks (check)
-      --unused          Also report messages no source in usage reads (check)
+      --unused          Also report messages and listed namespaces never read (check)
       --json            Print diagnostics as JSON (check)
       --format <name>   mf2 or icu (init; default mf2)
       --locales <list>  Comma-separated, source first (init; default en)
