@@ -262,6 +262,11 @@ export function escapedNamespaces(program: Node, scanned: Scanned): Escapes {
     const binding = read.has(id) ? undefined : resolve(bindings, { name, position: id.start });
     const held = [...heldBy(binding, { id, seen, scanned })];
     markRead(scanned.hookReads, { origin: binding?.origin, namespaces: held });
+    const member = seen.memberOf.get(id);
+    // A hook of the app's own may return `t` itself, so another member may read any.
+    if (binding && 'hook' in binding && member && segmentOf(member)?.name !== 't') {
+      markRead(scanned.hookReads, { origin: binding.origin, namespaces: binding.hook });
+    }
     if (name === 'arguments' && !binding) {
       held.push(...passedArguments(id, bindings));
     }

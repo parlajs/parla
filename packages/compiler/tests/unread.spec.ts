@@ -9,12 +9,16 @@ import { b } from './parla/namespaces/b.js';
 /** What each text's hooks list and never read, in a file named `file`. */
 async function unread(
   texts: ReadonlyArray<string>,
-  { file = 'a.tsx', wrap = (text: string): string => `${IMPORTS}${text}` } = {},
+  {
+    file = 'a.tsx',
+    wrap = (text: string): string => `${IMPORTS}${text}`,
+    callees = ['useParla'],
+  } = {},
 ): Promise<Record<string, Array<string>>> {
   const found = await Promise.all(
     texts.map(async (text) => {
       const source = wrap(text);
-      const scan = await scanUsages({ path: file, text: source });
+      const scan = await scanUsages({ path: file, text: source }, new Set(callees));
       const names = scan.unread.map(({ range }) => source.slice(range.start, range.end));
       return [text, names] as const;
     }),
@@ -34,6 +38,7 @@ describe('namespaces a hook lists and never reads', () => {
       'const messages = useParla([a, b]);\nconst t = messages.t;\nt.a.title();',
       'const { t } = useParla([a, b]);\nt.value.a.title();',
       'const { t } = useParla([a, b]);\nshow(t.a);',
+      'const { t } = useParla([a, b, ...rest]);\nt.a.title();',
       'const { t } = useParla([a, b]);\nuseEffect(() => show(t.a.title()), [t, t.b]);',
     ];
     await expect(unread(texts)).resolves.toStrictEqual(all(texts, ['b']));
@@ -61,10 +66,19 @@ function Two() {
       'const messages = useParla([a, b]);\nconst { a: x, b: y } = messages.t;\nshow(x, y);',
       'export const { t } = useParla([a, b]);',
       'const messages = useParla([a, b]);\nexport const t = messages.t;',
-      'const { t } = useParla([a, ...rest]);\nt.a.title();',
+      'const { t } = useParla([a, b, ...rest]);\nshow(t);',
+      'const { t } = useParla([a, b, ...rest]);\nt[name].title();',
       'const { t } = useParla(list);\nt.a.title();',
     ];
     await expect(unread(texts)).resolves.toStrictEqual(all(texts, []));
+  });
+
+  it('leaves a hook of the app’s own that returns more than `{ t }`', async () => {
+    const texts = [
+      'const t = useT([a, b]);\nt.a.title();',
+      'const messages = useT([a, b]);\nshow(messages.locale);',
+    ];
+    await expect(unread(texts, { callees: ['useT'] })).resolves.toStrictEqual(all(texts, []));
   });
 
   it('leaves what only loads: a `load`, and a hook whose result is dropped', async () => {

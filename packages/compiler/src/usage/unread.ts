@@ -1,6 +1,7 @@
-import { isNode } from './ast.ts';
 import type { Node } from './ast.ts';
 import type { Binding } from './bindings.ts';
+import { holdsNamespace } from './namespaces.ts';
+import { listed } from './sites.ts';
 
 /** A namespace a hook lists and its `t` never reads, and where the list names it. */
 export interface Unread {
@@ -15,8 +16,13 @@ export function markRead(
   reads: HookReads,
   { origin, namespaces }: { origin: Node | undefined; namespaces: ReadonlyArray<string> },
 ): void {
-  if (origin) {
-    reads.set(origin, new Set([...(reads.get(origin) ?? []), ...namespaces]));
+  if (!origin) {
+    return;
+  }
+  const read = reads.get(origin) ?? new Set();
+  reads.set(origin, read);
+  for (const namespace of namespaces) {
+    read.add(namespace);
   }
 }
 
@@ -47,17 +53,9 @@ export function unreadOf(
     }
   }
   return [...calls].flatMap((call) => {
-    const [list] = call['arguments'] as Array<Node>;
-    const elements = list?.type === 'ArrayExpression' ? (list['elements'] as Array<unknown>) : [];
-    const listed = elements.map((element) => {
-      const namespace = isNode(element) ? imports.get(element['name'] as string) : undefined;
-      return isNode(element) && namespace !== undefined
-        ? { namespace, range: { start: element.start, end: element.end } }
-        : undefined;
-    });
-    // `[a, ...rest]`: what `t` holds is unknown, and so is what reads it.
-    return listed.every((item) => item !== undefined)
-      ? listed.filter(({ namespace }) => !hookReads.get(call)?.has(namespace))
-      : [];
+    const reads = [...(hookReads.get(call) ?? [])];
+    return listed((call['arguments'] as Array<Node>)[0], imports)
+      .filter(({ namespace }) => !holdsNamespace(reads, namespace))
+      .map(({ namespace, node: { start, end } }) => ({ namespace, range: { start, end } }));
   });
 }

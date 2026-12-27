@@ -41,8 +41,8 @@ export function keyChainsOf(node: Node, bindings: ReadonlyArray<Binding>): Array
     return [];
   }
   if ('namespace' in binding) {
-    const { namespace, any, origin } = binding;
-    return [{ ...chain, namespace, key: chain.segments, origin, ...(any && { any }) }];
+    const { namespace, any } = binding;
+    return [{ ...chain, namespace, key: chain.segments, ...(any && { any }) }];
   }
   let { segments } = chain;
   if ('hook' in binding) {

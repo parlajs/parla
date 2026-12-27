@@ -33,7 +33,7 @@ function readersOf(program: Node): Set<string> {
 }
 
 /** The namespace objects among `[a, b]`'s elements, each with its node. */
-function listed(
+export function listed(
   arg: unknown,
   imports: ReadonlyMap<string, string>,
 ): Array<{ namespace: string; node: Node }> {

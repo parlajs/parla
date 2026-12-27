@@ -6,7 +6,7 @@ interface Located {
   locale?: string;
   key?: string;
   file?: string;
-  /** Where `key` is written in `file`, when its format can tell, or an `unused-namespace`. */
+  /** Where `file` has it: `key`, when its format can tell, or an unused namespace. */
   line?: number;
   column?: number;
 }
