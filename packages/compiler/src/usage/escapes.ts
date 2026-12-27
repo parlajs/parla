@@ -1,5 +1,3 @@
-import { Visitor } from 'oxc-parser';
-
 import { isNode, keyName, WRAPPERS } from './ast.ts';
 import type { Node } from './ast.ts';
 import { FUNCTIONS, resolve } from './bindings.ts';
@@ -13,6 +11,7 @@ import { ANY, listOf, namespaceOf, namespaceOfPath } from './namespaces.ts';
 import type { HookReads } from './unread.ts';
 import { valuesIn } from './values.ts';
 import type { Range } from './view.ts';
+import { visit } from './visit.ts';
 
 interface Scanned {
   /** The file's text, at the program's offsets. */
@@ -108,7 +107,7 @@ function walk(program: Node, { text, calls, imports, followed, values }: Scanned
       }
     }
   };
-  new Visitor({
+  visit(program, {
     ImportDeclaration(declaration): void {
       const node = declaration as unknown as Node;
       const specifiers = node['specifiers'] as Array<Node>;
@@ -196,7 +195,7 @@ function walk(program: Node, { text, calls, imports, followed, values }: Scanned
       const node = expression as unknown as Node;
       seen.memberOf.set(node['object'] as Node, node);
     },
-  }).visit(program as unknown as Parameters<Visitor['visit']>[0]);
+  });
   return seen;
 }
 
