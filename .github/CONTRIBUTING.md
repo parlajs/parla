@@ -1,5 +1,7 @@
 # Contributing
 
+Set up Node.js and pnpm first: <https://marcalexiei.github.io/contribute/setup-pnpm-nvm.html>
+
 ```bash
 pnpm install && pnpm build:packages
 pnpm validate   # every check CI runs; run it before a pull request
@@ -7,6 +9,10 @@ pnpm validate   # every check CI runs; run it before a pull request
 
 A change to a published package carries a changeset (`pnpm exec changeset`); its first line is a
 conventional commit without a scope.
+
+## Commit rules
+
+<https://marcalexiei.github.io/contribute/commit-rules.html>
 
 ## Workflows that commit
 
