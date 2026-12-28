@@ -1,5 +1,7 @@
 # Contributing
 
+Set up Node.js and pnpm first: <https://marcalexiei.github.io/contribute/setup-pnpm-nvm.html>
+
 ```bash
 pnpm install && pnpm build:packages
 pnpm validate   # every check CI runs; run it before a pull request
@@ -8,16 +10,18 @@ pnpm validate   # every check CI runs; run it before a pull request
 A change to a published package carries a changeset (`pnpm exec changeset`); its first line is a
 conventional commit without a scope.
 
+## Commit rules
+
+<https://marcalexiei.github.io/contribute/commit-rules.html>
+
 ## Workflows that commit
 
 The lefthook `pre-commit` hook formats, lints and tests; a committing workflow sets `LEFTHOOK: 0`.
 
 ## Releasing
 
-1. Merge the `chore: release` pull request: CI stages each new version on npm.
-2. Approve them on npm (`npm stage approve <id>`, or the package page).
-3. Run the Release Tags workflow by hand. It creates the tags and GitHub releases, and deploys
-   the site.
+Follow the [staged publishing guide](https://marcalexiei.github.io/contribute/release-npm-staged-publishing.html).
+Here the Release Tags workflow also deploys the site.
 
 A docs change between releases: run the Site workflow by hand.
 
