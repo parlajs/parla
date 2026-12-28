@@ -14,10 +14,8 @@ The lefthook `pre-commit` hook formats, lints and tests; a committing workflow s
 
 ## Releasing
 
-1. Merge the `chore: release` pull request: CI stages each new version on npm.
-2. Approve them on npm (`npm stage approve <id>`, or the package page).
-3. Run the Release Tags workflow by hand. It creates the tags and GitHub releases, and deploys
-   the site.
+Follow the [staged publishing guide](https://marcalexiei.github.io/contribute/release-npm-staged-publishing.html).
+Here the Release Tags workflow also deploys the site.
 
 A docs change between releases: run the Site workflow by hand.
 
