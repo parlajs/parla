@@ -34,3 +34,8 @@ autoDedupe: true
 # Without it, a non-frozen install cannot tell the lockfile was deduped, and resolves it again.
 lockfile:
   includeResolutionSettings: true
+
+# svgo holds versions with open advisories; drop these once it accepts the fixed ones.
+overrides:
+  'svgo>css-select': ^7.0.0
+  'svgo>css-what': ^8.1.0
