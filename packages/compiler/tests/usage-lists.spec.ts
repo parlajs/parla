@@ -196,6 +196,13 @@ describe('a load the scan follows', () => {
     );
   });
 
+  it('scans lists that never close in linear time', async () => {
+    const start = performance.now();
+    await expect(loads(`/*${'\tnamespaces={{|'.repeat(14_000)}*/`)).resolves.toStrictEqual([]);
+    // Each list was read to the end of the file: this took 3 s.
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
+
   it('marks what a `t` of any namespace reads, in both readings of `t.value`', async () => {
     await expect(
       usages('const { t } = useParla(list);\nt.value.title();\nt.a.title();'),

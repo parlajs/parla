@@ -16,7 +16,8 @@ export interface Sites {
 
 // React's and Solid's `useParla` load what they name; these only read what is loaded.
 const READ_ONLY = new Set(['@parlajs/svelte', '@parlajs/vue']);
-const TEMPLATE_LIST = /\s:?namespaces=(?:"(?<quoted>[^"]*)"|\{(?<braced>[^}]*)\})/g;
+// No closing `}`: a file of lists that never close would take quadratic time.
+const TEMPLATE_LIST = /\s:?namespaces=(?:"(?<quoted>[^"]*)"|\{(?<braced>[^}]*))/g;
 const NAME = /[A-Za-z_$][\w$]*/g;
 
 /** Local names of `useParla` from an adapter that only reads. */
