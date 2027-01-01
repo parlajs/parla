@@ -21,6 +21,8 @@ minimumReleaseAge: 4320
 minimumReleaseAgeExclude:
   - '@marcalexiei/*'
   - changesets-changelog-github-conventional
+  # fixes the glob and minimatch advisories; drop it after 2027-01-02
+  - js-beautify@2.1.0
 
 # Reject a version with weaker publish trust evidence than an earlier one.
 trustPolicy: no-downgrade
