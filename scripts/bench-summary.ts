@@ -40,7 +40,8 @@ let compared = false;
 for (const { assertionResults } of report.testResults) {
   for (const { title, status, meta, benchmarks } of assertionResults) {
     const mark = status === 'passed' ? '' : ' ❌';
-    const tasks = new Map(benchmarks?.[0]?.tasks.map((t) => [t.name, t]));
+    // A retried bench reports every attempt, and the last one decides.
+    const tasks = new Map(benchmarks?.at(-1)?.tasks.map((t) => [t.name, t]));
     const [main, branch] = [tasks.get('main'), tasks.get('branch')];
     const { gzip } = meta;
     if (branch) {
