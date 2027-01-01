@@ -17,6 +17,14 @@
 
   automergeStrategy: 'squash',
 
+  // Security fixes of indirect dependencies, which get no PR of their own.
+  lockFileMaintenance: {
+    enabled: true,
+    semanticCommitType: 'build',
+    // The default, Monday before 4am, is over by the time GitHub starts the nightly run.
+    schedule: ['* * * * 3,6'],
+  },
+
   packageRules: [
     // Commit prefixes. Scope defaults to `deps`.
     { matchPackageNames: ['*'], semanticCommitType: 'build' },
