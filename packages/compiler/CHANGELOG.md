@@ -1,5 +1,15 @@
 # @parlajs/compiler
 
+## 0.7.1
+
+### 🐛 Fixes
+
+- The usage scan reads `namespaces={` lists that never close in linear time ([#378](https://github.com/parlajs/parla/pull/378) by [@marcalexiei](https://github.com/marcalexiei))
+
+### 🔨 Build
+
+- Update oxc-parser to ^0.164.0 ([#360](https://github.com/parlajs/parla/pull/360) by [@parla-helper](https://github.com/apps/parla-helper))
+
 ## 0.7.0
 
 ### ✨ Features

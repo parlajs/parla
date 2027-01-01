@@ -1,6 +1,6 @@
 {
   "name": "@parlajs/nextjs",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Next.js plugin for Parla: builds the catalogs with the app.",
   "keywords": [
     "i18n",
