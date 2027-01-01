@@ -28,5 +28,6 @@ A docs change between releases: run the Site workflow by hand.
 ## License
 
 Contributions are under the [MIT License](../LICENSE). Report bugs in
-[issues](https://github.com/parlajs/parla/issues/new); ask questions and propose ideas in
+[issues](https://github.com/parlajs/parla/issues/new), but vulnerabilities as the
+[security policy](../SECURITY.md) says; ask questions and propose ideas in
 [Discussions](https://github.com/parlajs/parla/discussions).
